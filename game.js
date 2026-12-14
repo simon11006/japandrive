@@ -1566,6 +1566,11 @@ function changeGear(next) {
       : "D 전진 · W / ↑ 또는 가속 버튼으로 출발하세요.",
   );
 }
+function releaseParkingHint(){
+  return document.body.dataset.driveLayout==='desktop'
+    ? "주차 브레이크가 걸려 있습니다 · ↓로 브레이크를 밟은 채 B로 해제하세요"
+    : "제동을 누른 채 ‘파킹’ 버튼을 눌러 출발하세요.";
+}
 function toggleParking() {
   if (!active || paused || done) return;
   if (Math.abs(speed) >= .2) {controlFeedback('완전히 멈춘 뒤 파킹을 사용하세요.');return;}
@@ -1724,7 +1729,7 @@ function hud() {
     : paused
       ? (touchUI?"일시정지 · 계속 운전을 눌러 돌아가세요":"일시정지 · Esc로 계속")
       : parkingBrake && toPark >= 65
-        ? (touchUI?"제동을 누른 채 ‘파킹’ 버튼을 눌러 출발하세요.":"주차 브레이크가 걸려 있습니다 · ↓로 브레이크를 밟은 채 B로 해제하세요")
+        ? releaseParkingHint()
         : simulationTime < 7
         ? (touchUI?"양쪽 버튼으로 조향·가속·제동하세요. 회전 전에는 깜빡이를 켜세요.":"↑ 가속 · ↓ 브레이크 · ←/→ 조향 (WASD 가능) · Z/X 방향지시등 · Q/E 미러 확인")
         : feedbackUntil > simulationTime
@@ -1736,7 +1741,7 @@ function hud() {
                 ? "제동을 눌러 완전히 멈추면 주차가 완료됩니다."
                 : "차량 전체가 주차 구역 안에 들어가야 합니다."
             : parkingBrake
-              ? (touchUI?"‘주차’ 버튼으로 주차 브레이크를 해제하세요.":"주차 브레이크가 걸려 있습니다 · B로 해제")
+              ? releaseParkingHint()
               : "왼쪽 차선으로 달리고, 교차로에서는 신호와 주변 차량을 확인하세요.";
   $("#telemetry").textContent =
     `${car.name} · ${trainingMode === "parking" ? "주차 연습" : "드라이브"} · ${Math.round(speed * 3.6)}km/h · ${gear > 0 ? "D" : "R"} · ${status.inside ? "주차면 안" : "주차면 밖"} · ${parkingBrake ? "주차 브레이크 작동" : "주차 브레이크 해제"}`;
@@ -2434,7 +2439,7 @@ function frameBody(t) {
       gasLevel = gas ? Math.min(1, Math.max(gasLevel, 0.2) + dt * 1.4) : Math.max(0, gasLevel - dt * 4);
       brakeLevel = brake ? Math.min(1, Math.max(brakeLevel, 0.3) + dt * 1.2) : Math.max(0, brakeLevel - dt * 5);
       if (gas && parkingBrake && feedbackUntil < simulationTime)
-        coach("주차 브레이크가 걸려 있습니다. B를 눌러 해제하세요.");
+        coach(releaseParkingHint());
       const previous = { ...pos, heading };
       const state = integrateVehicle(
         { x: pos.x, y: pos.y, speed, heading, steer, gear },

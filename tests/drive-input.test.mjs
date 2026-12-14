@@ -7,6 +7,17 @@ import {
 } from "../drive-input.mjs";
 import { VEHICLES, integrateVehicle, selectGear } from "../vehicles.mjs";
 
+test("arrow steering works together with acceleration and braking on all four cars",()=>{
+ for(const car of VEHICLES)for(const direction of ["ArrowLeft","ArrowRight"]){
+  const input=new DrivingInput();
+  let state={x:0,y:0,heading:0,steer:0,speed:0,gear:1};
+  const hold=frames=>{for(let i=0;i<frames;i++)state=integrateVehicle(state,readDrivingControls(input),car,1/60);};
+  input.add("ArrowUp");hold(120);assert.ok(state.speed>0);
+  input.add(direction);hold(45);
+  assert.equal(Math.sign(state.x),direction==="ArrowLeft"?-1:1);
+  input.clear();input.add("ArrowDown");hold(180);assert.equal(state.speed,0);
+ }
+});
 test("each finger and keyboard key retains its own brake/steer input", () => {
   const input = new DrivingInput();
   input.press(11, "KeyS");
