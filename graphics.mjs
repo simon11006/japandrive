@@ -21,7 +21,7 @@ export function makeSky() {
     vertexShader: `varying vec3 vDir;
       void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }`,
     fragmentShader: `uniform vec3 sun; uniform vec3 zenith; uniform vec3 horizon; uniform vec3 ground; varying vec3 vDir;
-      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z); }
       float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
       void main(){
@@ -31,7 +31,7 @@ export function makeSky() {
         // Fair-weather cumulus: soft noise band above the horizon.
         if (h > 0.02) {
           vec2 uv = d.xz / (h + 0.25) * 2.2;
-          float n = noise(uv) * 0.55 + noise(uv * 2.3) * 0.3 + noise(uv * 5.1) * 0.15;
+          float n = noise(uv) * 0.55 + noise(uv * 2.3) * 0.3 + noise(uv * 5.1) * 0.12 + noise(uv * 12.7) * 0.055 + noise(uv * 30.1) * 0.025;
           float c = smoothstep(0.58, 0.82, n) * smoothstep(0.02, 0.18, h) * (1.0 - smoothstep(0.55, 0.9, h));
           col = mix(col, vec3(0.97, 0.98, 0.99), c * 0.85);
         }
@@ -61,24 +61,30 @@ function speckle(c, size, count, colors, seed = 1, w = 1, h = 1) {
   let s = seed;
   for (let i = 0; i < count; i++) {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    const x = s % size;
+    const x = (s >>> 12) % size;
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    const y = s % size;
+    const y = (s >>> 12) % size;
     c.fillStyle = colors[i % colors.length];
     c.fillRect(x, y, w, h);
   }
 }
 
 // Worn asphalt: aggregate speckle and faint tyre-polished bands.
-export function asphaltTexture() {
+export function asphaltTexture(paint=false) {
   return canvas(512, (c, n) => {
-    c.fillStyle = "#6b6f70";
+    if(paint){
+      c.fillStyle='#f9f8ee';c.fillRect(0,0,n,n);
+      speckle(c,n,8700,['#c2c1b6','#b8bab9','#e2e0d2'],23,2,2);return;
+    }
+    c.fillStyle = "#54595e";
     c.fillRect(0, 0, n, n);
     speckle(c, n, 60000, ["#5a5e5f", "#7a7e7e", "#4d5152", "#868a89"], 7, 1, 1);
     speckle(c, n, 900, ["#3f4344", "#9a9c98"], 9, 2, 2);
-    for (let i = 0; i < 6; i++) {
-      c.fillStyle = i % 2 ? "#00000008" : "#ffffff06";
-      c.fillRect(0, (i * n) / 6, n, n / 12);
+    for(let i=0;i<41;i++){
+      const x=(i*197)%n,y=(i*79)%n;
+      const g=c.createRadialGradient(x,y,0,x,y,66);
+      g.addColorStop(0,i%2?'#15192021':'#bac0ba14');g.addColorStop(1,'#55555500');
+      c.fillStyle=g;c.fillRect(x-66,y-66,132,132);
     }
   });
 }
@@ -94,13 +100,14 @@ export function concreteTexture() {
   return canvas(256, (c, n) => {
     c.fillStyle = "#b9b8ad";
     c.fillRect(0, 0, n, n);
+    for(let i=0;i<n;i+=64){c.fillStyle="#46515065";c.fillRect(i,0,1,n);c.fillRect(0,i,n,1);}
     speckle(c, n, 12000, ["#a9a89e", "#c8c7bc", "#9d9c92"], 11, 1, 1);
   });
 }
 
 // Facade tile: one 3.6 m bay by one 3.1 m storey, matching the building
 // heights inferred from mapped storeys. Texture repeat is per metre.
-export function facadeTexture(wall = "#e6e2d4",style='standard') {
+export function facadeTexture(wall = "#e6e2d4",style='standard',variant=0) {
   const texture = canvas(256, (c, n) => {
     c.fillStyle = wall;
     c.fillRect(0, 0, n, n);
@@ -116,12 +123,14 @@ export function facadeTexture(wall = "#e6e2d4",style='standard') {
     c.fillStyle = "#8d918d";
     c.fillRect(x - 4, y - 4, w + 8, h + 8);
     const g = c.createLinearGradient(0, y, 0, y + h);
-    g.addColorStop(0, "#5f7d86");
+    g.addColorStop(0, ["#597887","#778a95","#4b6176","#929a96","#54636a","#587e8c"][variant%6]);
     g.addColorStop(0.55, "#3a525a");
     g.addColorStop(1, "#2d3f45");
     c.fillStyle = g;
     c.fillRect(x, y, w, h);
-    c.fillStyle = "#ffffff22";
+    if(variant%3===1){for(let j=0;j<h*.5;j+=8){c.fillStyle='#bac4bd65';c.fillRect(x,y+j,w,5);}}
+    if(variant%3===2){c.fillStyle='#122733';c.fillRect(x,y+h*.62,w,6);}
+    c.fillStyle = "#ffffff16";
     c.beginPath();
     c.moveTo(x, y);
     c.lineTo(x + w * 0.45, y);

@@ -195,76 +195,10 @@ function disposeGroup(group) {
   group.clear();
 }
 
-export function makeTrafficCar(kind = "sedan", color = "#e8eceb") {
-  const g = new THREE.Group(),
-    van = kind === "van",
-    body = mat(color, 0.28, { metalness: 0.3 }),
-    glass = mat("#0f1a1f", 0.08, { metalness: 0.6, envMapIntensity: 1.4, side: THREE.DoubleSide }),
-    rubber = mat("#162126");
-  const length = van ? 4.9 : 4.3,
-    width = van ? 1.85 : 1.72;
-  roundedBox(g, [width, 0.52, length], [0, 0.56, 0], body, 0.11);
-  const low = 0.79,
-    high = van ? 1.69 : 1.4,
-    front = van ? -length * 0.31 : -length * 0.16,
-    rear = length * 0.24;
-  const cabinPoints = [
-    [-width * 0.44, low, -length * 0.35],
-    [width * 0.44, low, -length * 0.35],
-    [width * 0.39, high, front],
-    [-width * 0.39, high, front],
-    [-width * 0.44, low, length * 0.36],
-    [width * 0.44, low, length * 0.36],
-    [width * 0.39, high, rear],
-    [-width * 0.39, high, rear],
-  ];
-  const cabinGeometry = new THREE.BufferGeometry();
-  cabinGeometry.setAttribute("position", new THREE.Float32BufferAttribute(cabinPoints.flat(), 3));
-  cabinGeometry.setIndex([
-    0, 1, 2, 0, 2, 3, 1, 5, 6, 1, 6, 2, 5, 4, 7, 5, 7, 6, 4, 0, 3, 4, 3, 7, 3, 2, 6, 3, 6, 7,
-  ]);
-  cabinGeometry.computeVertexNormals();
-  const cabin = new THREE.Mesh(cabinGeometry, glass);
-  g.add(cabin);
-  roundedBox(
-    g,
-    [width * 0.8, 0.055, rear - front + 0.06],
-    [0, high + 0.008, (rear + front) / 2],
-    body,
-    0.035,
-  );
-  for (const side of [-1, 1]) {
-    box(g, [0.055, high - low, length * 0.03], [side * width * 0.418, (low + high) / 2, 0.05], body);
-    roundedBox(g, [0.12, 0.075, 0.22], [side * (width / 2 + 0.03), low + 0.12, -length * 0.23], body, 0.025);
-  }
-  box(g, [width, 0.12, 0.3], [0, 0.65, -length * 0.47], mat("#dbe9e5", 0.3));
-  const lamps = [];
-  for (const x of [-width * 0.34, width * 0.34]) {
-    box(
-      g,
-      [0.31, 0.1, 0.04],
-      [x, 0.67, -length / 2 - 0.02],
-      mat("#f4f6c8", 0.3, { emissive: "#f2e4a5", emissiveIntensity: 0.3 }),
-    );
-    const rear = mat("#9f2526", 0.4, { emissive: "#f33325", emissiveIntensity: 0.12 });
-    box(g, [0.38, 0.18, 0.05], [x, 0.69, length / 2 + 0.025], rear);
-    lamps.push(rear);
-    for (const z of [-length * 0.31, length * 0.31]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.17, 12), rubber);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(x < 0 ? -width / 2 : width / 2, 0.32, z);
-      g.add(wheel);
-    }
-  }
-  // High-mounted stop lamp sits against the sloping rear glass.
-  const highStop = mat('#771013', .4, { emissive:'#ff281c', emissiveIntensity:.1 });
-  box(g, [.48,.075,.045], [0, high-.1, rear+(length*.36-rear)*(.1/(high-low))+.028], highStop);
-  lamps.push(highStop);
-  box(g, [0.34, 0.12, 0.02], [0, 0.5, length / 2 + 0.03], mat("#ece9dc"));
-  g.userData.lamps = lamps;
-  g.userData.body = body;
-  return g;
-}
+import {makeTrafficCar,fleet} from './traffic-model.mjs';
+export {makeTrafficCar};
+import {parkingNeighbours} from './parking-detail.mjs';
+import {rippleMap,contactMap} from './surface-detail.mjs';
 
 export class DriveRenderer {
   constructor(canvas) {
@@ -275,7 +209,7 @@ export class DriveRenderer {
       powerPreference: "high-performance",
     });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-    this.quality = 2;
+    this.quality = null;
     this.mirrorEvery = 3;
     this.renderer.setSize(innerWidth, innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -289,7 +223,7 @@ export class DriveRenderer {
     this.sky = makeSky();
     this.scene.add(this.sky);
     this.textures = {
-      asphalt: asphaltTexture(),
+      asphalt: asphaltTexture(),paint:asphaltTexture(true),
       grass: grassTexture(),
       concrete: concreteTexture(),
     };
@@ -313,7 +247,7 @@ export class DriveRenderer {
     environment.needsUpdate = true;
     this.scene.environment = environment;
     this.scene.environmentIntensity = 0.55;
-    this.scene.add(new THREE.HemisphereLight("#d6ecff", "#6f7a5c", 1.35));
+    this.scene.add(new THREE.HemisphereLight("#d6ecff", "#a49787", 1.12));
     // The sun and its shadow frustum follow the car so nearby shadows stay
     // crisp wherever the drive goes.
     const sun = new THREE.DirectionalLight("#fff1d6", 3.1);
@@ -361,7 +295,7 @@ export class DriveRenderer {
     this.scene.add(this.externalCar);
     this.base = { x: 0, y: 0 };
     this.elevation = () => 0;
-    this.trafficBatches = new Map();
+    this.trafficBatches = new Map();this.contact=contactMap();
     this.signalHeads = [];
     this.mirrors = [];
     this.lastRoads = "";
@@ -430,49 +364,46 @@ export class DriveRenderer {
     warningMesh.renderOrder = 100;
     this.reverseCamera.add(warningMesh);
     this.scene.add(this.reverseCamera);
+    this.ripples=rippleMap();
     const ocean = new THREE.Mesh(
       new THREE.PlaneGeometry(200000, 200000),
-      mat("#4d9baf", 0.25, { metalness: 0.18 }),
+      mat("#4d9baf", 0.25, { metalness: 0.18,bumpMap:this.ripples,bumpScale:.075 }),
     );
     ocean.rotation.x = -Math.PI / 2;
     ocean.position.y = -0.45;
     this.scene.add(ocean);
     this.ocean = ocean;
+    this.setView(viewSettings());
   }
-  // Automatic quality: shared classroom PCs vary widely, so when frames take
-  // too long the renderer steps down instead of stuttering.
+  // Keep the selected resolution stable across menus and drives.
   // 2 = full, 1 = medium, 0 = low.
   setQuality(level) {
     this.quality = Math.max(0, Math.min(2, level));
-    const ratio = [0.75, 1, Math.min(devicePixelRatio, 1.5)][this.quality],
+    const ratio = [0.8, Math.min(devicePixelRatio,1.25), Math.min(2,Math.max(1.4,devicePixelRatio))][this.quality],
       shadow = [512, 1024, 2048][this.quality];
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(innerWidth, innerHeight);
     this.sun.shadow.mapSize.set(shadow, shadow);
+    const span=[32,48,65][this.quality];
+    Object.assign(this.sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span});
+    this.sun.shadow.camera.updateProjectionMatrix();
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
+    this.sun.shadow.needsUpdate=true;
     this.mirrorEvery = [6, 4, 3][this.quality];
-  }
-  adaptQuality() {
-    const now = performance.now(),
-      dt = now - (this.lastRenderAt ?? now);
-    this.lastRenderAt = now;
-    if (dt <= 0 || dt > 400) return;
-    this.frameMs = (this.frameMs ?? 16) * 0.95 + dt * 0.05;
-    this.qualityTimer = (this.qualityTimer || 0) + dt;
-    if (this.qualityTimer > 3000 && this.frameMs > 36 && this.quality > 0) {
-      this.setQuality(this.quality - 1);
-      this.qualityTimer = 0;
-      this.frameMs = 20;
-    }
   }
   setView(settings) {
     this.view = viewSettings(settings);
+    if(this.view.quality!==this.quality)this.setQuality(this.view.quality);
   }
   local(p, y = 0) {
     return new THREE.Vector3(p.x - this.base.x, this.elevation(p) + y, p.y - this.base.y);
   }
   setup({ base, roads, features, coast, elevation, signals, bays, car, projection, course }) {
+    if(this.course?.country!==course?.country){
+      this.trafficGroup.traverse(o=>{if(o.isInstancedMesh){o.dispose();o.material.dispose();}});
+      disposeGroup(this.trafficGroup);this.trafficBatches.clear();
+    }
     this.course = course;
     this.courseRoads = roads;
     this.coastRing = coast?.map(p=>[p.x,p.y]);
@@ -496,7 +427,7 @@ export class DriveRenderer {
     this.ocean.position.z = 0;
     disposeGroup(this.world);
     if(regional){
-      if(landscape?.coast.length||landscape?.lakes.length){const water=new THREE.Mesh(new THREE.PlaneGeometry(36000,36000),mat(regional.water||'#3b8195',.28,{metalness:.25}));water.rotation.x=-Math.PI/2;water.position.y=(landscape.waterLevel||0)-.02;this.world.add(water);}
+      if(landscape?.coast.length||landscape?.lakes.length){const water=new THREE.Mesh(new THREE.PlaneGeometry(36000,36000),mat(regional.water||'#3b8195',.28,{metalness:.25,bumpMap:this.ripples,bumpScale:.075}));water.rotation.x=-Math.PI/2;water.position.y=(landscape.waterLevel||0)-.02;this.world.add(water);}
     } else if (coast?.length) {
       const shape = new THREE.Shape(coast.map((p) => new THREE.Vector2(p.x - base.x, -(p.y - base.y))));
       const land = new THREE.Mesh(
@@ -522,7 +453,17 @@ export class DriveRenderer {
     this.lastRoads = "";
     this.setRoads(roads);
     this.setBuildings(features || []);
-    this.setParking(this.bays);
+    const neighbours=course&&bays?.[0]?.target?parkingNeighbours(bays[0],roads,features||[],course.route,this.waterAt):[];
+    this.parkedCars=neighbours.flatMap(b=>b.car?[b.car]:[]);
+    this.setParking([...this.bays,...neighbours]);
+    const goal=this.bays[0];
+    if(course&&goal?.lotPoints?.length>=3){
+      const ground=this.surface.drape(goal.lotPoints,.138).flatMap(p=>[p.x-base.x,p.height,p.y-base.y]);
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(ground,3));
+      g.computeVertexNormals();planarUV(g,4);
+      const pavement=new THREE.Mesh(g,mat('#e2e3de',.95,{map:this.textures.asphalt,side:THREE.DoubleSide}));
+      pavement.receiveShadow=true;this.parkingGroup.add(pavement);
+    }
     this.setSignals(this.signals, roads);
     this.encounters=course?new StreetEncounters({...course,roads,signals:this.signals,features}):null;
     this.peopleModels??=new PeopleModels(this.scene);
@@ -578,7 +519,7 @@ export class DriveRenderer {
     planarUV(g, 9);
     const mesh = new THREE.Mesh(
       g,
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, ...(regional?{}:{map:this.textures.grass}) }),
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, ...(regional?{bumpMap:this.textures.grass,bumpScale:.06}:{map:this.textures.grass}) }),
     );
     mesh.receiveShadow = true;
     this.terrainGroup.add(mesh);
@@ -712,7 +653,7 @@ export class DriveRenderer {
     for (const [data, material, scale] of [
       [shoulders, mat("#ffffff", 0.95, { map: this.textures.concrete }), 3],
       [p, mat("#ffffff", 0.93, { map: this.textures.asphalt }), 5],
-      [mark, new THREE.MeshBasicMaterial({color:'#f4f2e4'}), 0],
+      [mark, mat("#fffdf1",.88,{map:this.textures.paint}), 3],
     ]) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.Float32BufferAttribute(data, 3));
@@ -856,6 +797,7 @@ export class DriveRenderer {
         const marker=new THREE.Sprite(new THREE.SpriteMaterial({map:labelTexture('P  목표 주차','#d5ffca','#174735'),depthTest:true}));
         marker.position.copy(this.local({x:b.center.x+f.x*b.length/2,y:b.center.y+f.y*b.length/2},2.5));marker.scale.set(3.6,.9,1);
         this.parkingGroup.add(marker);
+        box(this.parkingGroup,[.085,2.46,.085],this.local(at([0,b.length/2]),1.23).toArray(),mat('#51636b'));
       }
     }
   }
@@ -1251,11 +1193,16 @@ export class DriveRenderer {
       rotation = new THREE.Quaternion(),
       scale = new THREE.Vector3(1, 1, 1),
       color = new THREE.Color();
-    for (const kind of ["sedan", "van"]) {
-      const group = cars.filter((c) => c.kind === kind);
+    for (const kind of Object.keys(fleet)) {
+      const group=cars.filter(c=>(c.model||c.kind)===kind);
+      if(!group.length&&!this.trafficBatches.has(kind))continue;
       let parts = this.trafficBatches.get(kind);
       if (!parts) {
-        const template = makeTrafficCar(kind, "#ffffff");
+        const template = makeTrafficCar(kind, "#ffffff",!this.course?.country||this.course.country==="JP");
+        const [length,width]=fleet[kind];
+        const shade=new THREE.Mesh(new THREE.PlaneGeometry(width*1.46,length*1.19),
+          new THREE.MeshBasicMaterial({map:this.contact,transparent:true,depthWrite:false,opacity:.8}));
+        shade.rotation.x=-Math.PI/2;shade.position.y=.024;template.add(shade);
         template.updateMatrixWorld(true);
         parts = [];
         template.traverse((part) => {
@@ -1264,8 +1211,8 @@ export class DriveRenderer {
             material = brake ? new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped:false }) : part.material.clone();
           const mesh = new THREE.InstancedMesh(part.geometry, material, 128);
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
+          mesh.castShadow = part!==shade;
+          mesh.receiveShadow = part!==shade;
           mesh.frustumCulled = false;
           this.trafficGroup.add(mesh);
           parts.push({
@@ -1285,7 +1232,7 @@ export class DriveRenderer {
         for (let i = 0; i < group.length; i++) {
           const car = group[i],
             pose = poses[i],
-            position = new THREE.Vector3(car.x - this.base.x, pose.height + 0.125, car.y - this.base.y);
+            position = new THREE.Vector3(car.x - this.base.x, pose.height + (car.parked?.14:.12), car.y - this.base.y);
           rotation.setFromEuler(new THREE.Euler(pose.pitch, -car.heading, pose.roll, "YXZ"));
           matrix.compose(position, rotation, scale).multiply(part.local);
           part.mesh.setMatrixAt(i, matrix);
@@ -1364,7 +1311,8 @@ export class DriveRenderer {
     }
   }
   render(state) {
-    this.adaptQuality();
+    this.ripples.offset.x=(state.time||0)*.00023;
+
     const w = innerWidth,
       h = innerHeight;
     if (this.width !== w || this.height !== h) {
@@ -1378,7 +1326,7 @@ export class DriveRenderer {
     }
     if (this.surface) this.setTerrain(state.position);
     if (state.tolls) updateTollObjects(this,state.tolls);
-    this.syncTraffic(state.traffic || [], state.time);
+    this.syncTraffic([...(state.traffic||[]),...(this.parkedCars||[])], state.time);
     this.peopleModels?.update(this.encounters?[...this.encounters.people,...this.encounters.officers]:[],this,state.time,state.position);
     if(state.intro&&(state.menuStep===0||(state.menuStep===2&&state.garageView!=='interior'))){
       this.menuStage??=new MenuStage(this.scene.environment);

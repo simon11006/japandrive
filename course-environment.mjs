@@ -1,4 +1,6 @@
 import * as THREE from './vendor/three.module.js';
+import {storefront,bladeSign} from './storefront.mjs';
+import {planarUV} from './graphics.mjs';
 import {roadWidth,nearestOnSegment,distance,insidePolygon,headingBetween} from './simulation.mjs';
 import {ribbonSections} from './road-surface.mjs';
 import {pointInRing} from './map-data.mjs';
@@ -25,9 +27,18 @@ class Details {
  constructor(group,local){this.group=group;this.local=local;this.batches=new Map();this.object=new THREE.Object3D();}
  add(shape,color,point,size,rotation=0){
   const key=shape+color;let b=this.batches.get(key);
-  if(!b){let geo=shape==='tree'||shape==='flower'?new THREE.SphereGeometry(1,12,8):shape==='cone'?new THREE.ConeGeometry(1,1,12):shape==='pole'?new THREE.CylinderGeometry(.35,.5,1,8):new THREE.BoxGeometry(1,1,1);
+  if(!b){let geo=shape==='rock'?new THREE.DodecahedronGeometry(1,0):shape==='disc'?new THREE.CylinderGeometry(1,1,1,24):shape==='tree'||shape==='flower'?new THREE.SphereGeometry(1,12,8):shape==='cone'?new THREE.ConeGeometry(1,1,22,4):shape==='pole'?new THREE.CylinderGeometry(.35,.5,1,8):new THREE.BoxGeometry(1,1,1);
+   if(shape==='cone'){
+    const pos=geo.attributes.position;
+    for(let j=0;j<pos.count;j++){
+     const x=pos.getX(j),y=pos.getY(j),z=pos.getZ(j);
+     const a=Math.atan2(z,x),scale=.87+.14*Math.sin(9*a+y*11)+.13*Math.cos(7*a-y*15);
+     pos.setXYZ(j,x*scale,y+.105*Math.sin(8*a)*(0.5-y),z*scale);
+    }
+    geo.computeVertexNormals();
+   }
    if(shape==='tree'){const p=geo.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),noise=1+.12*Math.sin(x*19+z*9)*Math.cos(y*17);p.setXYZ(i,x*noise,y*noise,z*noise);}geo.computeVertexNormals();}
-   b={geo,mat:material(shape==='tree'?'#aec39f':color,shape==='tree'?{map:foliageTexture()}:{}),matrices:[]};this.batches.set(key,b);}
+   b={geo,mat:material(shape==='tree'?({'#365d3c':'#88ac91','#477544':'#abc49a','#517c42':'#d0d49a'}[color]||'#aec39f'):color,shape==='tree'||shape==='cone'?{map:foliageTexture()}:{}),matrices:[]};this.batches.set(key,b);}
   this.object.position.copy(this.local(point,point.h||0));this.object.rotation.set(0,rotation,0);this.object.scale.set(...size);this.object.updateMatrix();b.matrices.push(this.object.matrix.clone());
  }
  finish(){for(const b of this.batches.values()){const m=new THREE.InstancedMesh(b.geo,b.mat,b.matrices.length);b.matrices.forEach((v,i)=>m.setMatrixAt(i,v));m.castShadow=true;m.receiveShadow=true;this.group.add(m);}}
@@ -45,7 +56,7 @@ export function buildCourseBuildings(renderer,features,theme,roads,nodes=[],styl
  const buildings=features.filter(f=>f.tags.building);
  const urban=['city','urban'].includes(theme);
  const profile=CITY_STYLES[style]||CITY_STYLES.okinawa;
- const facades=profile.colors.map(color=>material('#ffffff',{map:facadeTexture(color,profile.glass?'office':'standard')}));
+ const facades=profile.colors.map((color,i)=>material('#ffffff',{map:facadeTexture(color,profile.glass&&i%3!==1?'office':'standard',i)}));
  const routeRoads=roads.filter(r=>r.tags.highway!=='service');
  for(const f of buildings){
   const seed=hash(f.id),level=Number(f.tags['building:levels']);
@@ -75,27 +86,53 @@ export function buildCourseBuildings(renderer,features,theme,roads,nodes=[],styl
   }
   // Decorate only frontages near a street; actual map outlines keep alleys open.
   if(!look&&!urban&&seed%5)continue;
-  if(renderer.course?.route&&!renderer.course.route.some(p=>distance(p,f.center)<90))continue;
-  const near=nearestRoad(f.center,routeRoads);if(near.distance>45)continue;
+  if(renderer.course?.route&&!renderer.course.route.some((p,i,a)=>i&&nearestOnSegment(f.center,a[i-1],p).distance<110))continue;
+  const near=nearestRoad(f.center,routeRoads);if(near.distance>85)continue;
   let front=null;
   for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2},d=distance(mid,near.point);if(!front||d<front.d)front={a,b,mid,d};}
   const len=distance(front.a,front.b);if(len<4)continue;
-  const toward={x:near.point.x-front.mid.x,y:near.point.y-front.mid.y},norm=Math.hypot(toward.x,toward.y)||1;
+  // Attach glazing parallel to the actual wall, including oblique streets.
+  const toward={x:(front.b.y-front.a.y)/len,y:(front.a.x-front.b.x)/len},norm=1;
+  if((near.point.x-front.mid.x)*toward.x+(near.point.y-front.mid.y)*toward.y<0){toward.x*=-1;toward.y*=-1;}
   const p={x:front.mid.x+toward.x/norm*.2,y:front.mid.y+toward.y/norm*.2};
-  const rotation=Math.atan2(toward.x,toward.y),width=Math.min(len*.8,9);
+  const rotation=Math.atan2(toward.x,toward.y),width=Math.min(len*.88,urban?14:9);
   if(look?.residential){
    if(look.veranda){const gh=ground-renderer.elevation(p);details.add('box',look.roofColor,{...p,h:gh+2.6},[width,.13,1.25],rotation);for(const side of [-1,1])details.add('box','#d9d9c7',{x:p.x+Math.cos(rotation)*width*.47*side,y:p.y-Math.sin(rotation)*width*.47*side,h:gh+1.3},[.11,2.6,.11],rotation);if(h>5){details.add('box','#d3ccba',{...p,h:gh+3.1},[width,.15,.9],rotation);for(let j=-width/2;j<=width/2;j+=.25)details.add('box','#5d685e',{x:p.x+Math.cos(rotation)*j+toward.x/norm*.55,y:p.y-Math.sin(rotation)*j+toward.y/norm*.55,h:gh+3.6},[.045,.9,.045],rotation);}}
    details.add('box',look.color,{...p,h:ground-renderer.elevation(p)+.35},[Math.min(width,3),.18,.65],rotation);continue;
   }
-  details.add('box','#263f45',{...p,h:ground-renderer.elevation(p)+1.55},[width,2.4,.12],rotation);
-  for(let d=-width/2;d<=width/2;d+=1.5)details.add('box','#c9cdc8',{x:p.x+Math.cos(rotation)*d,y:p.y-Math.sin(rotation)*d,h:ground-renderer.elevation(p)+1.55},[.07,2.45,.17],rotation);
-  details.add('box',['#748f81','#c78663','#536f79','#c5b491'][seed%4],{...p,h:ground-renderer.elevation(p)+3},[width+.2,.2,1.05],rotation);
+  const atShop=(dx,dz)=>({x:p.x+Math.cos(rotation)*dx+toward.x*dz,y:p.y-Math.sin(rotation)*dx+toward.y*dz});
+  const floor=renderer.elevation(p);
+  const display=new THREE.Mesh(new THREE.PlaneGeometry(width,2.43),storefront(seed));
+  display.position.copy(local(p,1.53));display.position.x+=toward.x*.093;display.position.z+=toward.y*.093;
+  display.rotation.y=rotation;group.add(display);
+  if(urban&&len>6&&h>7&&!REGIONAL_SCENERY[style]&&seed%3!==0){
+   const side=seed%2?1:-1,anchor=atShop(side*(width/2-.45),.52);
+   const color=['#aa3928','#175d79','#32634a','#a12c40'][seed%4];
+   const plate=new THREE.Mesh(new THREE.BoxGeometry(.19,3.25,1.02),material(color));
+   plate.position.copy(local(p,5.38));plate.position.x+=anchor.x-p.x;plate.position.z+=anchor.y-p.y;plate.rotation.y=rotation;group.add(plate);
+   const face=bladeSign(profile.shops[seed%6],color);
+   for(const dir of [-1,1]){
+    const panel=new THREE.Mesh(new THREE.PlaneGeometry(1,3.2),face);
+    panel.position.copy(plate.position);panel.position.x+=dir*.101*Math.cos(rotation);panel.position.z-=dir*.101*Math.sin(rotation);
+    panel.rotation.y=rotation+dir*Math.PI/2;group.add(panel);
+   }
+  }
+  for(const side of [-1,1]){
+   const q=atShop(side*(width/2-.38),.54);
+   if(urban&&near.distance>5&&nearestRoad(q,routeRoads).distance>roadWidth(near.road.tags)/2+.55){
+    details.add('pole','#55575a',{...q,h:.47},[.56,.6,.56]);
+    details.add('tree','#668c48',{...q,h:.91},[.44,.41,.44]);
+   }
+  }
+  details.add('box','#263f45',{...p,h:1.55},[width,2.4,.12],rotation);
+  for(let d=-width/2;d<=width/2;d+=1.5)details.add('box','#c9cdc8',{x:p.x+Math.cos(rotation)*d,y:p.y-Math.sin(rotation)*d,h:1.55},[.07,2.45,.17],rotation);
+  details.add('box',['#748f81','#c78663','#536f79','#c5b491'][seed%4],{...p,h:3},[width+.2,.2,1.05],rotation);
   // Nearby named POIs are used when mapped; otherwise use generic shop types.
   const poi=nodes.find(n=>n.tags?.name&&(n.tags.shop||n.tags.amenity)&&distance(n,f.center)<18);
   const name=poi?.tags.name||f.tags.name||profile.shops[seed%6];
   if(signCount++>240)continue;
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(width,7),.7),label(name,['#355c61','#7e3e2e','#324b78','#e4dcc6'][seed%4],seed%4===3?'#284744':'#fff6da'));
-  sign.position.copy(local({x:p.x+toward.x/norm*.58,y:p.y+toward.y/norm*.58},ground-renderer.elevation(p)+3.5));sign.rotation.y=rotation;group.add(sign);
+  sign.position.copy(local({x:p.x+toward.x/norm*.58,y:p.y+toward.y/norm*.58},floor-renderer.elevation(atShop(0,.58))+3.5));sign.rotation.y=rotation;group.add(sign);
   if(h>6&&(f.tags.building==='apartments'||style==='okinawa'))for(let level=1;level<Math.min(5,Math.floor(h/3.1));level++){
    details.add('box','#b9bab3',{...p,h:ground-renderer.elevation(p)+level*3.1+.45},[width,.12,.75],rotation);
    details.add('box','#c6ccc7',{...p,h:ground-renderer.elevation(p)+level*3.1+1.1},[width,.08,.82],rotation);
@@ -108,7 +145,7 @@ export function buildCourseBuildings(renderer,features,theme,roads,nodes=[],styl
  if(pitchedRoof.length)group.add(meshFrom(pitchedRoof,material('#51514c',{side:THREE.DoubleSide})));
  // Parking is visible asphalt; it must not disappear into an aerial photograph.
  const parking=[];for(const f of features.filter(f=>f.tags.amenity==='parking'))for(const p of renderer.surface.drape(f.points,.135))parking.push(p.x-base.x,p.height,p.y-base.y);
- if(parking.length)group.add(meshFrom(parking,material('#697471',{map:renderer.textures.asphalt})));
+ if(parking.length){const pavement=meshFrom(parking,material('#e3e2dd',{map:renderer.textures.asphalt}));planarUV(pavement.geometry,4);group.add(pavement);}
  details.finish();
 }
 
@@ -124,7 +161,7 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
    const positions=renderer.surface.drape(f.points,.10).flatMap(p=>[p.x-base.x,p.height,p.y-base.y]);
    if(positions.length)group.add(meshFrom(positions,material(f.tags.natural==='water'?'#4e8187':'#7e9563')));
  }
- const polygons={walk:[],mark:[],rails:[]};
+ const polygons={walk:[],mark:[],curb:[]};
  const add=(kind,polygon,lift)=>{for(const p of renderer.surface.drape(polygon,lift))polygons[kind].push(p.x-base.x,p.height,p.y-base.y);};
  const nearRoute=p=>{for(let i=1;i<route.length;i++)if(nearestOnSegment(p,route[i-1],route[i]).distance<180)return true;return false;};
  // Sidewalks, guardrails, drains, streetlights and utility lines frame the road.
@@ -134,11 +171,26 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
   const w=roadWidth(road.tags),highway=road.tags.highway.startsWith('motorway'),walk=(urban||REGIONAL_SCENERY[style])&&!highway&&w>=6;
   if(walk)for(let i=1;i<road.points.length;i++){
     const a=road.points[i-1],b=road.points[i],len=distance(a,b),steps=Math.ceil(len/5);
+    if(len>24&&hash(road.id+':'+i)%3===0){
+      const p={x:a.x+(b.x-a.x)*.42,y:a.y+(b.y-a.y)*.42};
+      details.add('disc','#252e32',{...p,h:.13},[.36,.015,.36]);
+      details.add('disc','#525756',{...p,h:.142},[.305,.009,.305]);
+      for(let k=-3;k<=3;k++)details.add('box','#30383a',{x:p.x+k*.066,y:p.y,h:.15},[.016,.007,.43-Math.abs(k)*.035]);
+    }
     for(let j=0;j<steps;j++)for(const side of [-1,1]){
       const aa={x:a.x+(b.x-a.x)*j/steps,y:a.y+(b.y-a.y)*j/steps},bb={x:a.x+(b.x-a.x)*(j+1)/steps,y:a.y+(b.y-a.y)*(j+1)/steps};
       const q=ribbonSections([aa,bb],2,side*(w/2+1))[0],mid=q.reduce((p,v)=>({x:p.x+v.x/4,y:p.y+v.y/4}),{x:0,y:0});
       const crosses=roads.some(other=>other!==road&&other.points.some((p,k)=>k&&nearestOnSegment(mid,other.points[k-1],p).distance<roadWidth(other.tags)/2+.8));
-      if(!crosses)add('walk',q,.23);
+      if(!crosses){
+       add('walk',q,.23);
+       add('curb',ribbonSections([aa,bb],.19,side*(w/2+.09))[0],.242);
+       if(j%4===1){
+        const drain={x:mid.x-Math.cos(headingBetween(a,b))*side*1.35,y:mid.y-Math.sin(headingBetween(a,b))*side*1.35};
+        const yaw=-headingBetween(a,b);
+        details.add('box','#363e41',{...drain,h:.133},[.32,.018,.63],yaw);
+        for(let k=-3;k<=3;k++)details.add('box','#81888a',{x:drain.x+Math.sin(yaw)*k*.078,y:drain.y+Math.cos(yaw)*k*.078,h:.146},[.28,.012,.025],yaw);
+       }
+      }
     }
   }
   let remainder=0,previousPole=null;
@@ -177,19 +229,39 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
   for(let x=-w/2+.6;x<w/2-.4;x+=.85){const p=hit.point;add('mark',[[x,-1.8],[x+.43,-1.8],[x+.43,1.8],[x,1.8]].map(([a,b])=>({x:p.x+r.x*a+f.x*b,y:p.y+r.y*a+f.y*b})),.19);}
   for(const side of [-1,1]){const p={x:hit.point.x+r.x*(w/2+1)*side,y:hit.point.y+r.y*(w/2+1)*side};details.add('box','#9eaa9e',{...p,h:.26},[1,.035,.65],-h);}
  }
- for(const [kind,color]of [['walk','#b6b5a8'],['mark','#eeebd9']])if(polygons[kind].length)group.add(meshFrom(polygons[kind],material(color)));
+ for(const [kind,color]of [['walk','#d4d1ca'],['curb','#989b98'],['mark','#eeebd9']])if(polygons[kind].length){
+   const m=meshFrom(polygons[kind],material(color,kind==='walk'?{map:renderer.textures.concrete}:{}));
+   if(kind==='walk')planarUV(m.geometry,2.8);group.add(m);
+ }
  if(cables.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(cables,3));group.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:'#34413e'})));}
  // Mapped tree positions and forest polygons; supplementary trees stay off
  // roads and buildings, and are a representative vegetation treatment.
  const forests=features.filter(f=>f.tags.natural==='wood'||f.tags.landuse==='forest'||f.tags.landuse==='orchard');
  const building=features.filter(f=>f.tags.building||f.tags.amenity==='parking'),coastRing=coast?.map(p=>[p.x,p.y]);
+ // Build irregular rock shelves only on rising ground, clear of buildings and traffic.
+ if(mountain||theme==='coast'){
+  for(let i=1;i<route.length;i++){
+   const a=route[i-1],b=route[i],len=distance(a,b),yaw=headingBetween(a,b);
+   for(let d=0;d<len;d+=5)for(const side of [-1,1]){
+    const edge={x:a.x+(b.x-a.x)*d/len,y:a.y+(b.y-a.y)*d/len};
+    const offset=t=>({x:edge.x+Math.cos(yaw)*t*side,y:edge.y+Math.sin(yaw)*t*side});
+    const seed=hash(i+':'+side+':'+d),p=offset(11+seed%6);
+    if(!clear(p)||!offRoad(p,4)||coastRing&&!pointInRing([p.x,p.y],coastRing))continue;
+    const rise=renderer.elevation(offset(22))-renderer.elevation(edge);
+    if(rise>2.5){
+     details.add('rock',['#847f72','#78796a','#686d60'][seed%3],{...p,h:-.3},[2.3,Math.min(3.2,rise*.52),3.3],-yaw);
+     details.add('tree','#4c744b',{...p,h:Math.min(3.2,rise*.52)-.33},[1.8,.74,2.27],-yaw);
+    }else if(seed%3===0)details.add('tree','#547341',{...p,h:.56},[1.62,.93,1.14],-yaw);
+   }
+  }
+ }
  const treePoints=nodes.filter(n=>n.tags?.natural==='tree').map(n=>({...n,seed:hash(n.id)}));
  if(mountain||theme==='coast'||theme==='village'){
   const xs=route.map(p=>p.x),ys=route.map(p=>p.y),step=mountain?14:33;
   for(let x=Math.min(...xs)-210;x<Math.max(...xs)+210;x+=step)for(let y=Math.min(...ys)-210;y<Math.max(...ys)+210;y+=step){
    const seed=hash(`${x.toFixed(1)}:${y.toFixed(1)}`),p={x:x+seed%13,y:y+(seed>>>5)%13};
    if(coastRing&&!pointInRing([p.x,p.y],coastRing))continue;
-   if(!mountain&&!forests.some(f=>insidePolygon(p,f.points))&&seed%5)continue;
+   if(!mountain&&!forests.some(f=>insidePolygon(p,f.points))&&seed%(theme==='coast'?2:5))continue;
    if(building.some(f=>distance(p,f.center)<30&&insidePolygon(p,f.points)))continue;
    const hit=nearestRoad(p,roads);if(hit.distance<roadWidth(hit.road?.tags)/2+5)continue;treePoints.push({...p,seed});
   }
@@ -201,6 +273,12 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
  }
  for(const p of treePoints){if(!clear(p))continue;const s=p.seed??hash(p.id),species=REGIONAL_SCENERY[style]?.tree;
   if(species){addRegionalTree(details,p,species,s);continue;}
+  if(theme==='coast'&&s%3===0){
+   const top=5+s%4;
+   details.add('pole','#80674f',{...p,h:top/2},[.34,top,.34]);
+   for(let j=0;j<10;j++){const a=j*2.4;details.add('tree','#477544',{x:p.x+Math.cos(a)*1.04,y:p.y+Math.sin(a)*1.04,h:top-.22+j%3*.23},[1.48,.23,.43],-a);}
+   continue;
+  }
   const height=4.6+s%30/10;details.add('pole','#75654d',{...p,h:height*.42},[.26,height*.84,.26]);
   for(let i=0;i<(mountain?4:7);i++){const angle=i*2.4+s%20/10,r=i===0?0:1.15,k=mountain?1.7:1;details.add('tree',['#365d3c','#477544','#517c42'][s%3],{x:p.x+Math.cos(angle)*r,y:p.y+Math.sin(angle)*r,h:height-1.0+(i%3)*.5},[(1.05+(s%4)*.15)*k,1.1*k,1.05*k]);}
   if(mountain&&s%2===0)details.add('tree','#477544',{x:p.x+2.1,y:p.y-1.4,h:1},[2.6,1.3,2.3]);
@@ -212,7 +290,7 @@ function addRegionalTree(details,p,species,s){
  const height=(species==='norfolk'?13:species==='eucalyptus'?10:species==='alpine'?10:7)+(s%30)/10;
  details.add('pole',species==='eucalyptus'?'#bdbaa3':'#756f58',{...p,h:height*.45},[.42,height*.9,.42]);
  if(species==='norfolk'||species==='alpine'){
-  for(let i=0;i<6;i++){const t=i/6,r=(species==='norfolk'?3.2:2.4)*(1-t*.83);details.add('cone',species==='norfolk'?'#42664f':'#496249',{...p,h:height*(.36+t*.6)},[r,height*.22,r]);}
+  for(let i=0;i<6;i++){const t=i/6,r=(species==='norfolk'?3.2:2.4)*(1-t*.83);details.add('cone',species==='norfolk'?'#9ec1af':'#99aea2',{...p,h:height*(.36+t*.6)},[r,height*.275,r],i*1.94+s%8);}
  }else{for(let i=0;i<7;i++){const angle=i*2.4+s%5,wide=species==='pohutukawa'?2.8:species==='eucalyptus'?2.1:1.9,x=p.x+Math.cos(angle)*wide*.65,y=p.y+Math.sin(angle)*wide*.65,h=height-1+(i%3)*.5;details.add('tree','#789367',{x,y,h},[wide,species==='pohutukawa'?1.45:2,wide*.85]);if(species==='pohutukawa'&&s%3===0&&i%2===0)details.add('flower','#a64d3f',{x,y,h:h+.75},[wide*.55,.28,wide*.45]);}}
 }
 function buildTolls(renderer,tolls){

@@ -2301,6 +2301,7 @@ window.addEventListener("keydown", (e) => {
 let viewWasPaused = false;
 function showViewSettings() {
   const v = loadViewSettings();
+  $("#graphics-quality").value = v.quality;
   $("#view-fov").value = v.fov;
   $("#view-forward").value = Math.round(v.seatForward * 100);
   $("#view-height").value = Math.round(v.seatHeight * 100);
@@ -2314,6 +2315,7 @@ function showViewSettings() {
 }
 function updateViewSettings(save = true) {
   const v = viewSettings({
+    quality: Number($("#graphics-quality").value),
     fov: $("#view-fov").value,
     seatForward: $("#view-forward").value / 100,
     seatHeight: $("#view-height").value / 100,
@@ -2326,13 +2328,15 @@ function updateViewSettings(save = true) {
   driver?.setView(v);
   if (save) saveViewSettings(v);
 }
-for (const id of ["#view-fov", "#view-forward", "#view-height", "#view-strip", "#view-turn"])
+for (const id of ["#graphics-quality", "#view-fov", "#view-forward", "#view-height", "#view-strip", "#view-turn"])
   $(id).addEventListener("input", () => updateViewSettings());
 $("#view-open").onclick = showViewSettings;
 $("#pause-view").onclick = showViewSettings;
 $("#view-reset").onclick = () => {
+  const wasPaused=viewWasPaused;
   saveViewSettings(VIEW_DEFAULTS);
   showViewSettings();
+  viewWasPaused=wasPaused;
 };
 $("#view-close").onclick = () => {
   $("#view-settings").hidden = true;
@@ -2513,7 +2517,7 @@ function frameBody(t) {
       traffic?.tick(dt, simulationTime, { ...pos, speed, heading, length: car.length, width: car.width });
       // Bodies never pass through each other. Only contact the player drove
       // into is scored; being touched while stopped is not.
-      const contact = (traffic?.cars || []).find((n) => rectanglesOverlap({ ...pos, heading }, car, n, n));
+      const contact = [...(traffic?.cars||[]),...(driver?.parkedCars||[])].find((n) => rectanglesOverlap({ ...pos, heading }, car, n, n));
       const touching = contact && rectanglesOverlap(previous, car, contact, contact);
       if (contact && blocksMove(previous, pos, contact, touching)) {
         const moving = { ...previous, speed };

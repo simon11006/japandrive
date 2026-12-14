@@ -25,7 +25,7 @@
     <header>
       <a class="brand" href="./">KL <span>KEEP LEFT</span></a>
       <div class="header-right">
-        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.15</span><button id="fullscreen" data-fullscreen>전체 화면</button
+        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.16</span><button id="fullscreen" data-fullscreen>전체 화면</button
         ><button id="view-open">시야 설정</button><button id="help-open">설명서 <kbd>H</kbd></button><button id="menu" hidden>코스 변경</button>
       </div>
     </header>
@@ -55,7 +55,7 @@
           <div class="load-bar" aria-hidden="true"><i></i></div>
         </div>
         <span class="title-keys"><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 결정 <kbd>Esc</kbd> 뒤로</span>
-        <span class="title-version">TEST 0.15</span>
+        <span class="title-version">TEST 0.16</span>
       </footer>
     </section>
     <main id="select" class="game-ui" hidden>
@@ -320,7 +320,7 @@
           <ul class="manual-list">
             <li><b>지도를 불러오지 못함:</b> 인터넷 연결을 확인하고 페이지를 새로고침하세요. 교실 서버(<code>start-classroom-server.bat</code>)로 접속했다면 선생님 PC의 서버 창이 켜져 있는지 확인하세요.</li>
             <li><b>코스 준비:</b> 짧은 코스는 저장된 도로·경로를 사용합니다. 외부 지도 서비스의 경로 계산을 기다릴 필요가 없습니다. 준비 오류가 나면 새로고침해 파일을 다시 불러오세요.</li>
-            <li><b>화면이 느림:</b> 그래픽 품질이 자동으로 낮아집니다. '시야 설정'에서 시야각을 줄이면 더 가벼워집니다.</li>
+            <li><b>화면이 느림:</b> 시야 설정에서 그래픽 품질을 저사양으로 변경하세요.</li>
             <li><b>코스 선택:</b> 도심·자연·고속도로 필터를 사용하고 카드를 옆으로 넘겨 보세요. 지역과 예상 시간은 각 코스에 표시됩니다.</li>
             <li><b>소리가 안 남:</b> 화면을 한 번 클릭하거나 키를 누르면 소리가 켜집니다.</li>
           </ul>
@@ -336,6 +336,7 @@
           실제 운전처럼 좌석과 시야를 먼저 맞추세요. 모니터가 가까울수록 시야각을 좁게, 멀수록 넓게 하면
           거리감이 자연스럽습니다.
         </p>
+        <label class="quality-choice"><span>그래픽 품질</span><select id="graphics-quality"><option value="0">저사양</option><option value="1">표준</option><option value="2">고화질</option></select></label>
         <label class="view-row"
           >시야각 <output id="view-fov-value"></output
           ><input id="view-fov" type="range" min="60" max="100" step="1"

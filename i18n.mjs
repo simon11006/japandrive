@@ -23,6 +23,8 @@ export function setLanguage(lang) {
 
 const EN = {
   ...WORLD_EN,
+  "그래픽 품질":"Graphics quality", "저사양":"Low", "표준":"Standard", "고화질":"High",
+  "시야 설정에서 그래픽 품질을 저사양으로 변경하세요.":"Select Low graphics quality in View settings.",
   "차량 선택": "Select car",
   "차량 미리보기": "Car preview",
   "드라이브 코스 선택": "Choose a driving course",

@@ -12,6 +12,7 @@ import * as THREE from "./vendor/three.module.js";
 // it is checked with a glance (Q) or the optional mirror strip, just as a real
 // driver moves their eyes and head.
 export const VIEW_DEFAULTS = Object.freeze({
+  quality: 1,
   fov: 86,
   seatForward: 0,
   seatHeight: 0,
@@ -29,6 +30,7 @@ const clamp = (v, [lo, hi], fallback) => (Number.isFinite(Number(v)) ? Math.min(
 
 export function viewSettings(raw = {}) {
   return {
+    quality: [0,1,2].includes(raw.quality)?raw.quality:VIEW_DEFAULTS.quality,
     fov: clamp(raw.fov, VIEW_LIMITS.fov, VIEW_DEFAULTS.fov),
     seatForward: clamp(raw.seatForward, VIEW_LIMITS.seatForward, VIEW_DEFAULTS.seatForward),
     seatHeight: clamp(raw.seatHeight, VIEW_LIMITS.seatHeight, VIEW_DEFAULTS.seatHeight),

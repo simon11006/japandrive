@@ -154,7 +154,7 @@ export class MenuStage {
     this.camera.position.set(radius * 0.66, radius * 0.25, -radius * 0.75);
     this.camera.lookAt(
       view.centered ? 0 : portrait ? 0 : 1.5,
-      view.centered ? 0.85 : portrait ? 1.7 : height < 500 ? 0.4 : 0.8,
+      view.centered ? 0.85 : portrait ? 1.52 : height < 500 ? 0.4 : 0.58,
       view.centered ? 0 : portrait ? 0 : 1.3,
     );
     renderer.setRenderTarget(null);

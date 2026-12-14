@@ -249,7 +249,20 @@ function makeWheel(root, car, cfg, mats) {
   g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   g.setIndex(indices);
   g.computeVertexNormals();
-  const rim = new T.Mesh(g, mats.leather);
+  const rim = new T.Mesh(g, mats.wheelLeather);
+  // A double row of short thread segments follows the inner face of the grip.
+  const seam=[];
+  for(const sign of [-1,1])for(let i=0;i<174;i++){
+    const a=i*2*Math.PI/174;
+    if(tall&&Math.sin(a)>.42)continue;
+    for(const t of [a,a+.019]){
+      const rad=r-.010+sign*.0018;
+      seam.push(rad*Math.cos(t),rad*Math.sin(t),.015);
+    }
+  }
+  const seamGeo=new T.BufferGeometry();
+  seamGeo.setAttribute('position',new T.Float32BufferAttribute(seam,3));
+  wheel.add(new T.LineSegments(seamGeo,new T.LineBasicMaterial({color:tall?'#ae927a':'#736e67'})));
   rim.castShadow = true;
   wheel.add(rim);
   if (tall) {
@@ -712,10 +725,11 @@ export function buildCockpit({ parent, car, navTexture, meterTexture }) {
     half = car.width / 2 - 0.075,
     roof = car.height - 0.09,
     bump = fabric();
+  bump.wrapS=bump.wrapT=T.RepeatWrapping;
   const mats = {
     black: material("#080b10", 0.65),
-    leather: material("#121419", 0.79, { bumpMap: bump, bumpScale: 0.00035 }),
-    soft: material("#171a20", 0.86, { bumpMap: bump, bumpScale: 0.00025 }),
+    leather: material("#20232a", 0.54, { bumpMap: bump, bumpScale: 0.0012,clearcoat:.16,clearcoatRoughness:.52 }),
+    soft: material("#22262c", 0.74, { bumpMap: bump, bumpScale: 0.00085 }),
     silver: material("#a8adb2", 0.28, { metalness: 0.84, clearcoat: 0.28 }),
     rubber: material("#04060a", 0.95),
     wood: material("#776451", 0.3, { map: wood(), clearcoat: 0.7, clearcoatRoughness: 0.25 }),
@@ -789,12 +803,21 @@ export function buildCockpit({ parent, car, navTexture, meterTexture }) {
   dg.addGroup(0, faces[0].length, 0);
   if (faces[1].length) dg.addGroup(faces[0].length, faces[1].length, 1);
   dg.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+  const dashUV=[];
+  for(let i=0;i<=nx;i++)for(let j=0;j<n;j++)dashUV.push(i/nx*5,j/n*3);
+  dg.setAttribute("uv",new T.Float32BufferAttribute(dashUV,2));
   dg.setIndex(indices);
   dg.computeVertexNormals();
   const dash = new T.Mesh(dg, [mats.soft, mats.leather]);
   dash.castShadow = true;
   dash.receiveShadow = true;
   root.add(dash);
+  // Recessed demister grille with a satin edge at the base of the windscreen.
+  const ventY=eye-.319;
+  for(const x of [-.43,.43]){
+    rounded(root,[.39,.008,.068],[x,ventY,-1.06],mats.rubber,.003);
+    for(let j=-1;j<=1;j++)rounded(root,[.38,.005,.004],[x,ventY+.005,-1.06+j*.016],mats.soft,.001);
+  }
   // Separate stitched fascia, glovebox and continuous accent band.
   for (const [a, b] of [
     [-half, -0.205],

@@ -102,6 +102,15 @@ body.on-title .attribution {opacity:.55;font-size:8px;}
 
 #select.game-ui[data-step="2"] {background:linear-gradient(90deg,#0a101bec,#0a101b80 37%,#0a101b00 66%);}
 #select.game-ui .vehicle-section {display:grid;grid-template-rows:minmax(0,1fr) 110px;gap:10px;overflow:hidden;}
+.stage-card #game-about {display:block;width:fit-content;margin-top:8px}
+#view-settings>div {max-height:calc(100dvh - 40px);overflow:auto;overscroll-behavior:contain}
+@media(max-height:540px){#view-settings>div{padding:15px 22px}#view-settings h2,#view-settings .fine{display:none}#view-settings .view-row{margin:8px 0}}
+.quality-choice {display:flex;align-items:center;justify-content:space-between;gap:16px;margin:12px 0;font-weight:600}
+#view-settings .quality-choice>span,#view-reset {white-space:nowrap}
+#view-settings .view-check input {width:18px;height:18px;flex:none;accent-color:#bce98b}
+#view-settings #view-reset {width:auto;min-width:90px}
+#view-settings #graphics-quality {width:56%}
+#graphics-quality {background:#172d36;color:#e2faad;border:1px solid #8ba281;border-radius:8px;padding:9px 16px;min-width:42%;min-height:44px;font:inherit}
 .garage-feature {position:relative;min-height:0;}.garage-info {max-width:315px;padding:38px 0 0;}
 .garage-info>small {font:600 10px/1.5 Arial,sans-serif;letter-spacing:2px;color:var(--menu-lime);}
 .garage-info h2 {font:800 clamp(36px,5vw,66px)/1 Arial,sans-serif;letter-spacing:-3px;margin:15px 0;}

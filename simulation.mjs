@@ -281,7 +281,8 @@ export class TrafficSimulation {
         length: i % 5 === 0 ? 4.9 : 4.3,
         width: i % 5 === 0 ? 1.85 : 1.72,
         kind: i % 5 === 0 ? "van" : "sedan",
-        color: ["#f1efdf", "#c8d2d4", "#364f63", "#bf6251", "#dbdfdf"][i % 5],
+        model: i%5===0 ? (i%15===0?'truck':'van') : ['sedan','suv','kei','sedan'][i%4],
+        color: ["#f6f6ef","#aeb9bf","#314963","#9e3234","#e4e9ed","#252b34","#668987"][i % 7],
         braking: false,
       };
       this.place(car);
