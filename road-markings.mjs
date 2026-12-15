@@ -43,6 +43,6 @@ export function maneuverGuides(route,steps,roads) {
     for(let i=0;i<=24;i++){
       const t=i/24,u=1-t;path.push({x:u*u*entry.x+2*u*t*center.x+t*t*exit.x,y:u*u*entry.y+2*u*t*center.y+t*t*exit.y});
     }
-    return {position,modifier,turn,path};
+    return {position,modifier,turn,path,point:s.point??center};
   });
 }

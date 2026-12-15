@@ -407,6 +407,7 @@ export class DriveRenderer {
       disposeGroup(this.trafficGroup);this.trafficBatches.clear();
     }
     this.course = course;
+    this.turnGuides=[];
     this.courseRoads = roads;
     this.coastRing = coast?.map(p=>[p.x,p.y]);
     disposeGroup(this.environmentGroup);
@@ -776,8 +777,9 @@ export class DriveRenderer {
     group.add(new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:opacity<1,opacity,depthWrite:opacity===1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})));
   }
   setManeuvers(route, steps, roads) {
-    const arrows=[],guides=[];
-    for(const guide of maneuverGuides(route,steps,roads)){
+    const arrows=[];
+    this.turnGuides=maneuverGuides(route,steps,roads);
+    for(const guide of this.turnGuides){
       const {position:p,turn}=guide,f=forward(p.heading),r={x:Math.cos(p.heading),y:Math.sin(p.heading)};
       const at=([side,ahead])=>({x:p.x+r.x*side+f.x*ahead,y:p.y+r.y*side+f.y*ahead});
       const uturn=guide.modifier==='uturn';
@@ -787,11 +789,8 @@ export class DriveRenderer {
       arrows.push(uturn
         ? [at([end[0]-.48,end[1]+.65]),at([end[0]+.48,end[1]+.65]),at([end[0],end[1]-.25])]
         : [at([end[0]-turn*.65,end[1]-.48]),at([end[0]-turn*.65,end[1]+.48]),at([end[0]+turn*.25,end[1]])]);
-      // A mint dashed line is route assistance, distinct from white road paint.
-      for(let i=1;i<guide.path.length;i+=3)guides.push(stripPolygon(guide.path[i-1],guide.path[Math.min(i+1,guide.path.length-1)],.17));
     }
     this.paintGround(this.roadsGroup,arrows,'#f6f4df',.205);
-    this.paintGround(this.roadsGroup,guides,'#70dfcb',.21,.85);
   }
   setParking(bays) {
     disposeGroup(this.parkingGroup);
@@ -890,7 +889,7 @@ export class DriveRenderer {
           }
         }
         this.signalGroup.add(head);
-        heads.push({bulbs,arrow,turnArrows,pedestrians,heading:approach.heading});
+        heads.push({position:head.position,bulbs,arrow,turnArrows,pedestrians,heading:approach.heading});
         const markings=approachMarkings(approach,profile.crossing);stops.push(markings.stop);backings.push(markings.backing);crossings.push(...markings.crossing);
       }
       this.signalHeads.push({signal:s,heads});
@@ -1474,7 +1473,7 @@ export class DriveRenderer {
       this.renderer.setRenderTarget(null);
       // Only the driver's forward pass receives HUD graphics, never the mirrors.
       if(view.arHud && Math.abs(this.headYaw)<.42)
-        this.guidance.show(this.course?.route,state,(p,h)=>this.local(p,h),this.camera);
+        this.guidance.show(this.course?.route,state,(p,h)=>this.local(p,h),this.camera,this.turnGuides,this.signalHeads);
       this.renderer.render(this.scene, this.camera);
       this.guidance.hide();
       if (!state.navZoom && (portrait || view.mirrorStrip)) this.drawMirrorInsets(w, h, portrait);

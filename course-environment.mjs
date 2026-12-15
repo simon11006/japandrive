@@ -1,3 +1,4 @@
+import {sidewalkIndex,sidewalkWidth} from './sidewalks.mjs';
 import * as THREE from './vendor/three.module.js';
 import {storefront,bladeSign} from './storefront.mjs';
 import {planarUV} from './graphics.mjs';
@@ -161,17 +162,19 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
    const positions=renderer.surface.drape(f.points,.10).flatMap(p=>[p.x-base.x,p.height,p.y-base.y]);
    if(positions.length)group.add(meshFrom(positions,material(f.tags.natural==='water'?'#4e8187':'#7e9563')));
  }
- const polygons={walk:[],mark:[],curb:[]};
+ const polygons={walk:[],mark:[],curb:[],riser:[],joint:[]};
+ const mappedWalk=sidewalkIndex(features);
  const add=(kind,polygon,lift)=>{for(const p of renderer.surface.drape(polygon,lift))polygons[kind].push(p.x-base.x,p.height,p.y-base.y);};
  const nearRoute=p=>{for(let i=1;i<route.length;i++)if(nearestOnSegment(p,route[i-1],route[i]).distance<180)return true;return false;};
  // Sidewalks, guardrails, drains, streetlights and utility lines frame the road.
  const cables=[];
  for(const road of roads){
-  if(road.tags.highway==='service'||!road.points.some(nearRoute))continue;
-  const w=roadWidth(road.tags),highway=road.tags.highway.startsWith('motorway'),walk=(urban||REGIONAL_SCENERY[style])&&!highway&&w>=6;
-  if(walk)for(let i=1;i<road.points.length;i++){
-    const a=road.points[i-1],b=road.points[i],len=distance(a,b),steps=Math.ceil(len/5);
-    if(len>24&&hash(road.id+':'+i)%3===0){
+  if(!road.points.some(nearRoute))continue;
+  const w=roadWidth(road.tags),highway=road.tags.highway.startsWith('motorway'),walk=!highway&&(urban||REGIONAL_SCENERY[style]||!!road.tags.sidewalk);
+  if(!highway)for(let i=1;i<road.points.length;i++){
+    const a=road.points[i-1],b=road.points[i],len=distance(a,b),steps=Math.ceil(len/2.6);
+    if(len<.01)continue;
+    if(walk&&len>24&&hash(road.id+':'+i)%3===0){
       const p={x:a.x+(b.x-a.x)*.42,y:a.y+(b.y-a.y)*.42};
       details.add('disc','#252e32',{...p,h:.13},[.36,.015,.36]);
       details.add('disc','#525756',{...p,h:.142},[.305,.009,.305]);
@@ -179,12 +182,23 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
     }
     for(let j=0;j<steps;j++)for(const side of [-1,1]){
       const aa={x:a.x+(b.x-a.x)*j/steps,y:a.y+(b.y-a.y)*j/steps},bb={x:a.x+(b.x-a.x)*(j+1)/steps,y:a.y+(b.y-a.y)*(j+1)/steps};
-      const q=ribbonSections([aa,bb],2,side*(w/2+1))[0],mid=q.reduce((p,v)=>({x:p.x+v.x/4,y:p.y+v.y/4}),{x:0,y:0});
-      const crosses=roads.some(other=>other!==road&&other.points.some((p,k)=>k&&nearestOnSegment(mid,other.points[k-1],p).distance<roadWidth(other.tags)/2+.8));
-      if(!crosses){
-       add('walk',q,.23);
-       add('curb',ribbonSections([aa,bb],.19,side*(w/2+.09))[0],.242);
-       if(j%4===1){
+      const nx=side*(b.y-a.y)/len,ny=-side*(b.x-a.x)/len;
+      const at=(t,d)=>({x:aa.x+(bb.x-aa.x)*t+nx*(w/2+d),y:aa.y+(bb.y-aa.y)*t+ny*(w/2+d)});
+      const width=sidewalkWidth(road.tags,side,mappedWalk(at(.5,0),nx,ny),urban,!!REGIONAL_SCENERY[style]);
+      if(!width)continue;
+      const mid=at(.5,1);
+      // Check both ends as well as the middle so a curb cannot span a side road.
+      if([.04,.5,.96].every(t=>offRoad(at(t,.14),.035)&&offRoad(at(t,width*.85),.035))
+         && !renderer.waterAt?.(mid)){
+       const strip=(d1,d2)=>ribbonSections([aa,bb],d2-d1,side*(w/2+(d1+d2)/2))[0];
+       add('walk',strip(.16,width),.259);
+       add('curb',strip(.008,.194),.272);
+       add('joint',strip(.196,.232),.263);
+       const gap=Math.min(.12,.028*steps/len);
+       add('joint',[at(0,.01),at(gap,.01),at(gap,width),at(0,width)],.276);
+       const v=(t,h)=>local(at(t,.008),h).toArray();
+       polygons.riser.push(...v(0,.09),...v(1,.09),...v(0,.272),...v(1,.09),...v(1,.272),...v(0,.272));
+       if(j%8===2){
         const drain={x:mid.x-Math.cos(headingBetween(a,b))*side*1.35,y:mid.y-Math.sin(headingBetween(a,b))*side*1.35};
         const yaw=-headingBetween(a,b);
         details.add('box','#363e41',{...drain,h:.133},[.32,.018,.63],yaw);
@@ -193,6 +207,7 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
       }
     }
   }
+  if(road.tags.highway==='service')continue;
   let remainder=0,previousPole=null;
   for(let i=1;i<road.points.length;i++){
    const a=road.points[i-1],b=road.points[i],len=distance(a,b),h=headingBetween(a,b),r={x:Math.cos(h),y:Math.sin(h)};
@@ -229,8 +244,8 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
   for(let x=-w/2+.6;x<w/2-.4;x+=.85){const p=hit.point;add('mark',[[x,-1.8],[x+.43,-1.8],[x+.43,1.8],[x,1.8]].map(([a,b])=>({x:p.x+r.x*a+f.x*b,y:p.y+r.y*a+f.y*b})),.19);}
   for(const side of [-1,1]){const p={x:hit.point.x+r.x*(w/2+1)*side,y:hit.point.y+r.y*(w/2+1)*side};details.add('box','#9eaa9e',{...p,h:.26},[1,.035,.65],-h);}
  }
- for(const [kind,color]of [['walk','#d4d1ca'],['curb','#989b98'],['mark','#eeebd9']])if(polygons[kind].length){
-   const m=meshFrom(polygons[kind],material(color,kind==='walk'?{map:renderer.textures.concrete}:{}));
+ for(const [kind,color]of [['walk',renderer.course?.country==='AU'?'#c0bcb2':'#d4d1ca'],['curb','#d3d1c6'],['riser','#626866'],['joint','#797d78'],['mark','#eeebd9']])if(polygons[kind].length){
+   const m=meshFrom(polygons[kind],material(color,kind==='walk'?{map:renderer.textures.concrete,side:THREE.DoubleSide}:{side:THREE.DoubleSide}));
    if(kind==='walk')planarUV(m.geometry,2.8);group.add(m);
  }
  if(cables.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(cables,3));group.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:'#34413e'})));}

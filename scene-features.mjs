@@ -1,6 +1,6 @@
 export function sceneFeatures(data, proj) {
   return data.elements
-    .filter((e) => e.geometry?.length > 2)
+    .filter((e) => e.geometry?.length > 2 || (e.geometry?.length === 2 && e.tags?.footway === "sidewalk"))
     .map((e) => {
       const points = e.geometry.map((p) => proj.toLocal([p.lon, p.lat]));
       const center = points.reduce(

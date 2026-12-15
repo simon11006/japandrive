@@ -21,7 +21,7 @@ export function windshieldPath(route,state){
     }
     while(spacing[points.length]<=along+len){
       const d=spacing[points.length]-along;
-      points.push({x:a.x+u*d+v*1.45,y:a.y+v*d-u*1.45,heading:Math.atan2(u,-v)});
+      points.push({ahead:spacing[points.length],x:a.x+u*d+v*1.45,y:a.y+v*d-u*1.45,heading:Math.atan2(u,-v)});
     }
     along+=len;
   }
@@ -35,23 +35,94 @@ export function turnHint(nav){
   return icon && nav.toTurn<=8 && m.type==="turn" ? icon : icon?icon+"  "+Math.round(nav.toTurn)+" m":"";
 }
 
+// Anchor the optical cue to the next mapped junction. Keep the glyph above
+// the road horizon, between mirror insets, even in a narrow portrait view.
+export function hudPlacement(ndc,aspect,distance,lights=[]){
+  if(!ndc || ndc.z>1 || ndc.z< -1 || Math.abs(ndc.x)>1.3)return null;
+  const size=Math.min(aspect*.31,.165+.047*(1-Math.min(100,distance)/100));
+  const limit=Math.max(0,(aspect<1.05?.16:.33)-size/(2*aspect));
+  const x=T.MathUtils.clamp(ndc.x/2,-limit,limit);
+  const y=T.MathUtils.clamp(ndc.y/2+.138,.095,aspect<1.05?.158:.225);
+  // The signal always takes precedence. Try a small side-step before
+  // suppressing the floating glyph (the road ribbon remains visible).
+  for(const shift of [0,-.11,.11,-.18,.18]){
+    const target=x+shift/aspect;
+    if(Math.abs(target)>limit)continue;
+    if(lights.every(p=>Math.abs(p.x/2-target)*aspect>size*.32+.034 ||
+      Math.abs(p.y/2-y)>size*.48+.035))return {x:target,y,size};
+  }
+  return null;
+}
+
+// A single translucent arrow ribbon follows the same sampled turn as the
+// intersection markings. Height comes from the road at each edge.
+export function turnRibbon(path,local){
+  const vertices=[];
+  let previous;
+  for(let i=0;i<path.length;i++){
+    const a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)];
+    const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
+    const width=i===path.length-1?0:i>=path.length-4?1.04*(path.length-1-i)/3:.44;
+    const edge=[-width,width].map(w=>local({x:path[i].x+dy*w/len,y:path[i].y-dx*w/len},
+      .38+.28*i/path.length).toArray());
+    if(previous)for(const v of [previous[0],previous[1],edge[0],edge[0],previous[1],edge[1]])vertices.push(...v);
+    previous=edge;
+  }
+  return vertices;
+}
+
+function drawTurn(c,modifier,distance){
+  c.clearRect(0,0,384,384);
+  c.save();
+  c.translate(192,0);
+  c.shadowColor="#042939";c.shadowBlur=11;
+  c.lineJoin=c.lineCap="round";
+  const u=modifier==="uturn";
+  if(modifier.includes("left"))c.scale(-1,1);
+  c.beginPath();
+  if(u){
+    c.moveTo(-62,182);c.lineTo(-62,91);c.bezierCurveTo(-62,9,62,9,62,91);
+    c.lineTo(62,158);c.moveTo(19,116);c.lineTo(62,158);c.lineTo(105,116);
+  }else{
+    c.moveTo(-58,179);c.lineTo(-58,142);c.quadraticCurveTo(-58,83,4,83);
+    c.lineTo(89,83);c.moveTo(43,37);c.lineTo(89,83);c.lineTo(43,129);
+  }
+  for(const [width,color] of [[46,"#063248cc"],[35,"#19dcea"],[19,"#edffff"]]){
+    c.strokeStyle=color;c.lineWidth=width;c.stroke();
+  }
+  c.restore();
+  c.save();
+  c.textAlign="center";c.font="bold 74px Arial, sans-serif";
+  c.lineWidth=12;c.strokeStyle="#082939db";c.lineJoin="round";
+  c.fillStyle="#f2ffff";c.shadowColor="#00384d";c.shadowBlur=9;
+  c.strokeText(distance,192,273);c.fillText(distance,192,273);
+  c.beginPath();c.moveTo(150,311);c.lineTo(192,341);c.lineTo(234,311);
+  c.stroke();c.strokeStyle="#65ffff";c.lineWidth=8;c.stroke();c.restore();
+}
+
 export class WindshieldGuide {
   constructor(scene,camera){
     this.group=new T.Group();
     scene.add(this.group);
     const shape=new T.Shape();
-    shape.moveTo(-.62,-.52);
-    for(const p of [[0,.48],[.62,-.52],[.62,-.04],[0,.99],[-.62,-.04]])shape.lineTo(...p);
+    shape.moveTo(-.72,-.54);
+    for(const p of [[0,.26],[.72,-.54],[.72,.03],[0,1.02],[-.72,.03]])shape.lineTo(...p);
     const geometry=new T.ShapeGeometry(shape);
     geometry.rotateX(-Math.PI/2);
     this.arrows=Array.from({length:5},(_,i)=>{
       const arrow=new T.Mesh(geometry,new T.MeshBasicMaterial({color:0x36efff,transparent:true,
-        opacity:.83-i*.09,depthWrite:false,side:T.DoubleSide,toneMapped:false}));
-      this.group.add(arrow);
-      return arrow;
+        opacity:.74-i*.07,depthWrite:false,side:T.DoubleSide,toneMapped:false}));
+      // Lift the tip into view at the driver's shallow sight angle.
+      const pivot=new T.Group();
+      arrow.rotation.x=.145;
+      pivot.add(arrow);this.group.add(pivot);
+      return pivot;
     });
+    this.ribbon=new T.Mesh(new T.BufferGeometry(),new T.MeshBasicMaterial({
+      color:0x28e8ff,side:T.DoubleSide,transparent:true,opacity:.68,depthWrite:false,toneMapped:false}));
+    this.group.add(this.ribbon);
     const canvas=document.createElement("canvas");
-    canvas.width=384;canvas.height=128;
+    canvas.width=canvas.height=384;
     this.ctx=canvas.getContext("2d");
     const map=new T.CanvasTexture(canvas);
     map.colorSpace=T.SRGBColorSpace;
@@ -62,35 +133,46 @@ export class WindshieldGuide {
     this.hide();
   }
   hide(){this.group.visible=this.label.visible=false;}
-  show(route,state,local,camera){
+  show(route,state,local,camera,guides,signals=[]){
+    this.hide();
     const path=windshieldPath(route,state);
     if(!path.length)return;
+    const nav=state.navInfo,text=turnHint(nav);
+    const guide=text && nav.turnPoint && nav.toTurn<=55 &&
+      guides?.find(g=>g.point && Math.hypot(g.point.x-nav.turnPoint.x,g.point.y-nav.turnPoint.y)<.5);
     this.group.visible=true;
+    this.ribbon.visible=!!guide;
+    if(guide && this.current!==guide){
+      this.current=guide;
+      this.ribbon.geometry.dispose();
+      this.ribbon.geometry=new T.BufferGeometry();
+      this.ribbon.geometry.setAttribute("position",new T.Float32BufferAttribute(turnRibbon(guide.path,local),3));
+    }
     this.arrows.forEach((arrow,i)=>{
       const p=path[i];
-      arrow.visible=!!p;
-      if(!p)return;
-      arrow.position.copy(local(p,.34));
+      arrow.visible=!!p&&(!guide||p.ahead<nav.toTurn-7);
+      if(!arrow.visible)return;
+      arrow.position.copy(local(p,.44));
       arrow.rotation.y=-p.heading;
-      arrow.material.color.set(state.navInfo.toTurn<35?0xb4fff2:0x36efff);
     });
-    const text=turnHint(state.navInfo);
-    if(!text)return;
+    if(!text||!nav.turnPoint)return;
+    camera.updateWorldMatrix(true,false);
+    const anchor=local(nav.turnPoint,.52).project(camera);
+    const lights=[];
+    for(const {heads} of signals)for(const {position} of heads){
+      const projected=position.clone().project(camera);
+      if(projected.z>=-1 && projected.z<=1 && Math.abs(projected.x)<1)lights.push(projected);
+    }
+    const placement=hudPlacement(anchor,camera.aspect,nav.toTurn,lights);
+    if(!placement)return;
     if(text!==this.last){
-      const c=this.ctx;
-      c.clearRect(0,0,384,128);
-      c.fillStyle="rgba(7,30,42,.80)";
-      c.beginPath();c.roundRect(8,10,368,108,36);c.fill();
-      c.strokeStyle="#70f7ff";c.lineWidth=4;c.stroke();
-      c.fillStyle="#edffff";c.textAlign="center";
-      c.font="bold 68px Segoe UI Symbol, sans-serif";
-      c.fillText(text,192,87,334);
+      drawTurn(this.ctx,nav.maneuver.modifier,text.slice(1).trim());
       this.label.material.map.needsUpdate=true;
       this.last=text;
     }
-    const h=2*Math.tan(camera.fov*Math.PI/360),size=Math.min(.069,.101*camera.aspect)*h;
-    this.label.position.set(-Math.min(.30,.20*camera.aspect)*h,.205*h,-1);
-    this.label.scale.set(3*size,size,1);
+    const h=2*Math.tan(camera.fov*Math.PI/360);
+    this.label.position.set(placement.x*h*camera.aspect,placement.y*h,-1);
+    this.label.scale.setScalar(placement.size*h);
     this.label.visible=true;
   }
 }
