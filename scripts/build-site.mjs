@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile, writeFile, mkdir, readdir, cp, rm } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,6 +46,19 @@ if (!pagesOnly) {
     });
   }
   let game = await readFile(join(out, "index.html"), "utf8");
+  // A cached parent module otherwise keeps requesting stale dependencies.
+  // Resolve all local modules to the same build, including on Pages subpaths.
+  const modules = (await readdir(out)).filter(name => /\.m?js$/.test(name)).sort();
+  const hash = createHash("sha256");
+  const contents = await Promise.all(modules.map(name => readFile(join(out,name))));
+  modules.forEach((name,i) => hash.update(name).update(contents[i]));
+  const revision = hash.digest("hex").slice(0,12);
+  const imports = Object.fromEntries(modules.map(name => ["./"+name, "./"+name+"?v="+revision]));
+  const entry = '<script type="module" src="game.js"></script>';
+  if (!game.includes(entry)) throw Error("Missing game entry point");
+  game = game.replace(entry,
+    '<script type="importmap">'+JSON.stringify({imports})+'</script>\\n'+
+    '<script type="module" src="game.js?v='+revision+'"></script>');
   if (siteUrl) {
     const meta = seoHead({
       lang: "ko",
