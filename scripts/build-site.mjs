@@ -57,7 +57,7 @@ if (!pagesOnly) {
   const entry = '<script type="module" src="game.js"></script>';
   if (!game.includes(entry)) throw Error("Missing game entry point");
   game = game.replace(entry,
-    '<script type="importmap">'+JSON.stringify({imports})+'</script>\\n'+
+    '<script type="importmap">'+JSON.stringify({imports})+'</script>\n'+
     '<script type="module" src="game.js?v='+revision+'"></script>');
   if (siteUrl) {
     const meta = seoHead({
