@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>2026 · 차량 비교</title>
+<style>body{margin:0;background:#10151b}canvas{width:min(100vw,171vh);display:block;margin:auto}</style>
+<canvas width="1920" height="1120"></canvas>
+<script type="module">
+import * as T from '../vendor/three.module.js';
+import {MenuStage} from '../menu-stage.mjs';
+const stage=new MenuStage(),r=new T.WebGLRenderer({antialias:true}),c=document.querySelector('canvas').getContext('2d');
+r.setSize(480,280);
+r.toneMapping=T.ACESFilmicToneMapping;
+r.shadowMap.enabled=true;
+r.shadowMap.type=T.PCFSoftShadowMap;
+for(const [i,id] of ['prius','alphard','i30','cx5'].entries()){
+  for(const [j,yaw] of [-.72,-.12,.85,2.21].entries()){
+    stage.render(r,{id},0,480,280,{centered:true,yaw});
+    c.drawImage(r.domElement,j*480,i*280);
+  }
+}
+document.title+=' · 완료';
+</script>

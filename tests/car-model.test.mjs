@@ -28,15 +28,15 @@ test("switching a car releases shared geometry, materials and instance buffers o
 
 // These checks use visible surfaces and ray directions, rather than assuming
 // every indexed mesh is a ring loft (windows now have real polygon openings).
-test("swept Prius headlamps remain exposed above the curved bonnet", () => {
+test("Prius LED edges sit in front of the swept lamp housings", () => {
   const car = makeCarModel("prius");
   car.updateMatrixWorld(true);
   for (const x of [-0.7, 0.7]) {
     const hit = new T.Raycaster(
-      new T.Vector3(x, 3, -1.95),
-      new T.Vector3(0, -1, 0),
+      new T.Vector3(x, .645, -3),
+      new T.Vector3(0, 0, 1),
     ).intersectObject(car, true)[0];
-    assert.equal(hit?.object.name, "prius-angular-headlight");
+    assert.equal(hit?.object.name, "prius-LED-signature");
   }
 });
 
@@ -139,7 +139,7 @@ for (const spec of VEHICLES) {
   });
   test(`${spec.id}: rear glass and lamp garnish stay in front of the painted tailgate`, () => {
     const name =
-        spec.id === "prius" ? "prius-lower-hatch-glass" : spec.id === "alphard" ? "rear-black-garnish" : spec.id+"-tail-lamp",
+        spec.id === "prius" ? "prius-rear-band" : spec.id === "alphard" ? "rear-black-garnish" : spec.id+"-tail-lamp",
       y = spec.id === "prius" ? 1.03 : spec.id === "i30" ? 1.015 : 1.15;
     const hit = new T.Raycaster(
       new T.Vector3(["i30","cx5"].includes(spec.id) ? .58 : .15, y, 4),

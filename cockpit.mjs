@@ -262,7 +262,7 @@ function makeWheel(root, car, cfg, mats) {
   }
   const seamGeo=new T.BufferGeometry();
   seamGeo.setAttribute('position',new T.Float32BufferAttribute(seam,3));
-  wheel.add(new T.LineSegments(seamGeo,new T.LineBasicMaterial({color:tall?'#ae927a':'#736e67'})));
+  wheel.add(new T.LineSegments(seamGeo,new T.LineBasicMaterial({color:car.id==='i30'?'#e53034':tall?'#ae927a':'#736e67'})));
   rim.castShadow = true;
   wheel.add(rim);
   if (tall) {
@@ -380,7 +380,7 @@ function makeWheel(root, car, cfg, mats) {
   const logo = new T.Group();
   logo.position.set(0, 0.003, 0.042);
   wheel.add(logo);
-  for (const [rx, ry, dy] of (car.id==='i30'||car.id==='cx5'?[[.023,.015,0]]:[
+  for (const [rx, ry, dy] of (car.id==='cx5'?[]:car.id==='i30'?[[.023,.015,0]]:[
     [0.023, 0.015, 0],
     [0.008, 0.015, 0],
     [0.017, 0.006, 0.005],
@@ -393,7 +393,7 @@ function makeWheel(root, car, cfg, mats) {
     tube(logo, pts, 0.0012, mats.silver);
   }
   if(car.id==='i30')for(const pts of [[[-.013,-.009,0],[-.005,.01,0]],[[.005,-.01,0],[.013,.009,0]],[[-.008,0,0],[.008,0,0]]])tube(logo,pts,.0014,mats.silver);
-  if(car.id==='cx5')tube(logo,[[-.020,.006,0],[-.01,.003,0],[0,-.009,0],[.01,.003,0],[.020,.006,0]],.0013,mats.silver);
+  if(car.id==='cx5')face(wheel,.064,.015,[0,0,.05],texture(320,75,c=>{c.fillStyle='#191b1e';c.fillRect(0,0,320,75);c.fillStyle='#dedddd';c.font='bold 49px Arial';c.textAlign='center';c.fillText('M A Z D A',160,56);}));
   face(
     wheel,
     0.05,
@@ -444,7 +444,7 @@ function makeWheel(root, car, cfg, mats) {
   return wheel;
 }
 
-function rentalCenterStack(root,car,cfg,mats,navTexture) {
+function tabletStack(root,car,cfg,mats,navTexture) {
   const group=new T.Group(),suv=car.id==='cx5';group.name=car.id+'-center-stack';
   group.position.set(cfg.screenX,car.eyeHeight-cfg.screenDrop,cfg.screenZ);root.add(group);
   const w=cfg.screenWidth,h=cfg.screenHeight;
@@ -453,16 +453,26 @@ function rentalCenterStack(root,car,cfg,mats,navTexture) {
   const navigation=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:navTexture}));
   navigation.name='live-navigation-display';navigation.position.z=.008;group.add(navigation);
   // Separate tablet, centre air vents and physical climate panel; no Prius shifter fascia.
-  const vy=-.128,cz=suv?.14:.065;
+  const vy=-h/2-.043,cz=suv?.098:.055;
+  const strip=material(suv?'#bd9171':car.id==='prius'?'#357baf':'#9e2634',.42);
+  rounded(group,[.50,suv?.039:.005,.013],[-.122,vy-.03,cz],strip,.002);
+  if(suv){
+    face(group,.30,.018,[0,-h/2-.009,.005],texture(768,46,c=>{
+      c.fillStyle='#15171a';c.fillRect(0,0,768,46);c.fillStyle='#e8edf0';c.font='26px Arial';
+      c.fillText('21.0°        AUTO           A/C         SYNC             21.0°',54,33);
+    })).name='touch-climate';
+  }
   for(const side of [-1,1]){
     rounded(group,[.105,.038,.042],[side*.071,vy,cz],mats.black,.01);
     for(let i=-1;i<=1;i++)rounded(group,[.088,.002,.011],[side*.071,vy+i*.009,cz+.023],mats.silver,.001);
   }
   face(group,.019,.023,[0,vy,cz+.025],texture(80,80,c=>{c.fillStyle='#101319';c.fillRect(0,0,80,80);c.strokeStyle='#b94343';c.lineWidth=5;c.beginPath();c.moveTo(40,20);c.lineTo(62,59);c.lineTo(18,59);c.closePath();c.stroke();}));
+  if(!suv){
   rounded(group,[.28,.068,.06],[0,-.255,cz+.065],mats.black,.013);
   const climate=face(group,.165,.045,[0,-.255,cz+.098],texture(500,140,c=>{c.fillStyle='#10151b';c.fillRect(0,0,500,140);c.fillStyle='#d8e6eb';c.font='31px Arial';c.textAlign='center';c.fillText('22.0    AUTO    22.0',250,57);c.font='22px Arial';c.fillText('A/C     ↗     FRONT',250,110);}));
   climate.name='physical-climate-controls';
   for(const side of [-1,1])knob(group,side*.113,-.255,cz+.107,.020,mats.rubber,mats.silver);
+  }
   rounded(root,[.30,.16,.55],[0,car.eyeHeight-.65,-.23],mats.soft,.035);
   rounded(root,[.19,.026,.27],[0,car.eyeHeight-.56,-.26],mats.black,.016);
   const shifter=rounded(root,[.044,.12,.045],[-.045,car.eyeHeight-.52,-.31],mats.wheelLeather,.018);
@@ -471,59 +481,28 @@ function rentalCenterStack(root,car,cfg,mats,navTexture) {
   return {navigation,navigationAnchor:new T.Vector3(cfg.screenX,car.eyeHeight-cfg.screenDrop,cfg.screenZ)};
 }
 function makeCenterStack(root, car, cfg, mats, navTexture) {
-  if(car.id==='i30'||car.id==='cx5')return rentalCenterStack(root,car,cfg,mats,navTexture);
-  const tall = car.id === "alphard",
-    eye = car.eyeHeight,
-    group = new T.Group();
-  group.name = tall ? "alphard-integrated-display-and-climate" : "prius-vertical-center-stack";
+  if(car.id!=='alphard')return tabletStack(root,car,cfg,mats,navTexture);
+  const eye = car.eyeHeight, group = new T.Group();
+  group.name = "alphard-integrated-display-and-climate";
   group.position.set(cfg.screenX, eye - cfg.screenDrop, cfg.screenZ);
   group.rotation.x = -0.08;
   root.add(group);
-  const gloss = material("#07090e", 0.22, { clearcoat: 0.7, clearcoatRoughness: 0.22 }),
-    ivory = material("#e6e6de", 0.37, { clearcoat: 0.32 });
-  const outline = tall
-    ? [
-        [-0.181, -0.272],
-        [0.181, -0.272],
-        [0.18, 0.111],
-        [-0.18, 0.111],
-      ]
-    : [
-        [-0.145, -0.178],
-        [0.145, -0.178],
-        [0.127, -0.08],
-        [0.102, 0.123],
-        [0.075, 0.15],
-        [-0.075, 0.15],
-        [-0.102, 0.123],
-        [-0.127, -0.08],
-      ];
+  const gloss = material("#07090e", 0.22, { clearcoat: 0.7, clearcoatRoughness: 0.22 });
+  const outline = [[-.17,-.272],[.17,-.272],[.188,-.12],[.18,.111],[-.18,.111],[-.188,-.12]];
   const shell = polygon(group, outline, 0.029, [0, 0, -0.017], gloss, 0.009);
   shell.name = "center-stack-shell";
   for (const side of [-1, 1])
     tube(
       group,
-      tall
-        ? [
-            [side * 0.183, 0.109, -0.002],
-            [side * 0.188, -0.12, 0.003],
-            [side * 0.174, -0.272, 0.012],
-          ]
-        : [
-            [side * 0.078, 0.148, 0.003],
-            [side * 0.104, 0.112, 0.007],
-            [side * 0.132, -0.08, 0.006],
-            [side * 0.146, -0.173, 0.005],
-          ],
-      tall ? 0.006 : 0.0027,
-      tall ? mats.leather : mats.silver,
+      [[side*.183,.109,-.002],[side*.188,-.12,.003],[side*.174,-.272,.012]],
+      .006,mats.leather,
     );
   const navigation = new T.Mesh(
     new T.PlaneGeometry(cfg.screenWidth, cfg.screenHeight),
     new T.MeshBasicMaterial({ map: navTexture }),
   );
   navigation.name = "live-navigation-display";
-  navigation.position.set(0, tall ? 0.01 : 0.019, 0.008);
+  navigation.position.set(0, 0.01, 0.008);
   group.add(navigation);
   const vent = (x, y, w, h, z = 0.027) => {
     rounded(group, [w, h, 0.02], [x, y, z], mats.black, 0.006);
@@ -531,7 +510,7 @@ function makeCenterStack(root, car, cfg, mats, navTexture) {
       rounded(group, [w - 0.008, 0.0018, 0.009], [x, y - h * 0.3 + i * h * 0.3, z + 0.014], mats.soft, 0.001);
     rounded(group, [0.014, 0.003, 0.004], [x, y, z + 0.022], mats.silver, 0.001);
   };
-  if (tall) {
+  {
     const climate = face(
       group,
       0.313,
@@ -617,103 +596,6 @@ function makeCenterStack(root, car, cfg, mats, navTexture) {
         mats.thread,
       );
     }
-  } else {
-    for (const side of [-1, 1]) vent(side * 0.045, 0.118, 0.073, 0.025, 0.018);
-    face(
-      group,
-      0.213,
-      0.054,
-      [0, -0.102, 0.02],
-      texture(1024, 230, (c, w, h) => {
-        c.fillStyle = "#080a10";
-        c.fillRect(0, 0, w, h);
-        c.fillStyle = "#c5d1d5";
-        c.textAlign = "center";
-        c.font = "37px sans-serif";
-        c.fillText("22.0       ↗       22.0", w / 2, 72);
-        c.font = "30px sans-serif";
-        c.fillText("AUTO    −    FAN    +    A/C", w / 2, 157);
-      }),
-    );
-    for (const side of [-1, 1])
-      for (let i = 0; i < 4; i++) {
-        rounded(group, [0.012, 0.01, 0.006], [side * 0.113, 0.052 - i * 0.027, 0.018], mats.black, 0.002);
-        rounded(group, [0.006, 0.001, 0.001], [side * 0.113, 0.052 - i * 0.027, 0.023], mats.silver, 0.0002);
-      }
-    const plate = polygon(
-      group,
-      [
-        [-0.145, -0.03],
-        [-0.135, 0.034],
-        [0.135, 0.034],
-        [0.145, -0.03],
-        [0.1, -0.051],
-        [-0.1, -0.051],
-      ],
-      0.03,
-      [0, -0.212, 0.019],
-      ivory,
-      0.011,
-    );
-    plate.name = "prius-white-gear-panel";
-    knob(group, -0.107, -0.21, 0.044, 0.014, mats.black, mats.silver);
-    face(
-      group,
-      0.015,
-      0.015,
-      [-0.107, -0.21, 0.058],
-      texture(96, 96, (c, w, h) => {
-        c.fillStyle = "#0c1117";
-        c.fillRect(0, 0, w, h);
-        c.fillStyle = "#dbe9ec";
-        c.font = "bold 60px sans-serif";
-        c.textAlign = "center";
-        c.fillText("P", w / 2, 68);
-      }),
-    );
-    const blue = material("#18587e", 0.24, { metalness: 0.22, clearcoat: 0.5 });
-    rounded(group, [0.06, 0.035, 0.023], [-0.03, -0.211, 0.045], mats.black, 0.01);
-    tube(
-      group,
-      [
-        [-0.03, -0.211, 0.047],
-        [-0.035, -0.203, 0.084],
-      ],
-      0.008,
-      mats.black,
-    );
-    rounded(group, [0.035, 0.027, 0.025], [-0.035, -0.198, 0.091], blue, 0.008);
-    knob(group, 0.098, -0.211, 0.043, 0.018, blue, mats.silver);
-    face(
-      group,
-      0.027,
-      0.027,
-      [0.098, -0.211, 0.059],
-      texture(128, 128, (c, w, h) => {
-        c.fillStyle = "#113e60";
-        c.beginPath();
-        c.arc(64, 64, 62, 0, Math.PI * 2);
-        c.fill();
-        c.fillStyle = "#d6edff";
-        c.textAlign = "center";
-        c.font = "46px sans-serif";
-        c.fillText("⏻", 64, 74);
-      }),
-    );
-    face(
-      group,
-      0.035,
-      0.018,
-      [0.019, -0.213, 0.045],
-      texture(180, 90, (c, w, h) => {
-        c.fillStyle = "#dce1dd";
-        c.fillRect(0, 0, w, h);
-        c.fillStyle = "#27343c";
-        c.textAlign = "center";
-        c.font = "29px sans-serif";
-        c.fillText("R N D B", w / 2, 59);
-      }),
-    );
   }
   return { navigation, navigationAnchor: new T.Vector3(cfg.screenX, eye - cfg.screenDrop, cfg.screenZ) };
 }
@@ -739,9 +621,9 @@ export function buildCockpit({ parent, car, navTexture, meterTexture }) {
   };
   mats.wheelLeather = mats.leather;
   if (tall) {
-    mats.leather = material("#a36d4d", 0.54, { bumpMap: bump, bumpScale: 0.00035, clearcoat: 0.12 });
-    mats.thread = material("#d0b396", 0.9);
-    mats.wood.color.set("#c4a690");
+    mats.leather = material("#292625", 0.54, { bumpMap: bump, bumpScale: 0.00035, clearcoat: 0.12 });
+    mats.thread = material("#928579", 0.9);
+    mats.wood.color.set("#966749");
     mats.headliner.color.set("#8e9192");
   }
   const root = new T.Group();
@@ -784,7 +666,7 @@ export function buildCockpit({ parent, car, navTexture, meterTexture }) {
       const front = z > -0.8 ? 1 : 0;
       positions.push(
         x,
-        eye + y + (tall ? 0.012 : 0.018) * driver - (z > -0.97 ? (car.id==='prius'||tall?.235:.06) : 0) * recess,
+        eye + y + (tall ? 0.012 : 0.018) * driver - (z > -0.97 ? (tall?.235:.06) : 0) * recess,
         z + (tall ? 0.055 : 0.025) * center * front + 0.045 * Math.cos(((x / half) * Math.PI) / 2) * front,
       );
     }
@@ -904,49 +786,13 @@ export function buildCockpit({ parent, car, navTexture, meterTexture }) {
       mats.thread,
     );
   } else {
-    polygon(
-      root,
-      [
-        [-0.247, -0.15],
-        [0.247, -0.15],
-        [0.239, -0.03],
-        [-0.239, -0.03],
-      ],
-      0.25,
-      [mx, my, mz - 0.14],
-      mats.soft,
-      0.004,
-    );
-    const hood = polygon(
-      root,
-      [
-        [-0.246, -0.039],
-        [0.246, -0.039],
-        [0.239, 0.029],
-        [0.19, 0.049],
-        [-0.188, 0.049],
-        [-0.239, 0.029],
-      ],
-      0.075,
-      [mx, my, mz - 0.016],
-      mats.black,
-      0.006,
-    );
-    hood.name = "prius-central-instrument-hood";
-    tube(
-      root,
-      [
-        [-0.233, my + 0.041, mz + 0.016],
-        [mx, my + 0.046, mz + 0.018],
-        [0.243, my + 0.041, mz + 0.016],
-      ],
-      0.002,
-      mats.soft,
-    );
+    rounded(root,[.198,.132,.18],[mx,my-.104,mz-.086],mats.soft,.021);
+    rounded(root,[mw+.022,mh+.018,.069],[mx,my,mz-.006],mats.black,.009).name="prius-top-meter";
+    tube(root,[[mx-.082,my+.041,mz+.022],[mx+.082,my+.041,mz+.022]],.0016,mats.silver);
   }
   const meter = new T.Mesh(new T.PlaneGeometry(mw, mh), new T.MeshBasicMaterial({ map: meterTexture }));
   meter.name = "live-instrument-display";
-  meter.position.set(mx, my, mz + (car.id !== 'prius' ? 0.065 : 0.031));
+  meter.position.set(mx, my, mz + (car.id !== 'prius' ? 0.065 : 0.042));
   root.add(meter);
   // Each console follows its reference: Alphard's broad glossy tunnel and
   // Prius's narrow armrest with its shifter on the white centre fascia.

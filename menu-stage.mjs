@@ -147,7 +147,7 @@ export class MenuStage {
     }
     const aspect = width / height,
       portrait = aspect < 0.85,
-      radius = view.centered ? 8.7 : portrait ? 8 / aspect : 9.4;
+      radius = view.centered ? Math.max(5.65,9.1/aspect) : portrait ? 8 / aspect : 9.4;
     this.model.rotation.y = view.yaw ?? -0.12 + Math.sin(time * 0.12) * 0.12;
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();

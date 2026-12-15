@@ -17,6 +17,7 @@ export const VIEW_DEFAULTS = Object.freeze({
   seatForward: 0,
   seatHeight: 0,
   mirrorStrip: true,
+  arHud: true,
   lookIntoTurn: true,
 });
 // Q / E head turn toward a door mirror (radians).
@@ -35,6 +36,7 @@ export function viewSettings(raw = {}) {
     seatForward: clamp(raw.seatForward, VIEW_LIMITS.seatForward, VIEW_DEFAULTS.seatForward),
     seatHeight: clamp(raw.seatHeight, VIEW_LIMITS.seatHeight, VIEW_DEFAULTS.seatHeight),
     mirrorStrip: raw.mirrorStrip == null ? VIEW_DEFAULTS.mirrorStrip : Boolean(raw.mirrorStrip),
+    arHud: raw.arHud == null ? VIEW_DEFAULTS.arHud : Boolean(raw.arHud),
     lookIntoTurn: raw.lookIntoTurn == null ? VIEW_DEFAULTS.lookIntoTurn : Boolean(raw.lookIntoTurn),
   };
 }

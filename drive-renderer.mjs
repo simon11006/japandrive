@@ -1,3 +1,4 @@
+import { WindshieldGuide } from "./ar-guidance.mjs";
 import { t } from "./i18n.mjs";
 import {countryProfile,signalLensPositions,signalAppearance} from './country-profiles.mjs';
 import {prepareSignalLayouts,roadsideSpace,roadJunctions,pedestrianSignalMounts} from "./junctions.mjs";
@@ -288,6 +289,7 @@ export class DriveRenderer {
     this.rig.add(cabinLight);
     this.camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.035, 5000);
     this.rig.add(this.camera);
+    this.guidance=new WindshieldGuide(this.scene,this.camera);
     this.introCamera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 6000);
     this.interior = new THREE.Group();
     this.rig.add(this.interior);
@@ -578,7 +580,7 @@ export class DriveRenderer {
     const junctions=roadJunctions(roads).map(j=>({...j,radius:Math.max(...j.arms.map(a=>a.width/2))+1}));
     const p = [],
       mark = [],
-      shoulders = [];
+      wear = [], shoulders = [];
     const addPolygon = (array, polygon, lift) => {
       for (const q of this.surface.drape(polygon, lift))
         array.push(q.x - this.base.x, q.height, q.y - this.base.y);
@@ -619,6 +621,14 @@ export class DriveRenderer {
       const width = roadWidth(r.tags);
       for (const quad of ribbonSections(r.points, width + 0.6)) addPolygon(shoulders, quad, 0.075);
       for (const quad of ribbonSections(r.points, width)) addPolygon(p, quad, 0.12);
+      // Worn asphalt follows bends and the same elevation lattice as the markings.
+      if(width>=5.3 && r.tags.highway!=="service"){
+        const lanes=Math.min(6,Math.max(1,parseInt(r.tags.lanes,10)||2));
+        for(let i=0;i<lanes;i++)for(const wheel of [-.76,.76]){
+          const offset=width*((i+.5)/lanes-.5)+wheel;
+          for(const quad of ribbonSections(r.points,.43,offset))addPolygon(wear,quad,.131);
+        }
+      }
       for (let i = 1; i < r.points.length; i++) {
         const a = r.points[i - 1],
           b = r.points[i];
@@ -653,6 +663,7 @@ export class DriveRenderer {
     for (const [data, material, scale] of [
       [shoulders, mat("#ffffff", 0.95, { map: this.textures.concrete }), 3],
       [p, mat("#ffffff", 0.93, { map: this.textures.asphalt }), 5],
+      [wear, mat("#20252d",.82,{transparent:true,opacity:.083,depthWrite:false}),0],
       [mark, mat("#fffdf1",.88,{map:this.textures.paint}), 3],
     ]) {
       const geo = new THREE.BufferGeometry();
@@ -897,7 +908,7 @@ export class DriveRenderer {
     this.mirrors = [];
     this.overlayMirrors = [];
     this.meter.texture.dispose();
-    this.meter = canvasTexture(car.id === "prius" ? 1024 : 768, car.id === "prius" ? 160 : 256);
+    this.meter = canvasTexture(car.id === "prius" ? 640 : 768, 256);
     const cockpit = buildCockpit({
       parent: this.interior,
       car,
@@ -1111,24 +1122,20 @@ export class DriveRenderer {
 
     if (!tall) {
       m.textAlign = "center";
-      m.fillStyle = "#bdeddd";
-      m.font = "92px Segoe UI";
-      m.fillText(Math.round(speed * 3.6), mw * 0.255, mh * 0.76);
-      m.font = "24px Segoe UI";
-      m.fillText("km/h", mw * 0.345, mh * 0.76);
-      m.font = "35px Segoe UI";
-      m.fillText(parkingBrake ? "P" : gear > 0 ? "D" : "R", mw * 0.085, mh * 0.7);
-      m.fillStyle = "#7da798";
-      m.font = "21px Malgun Gothic";
-      m.fillText(t("주행 준비"), mw * 0.43, mh * 0.76);
-      m.fillText("CHG      ECO      PWR", mw * 0.75, mh * 0.32);
-      m.fillStyle = "#3c7167";
-      m.fillRect(mw * 0.56, mh * 0.48, mw * 0.35, mh * 0.13);
-      m.fillStyle = "#b1dbad";
-      m.fillRect(mw * 0.56, mh * 0.48, mw * 0.14, mh * 0.13);
-      m.fillStyle = "#b8cfc7";
-      m.font = "19px Malgun Gothic";
-      m.fillText(t("하이브리드 시스템"), mw * 0.75, mh * 0.87);
+      m.fillStyle="#f2faff";
+      m.font="bold 128px Segoe UI";
+      m.fillText(Math.round(speed*3.6),mw/2,153);
+      m.font="28px Segoe UI";
+      m.fillText("km/h",mw/2,189);
+      m.fillStyle="#94ebd7";
+      m.font="bold 54px Segoe UI";
+      m.fillText(parkingBrake?"P":gear>0?"D":"R",84,143);
+      m.font="24px Segoe UI";
+      m.fillText("READY",536,135);
+      m.fillStyle="#214055";
+      m.fillRect(78,211,484,9);
+      m.fillStyle="#4cddcd";
+      m.fillRect(78,211,Math.min(484,100+speed*12),9);
       arrows();
       this.meter.texture.needsUpdate = true;
       return;
@@ -1155,8 +1162,8 @@ export class DriveRenderer {
       }
     };
     if (tall) {
-      gauge(mw * 0.21, mh * 0.56, 89, "#55afe3");
-      gauge(mw * 0.79, mh * 0.56, 89, "#55afe3");
+      gauge(mw * 0.21, mh * 0.56, 89, this.car.id==="i30"?"#ee5456":this.car.id==="cx5"?"#dadde4":"#55afe3");
+      gauge(mw * 0.79, mh * 0.56, 89, this.car.id==="i30"?"#ee5456":this.car.id==="cx5"?"#dadde4":"#55afe3");
       m.textAlign = "center";
       m.font = "16px Segoe UI";
       m.fillStyle = "#83aec5";
@@ -1465,7 +1472,11 @@ export class DriveRenderer {
       this.interior.visible = true;
     } else {
       this.renderer.setRenderTarget(null);
+      // Only the driver's forward pass receives HUD graphics, never the mirrors.
+      if(view.arHud && Math.abs(this.headYaw)<.42)
+        this.guidance.show(this.course?.route,state,(p,h)=>this.local(p,h),this.camera);
       this.renderer.render(this.scene, this.camera);
+      this.guidance.hide();
       if (!state.navZoom && (portrait || view.mirrorStrip)) this.drawMirrorInsets(w, h, portrait);
     }
   }

@@ -108,40 +108,40 @@ export function concreteTexture() {
 // Facade tile: one 3.6 m bay by one 3.1 m storey, matching the building
 // heights inferred from mapped storeys. Texture repeat is per metre.
 export function facadeTexture(wall = "#e6e2d4",style='standard',variant=0) {
-  const texture = canvas(256, (c, n) => {
-    c.fillStyle = wall;
-    c.fillRect(0, 0, n, n);
-    speckle(c, n, 6000, ["#00000009", "#ffffff10"], 13, 2, 2);
-    // Floor slab line.
-    c.fillStyle = "#0000001a";
-    c.fillRect(0, n * 0.9, n, n * 0.04);
-    // Window with frame, glass reflection gradient and sill.
-    const x = n * (style==='office'?.04:.16),
-      y = n * (style==='office'?.10:.22),
-      w = n * (style==='office'?.92:.68),
-      h = n * (style==='office'?.76:.52);
-    c.fillStyle = "#8d918d";
-    c.fillRect(x - 4, y - 4, w + 8, h + 8);
-    const g = c.createLinearGradient(0, y, 0, y + h);
-    g.addColorStop(0, ["#597887","#778a95","#4b6176","#929a96","#54636a","#587e8c"][variant%6]);
-    g.addColorStop(0.55, "#3a525a");
-    g.addColorStop(1, "#2d3f45");
-    c.fillStyle = g;
-    c.fillRect(x, y, w, h);
-    if(variant%3===1){for(let j=0;j<h*.5;j+=8){c.fillStyle='#bac4bd65';c.fillRect(x,y+j,w,5);}}
-    if(variant%3===2){c.fillStyle='#122733';c.fillRect(x,y+h*.62,w,6);}
-    c.fillStyle = "#ffffff16";
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(x + w * 0.45, y);
-    c.lineTo(x, y + h * 0.7);
-    c.fill();
-    c.fillStyle = "#c6c4b8";
-    c.fillRect(x + w * 0.49, y, 3, h);
-    c.fillStyle = "#00000022";
-    c.fillRect(x - 6, y + h + 4, w + 12, 5);
+  // Vary glazing, reflected buildings and blinds across a block of bays.
+  const texture=canvas(512,(c,size)=>{
+    const n=size/4,office=style==="office";
+    c.fillStyle=wall;c.fillRect(0,0,size,size);
+    speckle(c,size,12000,["#00000009","#ffffff10"],13,2,2);
+    for(let row=0;row<4;row++)for(let bay=0;bay<4;bay++){
+      const seed=(row*41+bay*23+variant*19+row*bay*17)%97;
+      c.save();c.translate(bay*n,row*n);
+      c.fillStyle="#00000018";c.fillRect(0,n*.91,n,3);
+      c.fillStyle="#ffffff52";c.fillRect(0,n*.91+3,n,1);
+      const x=office?4:18,y=office?10:24,w=n-2*x,h=office?97:69;
+      c.fillStyle="#364452";c.fillRect(x-2,y-2,w+4,h+4);
+      const g=c.createLinearGradient(0,y,0,y+h);
+      g.addColorStop(0,["#7896a4","#91a4a9","#637b91","#969e98","#61727a","#70969e"][variant%6]);
+      g.addColorStop(1,seed%5===0?"#53676e":"#253849");
+      c.fillStyle=g;c.fillRect(x,y,w,h);
+      for(let k=0;k<4;k++){
+        const rise=h*(.21+.18*Math.sin((bay*4+k)*.66+variant)+.04*(k%2));
+        c.fillStyle="#14253852";c.fillRect(x+k*w/4,y+h-rise,w/4,rise);
+      }
+      if(seed%4===1){
+        c.fillStyle="#e0dec87a";
+        for(let d=0;d<h*(.26+seed/160);d+=4)c.fillRect(x,y+d,w,3);
+      }else if(seed%7===2){
+        c.fillStyle="#fff6d684";c.fillRect(x+w*.12,y+h*.16,w*.28,2);
+      }
+      c.fillStyle="#c1c8c8";c.fillRect(x+w*.5,y,2,h);
+      if(office){c.fillStyle="#344552";c.fillRect(x,y+h*.74,w,2);}
+      c.fillStyle="#00000035";c.fillRect(x-3,y+h+2,w+6,3);
+      c.fillStyle="#ffffff99";c.fillRect(x-3,y+h+1,w+6,1);
+      c.restore();
+    }
   });
-  texture.repeat.set(1 / 3.6, 1 / 3.1);
+  texture.repeat.set(1 / 14.4, 1 / 12.4);
   return texture;
 }
 

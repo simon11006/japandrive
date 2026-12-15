@@ -2311,6 +2311,7 @@ function showViewSettings() {
   $("#view-forward").value = Math.round(v.seatForward * 100);
   $("#view-height").value = Math.round(v.seatHeight * 100);
   $("#view-strip").checked = v.mirrorStrip;
+  $("#view-ar").checked = v.arHud;
   $("#view-turn").checked = v.lookIntoTurn;
   updateViewSettings(false);
   viewWasPaused = paused;
@@ -2325,6 +2326,7 @@ function updateViewSettings(save = true) {
     seatForward: $("#view-forward").value / 100,
     seatHeight: $("#view-height").value / 100,
     mirrorStrip: $("#view-strip").checked,
+    arHud: $("#view-ar").checked,
     lookIntoTurn: $("#view-turn").checked,
   });
   $("#view-fov-value").textContent = `${v.fov}°`;
@@ -2333,7 +2335,7 @@ function updateViewSettings(save = true) {
   driver?.setView(v);
   if (save) saveViewSettings(v);
 }
-for (const id of ["#graphics-quality", "#view-fov", "#view-forward", "#view-height", "#view-strip", "#view-turn"])
+for (const id of ["#graphics-quality", "#view-fov", "#view-forward", "#view-height", "#view-strip", "#view-ar", "#view-turn"])
   $(id).addEventListener("input", () => updateViewSettings());
 $("#view-open").onclick = showViewSettings;
 $("#pause-view").onclick = showViewSettings;

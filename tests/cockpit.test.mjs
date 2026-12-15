@@ -54,19 +54,13 @@ for (const car of VEHICLES)
     assert.notEqual(cockpit.navigation.parent, cockpit.root);
     assert.equal(cockpit.navigationAnchor.z, cockpit.layout.screenZ);
     if (car.id === "prius") {
-      assert.ok(
-        cockpit.meter.position.x < cockpit.wheel.position.x - 0.25,
-        "the supplied Prius has a central instrument cluster",
-      );
-      assert.ok(
-        parent.getObjectByName("prius-white-gear-panel"),
-        "the supplied Prius has a white fascia-mounted shifter panel",
-      );
-      assert.ok(parent.getObjectByName("prius-vertical-center-stack"));
+      assert.equal(cockpit.meter.position.x,cockpit.wheel.position.x);
+      assert.ok(parent.getObjectByName("prius-top-meter"));
+      assert.ok(parent.getObjectByName("prius-center-stack"));
     } else if (car.id === "alphard")
       assert.ok(
         parent.getObjectByName("integrated-climate-controls"),
         "Alphard climate controls are below the map in the same centre panel",
       );
-    else {assert.ok(parent.getObjectByName("physical-climate-controls"));assert.ok(parent.getObjectByName(car.id+"-center-stack"));}
+    else {assert.ok(parent.getObjectByName(car.id==="cx5"?"touch-climate":"physical-climate-controls"));assert.ok(parent.getObjectByName(car.id+"-center-stack"));}
   });

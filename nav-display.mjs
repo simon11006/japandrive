@@ -210,7 +210,7 @@ export function drawTurnIcon(c, x, y, s, maneuver = {}) {
   c.restore();
 }
 
-const metres = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)} km` : `${Math.max(0, Math.round(n / 10) * 10)} m`);
+const metres = (n) => (n < 100 ? Math.max(0,Math.round(n))+' m' : n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)} km` : `${Math.max(0, Math.round(n / 10) * 10)} m`);
 
 function fit(c, text, maxWidth, size, weight = "bold") {
   text = t(text);

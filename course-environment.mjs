@@ -280,7 +280,13 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
    continue;
   }
   const height=4.6+s%30/10;details.add('pole','#75654d',{...p,h:height*.42},[.26,height*.84,.26]);
-  for(let i=0;i<(mountain?4:7);i++){const angle=i*2.4+s%20/10,r=i===0?0:1.15,k=mountain?1.7:1;details.add('tree',['#365d3c','#477544','#517c42'][s%3],{x:p.x+Math.cos(angle)*r,y:p.y+Math.sin(angle)*r,h:height-1.0+(i%3)*.5},[(1.05+(s%4)*.15)*k,1.1*k,1.05*k]);}
+  for(let i=0;i<(mountain?4:7);i++){
+   const angle=i*2.4+s%20/10,r=i===0?0:.64+((s+i*7)%11)*.063,k=mountain?1.7:1;
+   const size=(.93+((s+3*i)%7)*.077)*k;
+   details.add('tree',['#365d3c','#477544','#517c42'][(s+i)%3],
+     {x:p.x+Math.cos(angle)*r,y:p.y+Math.sin(angle)*r,h:height-1.36+(i===0?1.62:((s+i*5)%7)*.19)},
+     [size,size*(i===0?1.18:.86),size*.91],angle);
+  }
   if(mountain&&s%2===0)details.add('tree','#477544',{x:p.x+2.1,y:p.y-1.4,h:1},[2.6,1.3,2.3]);
  }
  details.finish();

@@ -1,70 +1,65 @@
 {
-  "reviewed": "2026-11-15",
+  "reviewed": "2026-12-16",
   "method": "Toyota, Hyundai and Mazda official photographs were visually inspected before editing original Three.js geometry. No third-party photograph is redistributed or used as a vehicle skin. Dimensions and wheel sizes match vehicles.mjs; curves, trim, colours, driver eye points and simplified cabins are estimates, not OEM CAD. Rental references demonstrate fleet examples, not a most-rented ranking. Overseas left-hand-drive cabin photographs are interpreted as right-hand-drive layouts.",
   "vehicles": [
     {
       "id": "prius",
-      "generation": "XW50, fourth generation, Japanese right-hand-drive",
+      "generation": "XW60 Z 2WD Japan",
       "features": [
-        "low wedge bonnet and fastback roof",
-        "angular headlamp housings and LED edges",
-        "split rear hatch glass and vertical tail lamps",
-        "separate door windows, pillars, mirrors and panel gaps",
-        "15-inch wheel diameter and 195/65R15 tyre profile"
+        "hammerhead LED edges",
+        "rear light bar and PRIUS lettering",
+        "19-inch wheels",
+        "top meter and 12.3-inch screen"
       ],
       "sources": [
-        "https://global.toyota/en/album/images/22668368/",
-        "https://global.toyota/pages/news/images/2015/12/09/1300/pri1512_01_s.jpg",
-        "https://global.toyota/pages/news/images/2015/12/09/1300/pri1512_02_s.jpg",
-        "https://toyota.jp/ucar/catalog/brand-TOYOTA/car-PRIUS/201512/10101053/",
-        "https://toyota.jp/pages/contents/prius/004_p_001/pdf/spec/prius_equipment_list_201612.pdf"
+        "https://toyota.jp/prius/design/",
+        "https://toyota.jp/prius/usability/",
+        "https://toyota.jp/ucar/catalog/brand-TOYOTA/car-PRIUS/202607/10163992/"
       ]
     },
     {
       "id": "alphard",
-      "generation": "40 series, fourth generation, Japanese right-hand-drive",
+      "generation": "40 series Z HEV 2WD Japan",
       "features": [
-        "tall cabin and short bonnet",
-        "chrome-block grille, three projector lamps and corner fog recesses",
-        "sliding door tracks, chrome window belt and privacy glass",
-        "layered horizontal rear lamps, spoiler and rear wiper",
-        "18-inch multi-spoke wheels and 225/60R18 tyre profile"
+        "layered grille, three projectors",
+        "sliding door handles",
+        "18-inch wheels",
+        "dark interior, integrated 14-inch display"
       ],
       "sources": [
-        "https://global.toyota/en/album/images/39287317/",
-        "https://global.toyota/pages/news/images/2023/06/21/1330/20230621_01_01_s.jpg",
-        "https://global.toyota/pages/news/images/2023/06/21/1330/20230621_01_02_s.jpg",
-        "https://toyota.jp/ucar/catalog/brand-TOYOTA/car-ALPHARD/202306/10149467/",
-        "https://toyota.jp/pages/contents/carlineup/archive/alphard/2023-06/pdf/alphard_main_s_202306_202411.pdf"
+        "https://toyota.jp/alphard/design/",
+        "https://toyota.jp/alphard/usability/",
+        "https://toyota.jp/pages/contents/alphard/004_p_001/pdf/alphard_spec_202606.pdf"
       ]
     },
     {
       "id": "i30",
-      "generation": "PD third-generation hatch, 2021 Australian facelift reference, right-hand-drive, 17-inch wheels",
-      "features": ["compact five-door hatch proportions", "hexagonal cascading grille and swept lamps", "small rear quarter glass and integrated roof spoiler", "driver instrument binnacle, centre tablet, separate vents and physical climate controls"],
-      "sources": [
-        "https://www.hyundai.com/au/en/news/n-performance/bold-style-safe-drive-2021-i30-hatchback.html",
-        "https://www.hyundai.com/content/dam/hyundai/au/en/hyundai-info/news/2020/10/bold-style-safe-drive-2021-i30-hatchback/i30-Elite-Hatch-2021_01_800x600.jpg",
-        "https://www.hyundai.com/content/dam/hyundai/ww/en/images/find-a-car/pip/cars/i30-pde/i30-pde-design-interior-accordion-m.jpg",
-        "https://www.hyundai.com/content/dam/hyundai/ww/en/images/find-a-car/pip/cars/i30-pde/i30-pde-design-rear-accordion-m.jpg",
-        "https://www.hyundai.com/content/dam/hyundai/au/en/models/i30/docs/Hyundai_i30_Hatch_Specifications.pdf",
-        "https://images.hertz.com/pdfs/Asia_Hertz_Australia_Driving_Guide_KR.pdf"
+      "generation": "PD Hatch N Line Australia",
+      "features": [
+        "trapezoidal grille and side intakes",
+        "paired exhaust and rear diffuser",
+        "18-inch wheels",
+        "10.25-inch tablet, physical climate panel"
       ],
-      "notes": "The Hertz guide is an older fleet example, not a current availability guarantee. A 10.6 m turning circle is stored as a 5.3 m radius."
+      "sources": [
+        "https://www.hyundai.com/au/en/cars/small-cars/i30",
+        "https://www.hyundai.com/worldwide/en/cars/i30/design",
+        "https://www.hyundai.com/content/dam/hyundai/au/en/models/i30/docs/Specification_Sheet_i30N_Line.pdf"
+      ]
     },
     {
       "id": "cx5",
-      "generation": "KF second generation, 2022 exterior/cabin reference, New Zealand rental example, right-hand-drive, 17-inch wheels",
-      "features": ["raised SUV proportions and long bonnet", "shield grille with chrome surround and narrow paired lamps", "dark wheel-arch cladding and tapered quarter glass", "wide dashboard display, driver dials and console controller"],
-      "sources": [
-        "https://news.mazdausa.com/vehicles-2022-cx-5",
-        "https://news.mazdausa.com/image/2022-CX-5-2.5-Turbo-Signature_02-1024x683.jpg",
-        "https://www.mazdausa.com/siteassets/pdf/brochures/2022/cx-5/2022-mazda-cx-5-crossover-suv.pdf",
-        "https://www.mazda.co.jp/content/dam/mazda/official/mazda-co-jp/cars/cx-5/common/pdf/cx-5_specification_202207.pdf",
-        "https://christchurchcarrent.co.nz/fleet/mazda-cx-5-skyactiv/",
-        "https://aucklandcarrentals.nz/fleet/mazda-cx-5-skyactiv/"
+      "generation": "Third generation Takami AWD New Zealand",
+      "features": [
+        "wing grille",
+        "MAZDA lettering and separate rear lamps",
+        "19-inch wheels",
+        "15.6-inch touchscreen"
       ],
-      "notes": "Official brochure interior and exterior pages were rendered and visually inspected. Dimensions use the KF Japanese specification, not the larger third-generation 2026 vehicle. No claim of an exact rental trim."
+      "sources": [
+        "https://www.mazda.co.nz/cars/cx-5",
+        "https://res.cloudinary.com/dllcelqe3/image/upload/v1787009302/mazda-nz-payload-prod/CX5N%20CX-5%20Brochure%20Jul%2026_MZ4900806.pdf"
+      ]
     }
   ],
   "surfaceRevision": "0.15: shared roof/glass and cowl boundaries, attached mirror roots and spoilers, flush pane seals, broad side-glass reflections, wheel contact shadows and exact podium contact; two distinct non-Toyota vehicles with their own dimensions and cockpit layouts."

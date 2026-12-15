@@ -58,9 +58,9 @@ test("a terrain chunk change never changes the global ground sampling lattice", 
   s.clear();
   assert.equal(s.height(p), before);
 });
-test("car-specific cockpit layouts retain 8 and 14 inch screens and different windshield rake", () => {
+test("car-specific cockpit layouts retain 12.3 and 14 inch screens and different windshield rake", () => {
   assert.ok(
-    Math.abs(Math.hypot(COCKPITS.prius.screenWidth, COCKPITS.prius.screenHeight) / 0.0254 - 8) < 0.05,
+    Math.abs(Math.hypot(COCKPITS.prius.screenWidth, COCKPITS.prius.screenHeight) / 0.0254 - 12.3) < 0.05,
   );
   assert.ok(
     Math.abs(Math.hypot(COCKPITS.alphard.screenWidth, COCKPITS.alphard.screenHeight) / 0.0254 - 14) < 0.05,

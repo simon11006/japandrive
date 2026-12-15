@@ -145,10 +145,10 @@ test("four vehicles retain generation-specific sizes and reproduce the specified
   assert.deepEqual(
     VEHICLES.map((v) => [v.length, v.width, v.wheelbase]),
     [
-      [4.54, 1.76, 2.7],
+      [4.6, 1.78, 2.75],
       [4.995, 1.85, 3],
       [4.34, 1.795, 2.65],
-      [4.575, 1.845, 2.7],
+      [4.69, 1.86, 2.815],
     ],
   );
   for (const v of VEHICLES) {
