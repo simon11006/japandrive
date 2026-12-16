@@ -1,0 +1,33 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "keepLeftV1": {
+      "$course": {
+        "$traffic": {
+          ".indexOn": [
+            "score"
+          ],
+          ".read": "query.orderByChild == 'score' && query.limitToLast != null && query.limitToLast > 0 && query.limitToLast <= 10",
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid",
+            ".write": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous' && $course.matches(/^(tokyo-shinjuku|au-sydney|nz-auckland|osaka-midosuji|au-newtown|nz-devonport|fukuoka-hakata|au-manly|nz-mission-bay|kyoto-higashiyama|au-katoomba|nz-queenstown|sapporo-odori|motobu-first|chatan-town|naha-city|onna-coast|motobu-hills|e58-express)$/) && $traffic.matches(/^(easy|normal|hard)$/) && newData.exists() && (!data.exists() || newData.child('score').val() > data.child('score').val())",
+            ".validate": "newData.hasChildren(['tag','score','at'])",
+            "tag": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{3}$/)"
+            },
+            "score": {
+              ".validate": "newData.isNumber() && newData.val() >= -5000 && newData.val() <= 2500 && newData.val() % 5 == 0"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() == now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

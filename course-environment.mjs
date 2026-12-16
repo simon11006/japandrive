@@ -166,6 +166,7 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
  const mappedWalk=sidewalkIndex(features);
  // Retain the actual strips accepted by the curb/road intersection checks.
  const footpaths=[];
+ const obstacles=renderer.pedestrianObstacles=[...(renderer.signalObstacles||[])];
  const closeToDrive=p=>route.some((b,i)=>i&&nearestOnSegment(p,route[i-1],b).distance<48);
  const facades=features.filter(f=>f.tags.building).map(f=>{
    const xs=f.points.map(p=>p.x),ys=f.points.map(p=>p.y);
@@ -204,6 +205,9 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
        if(theme!=='expressway'&&width>=.95&&closeToDrive(mid)){
          const offset=Math.min(.88,width*.54);
          const start=at(0,offset),end=at(1,offset);
+         // Signed bounds in the normal direction of the path.
+         const bounds=[side*(.42-offset),side*(width-.32-offset)];
+         end.low=Math.min(...bounds);end.high=Math.max(...bounds);
          if([start,at(.5,offset),end].every(p=>accessible(p)&&offRoad(p,.35))){
            let path=tails.get(side);
            if(!path||distance(path.at(-1),start)>.46){
@@ -239,11 +243,11 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
     const p={x:a.x+(b.x-a.x)*d/len,y:a.y+(b.y-a.y)*d/len},side=1,at={x:p.x+r.x*(w/2+(walk?1.6:1.1))*side,y:p.y+r.y*(w/2+(walk?1.6:1.1))*side};
     if(!nearRoute(at)||!clear(at))continue;
     if(urban||road.tags.lit==='yes'){
-     renderer.roadsideProps.push({kind:'lamp',...at});
+     renderer.roadsideProps.push({kind:'lamp',...at});obstacles.push({...at,radius:.105});
      details.add('pole','#6b7779',{...at,h:4.1},[.15,8.2,.15]);details.add('box','#737e80',{x:at.x-r.x*.6,y:at.y-r.y*.6,h:8.1},[1.4,.09,.12],-h);details.add('box','#e3e7d6',{x:at.x-r.x*1.15,y:at.y-r.y*1.15,h:8},[.7,.12,.26],-h);
     }
     if(!highway&&!profile.undergroundPower&&(urban||theme==='village')){
-     const pole={x:at.x+r.x*.6,y:at.y+r.y*.6};if(!clear(pole)){previousPole=null;continue;}renderer.roadsideProps.push({kind:'utility',...pole});details.add('pole','#a1a69f',{...pole,h:4.9},[.26,9.8,.26]);details.add('box','#525c59',{...pole,h:8.8},[1.7,.13,.18],-h);
+     const pole={x:at.x+r.x*.6,y:at.y+r.y*.6};if(!clear(pole)){previousPole=null;continue;}renderer.roadsideProps.push({kind:'utility',...pole});obstacles.push({...pole,radius:.155});details.add('pole','#a1a69f',{...pole,h:4.9},[.26,9.8,.26]);details.add('box','#525c59',{...pole,h:8.8},[1.7,.13,.18],-h);
      if(previousPole)for(const off of [-.55,.55]){const av=local({x:previousPole.x+r.x*off,y:previousPole.y+r.y*off},8.8),bv=local({x:pole.x+r.x*off,y:pole.y+r.y*off},8.8);cables.push(...av.toArray(),(av.x+bv.x)/2,(av.y+bv.y)/2-.55,(av.z+bv.z)/2,(av.x+bv.x)/2,(av.y+bv.y)/2-.55,(av.z+bv.z)/2,...bv.toArray());}previousPole=pole;
     }
    }const spacing=walk?32:42;remainder=((remainder-len)%spacing+spacing)%spacing;
@@ -310,6 +314,7 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
   }
  }
  for(const p of treePoints){if(!clear(p))continue;const s=p.seed??hash(p.id),species=REGIONAL_SCENERY[style]?.tree;
+  obstacles.push({x:p.x,y:p.y,radius:species?.22:.18});
   if(species){addRegionalTree(details,p,species,s);continue;}
   if(theme==='coast'&&s%3===0){
    const top=5+s%4;

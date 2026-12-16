@@ -46,3 +46,36 @@ export function maneuverGuides(route,steps,roads) {
     return {position,modifier,turn,path,point:s.point??center};
   });
 }
+
+// Map geometry is in way order. Left-hand traffic travels forward in the
+// positive-offset lanes. Avoid drawing a second divider over the centre.
+export function laneLayout(tags,country="JP"){
+  const width=roadWidth(tags);
+  const oneWay=["yes","1","-1","true"].includes(tags.oneway)||
+    (tags.oneway!=="no"&&(tags.junction==="roundabout"||tags.highway==="motorway"));
+  const lanes=Math.min(10,Math.max(1,parseInt(tags.lanes,10)||2));
+  const forward=parseInt(tags["lanes:forward"],10);
+  const backward=parseInt(tags["lanes:backward"],10);
+  const split=backward|| (forward ? lanes-forward : Math.floor(lanes/2));
+  const marked=tags.lane_markings!=="no"&&tags.highway!=="service";
+  const divided=marked&&!oneWay&&width>=5.3&&lanes>=2&&split>0&&split<lanes;
+  const offset=i=>width*(i/lanes-.5);
+  const separators=[];
+  if(marked&&(lanes>2||oneWay&&tags.lanes)){
+    for(let i=1;i<lanes;i++)if(!divided||i!==split)separators.push(offset(i));
+  }
+  const restricted=tags.overtaking==="no"||tags["overtaking:both"]==="no";
+  const yellow=restricted&&(country==="JP"||country==="NZ");
+  const double=country==="AU"&&(restricted||lanes>2);
+  const solid=restricted||lanes>2||width>=12;
+  return {separators,center:divided?{offset:offset(split),yellow,double,solid}:null};
+}
+
+// Preserve marking phase through dense map vertices.
+export function dashSpans(start,length,period,paint){
+  const spans=[];
+  for(let i=-(start%period);i<length;i+=period){
+    if(i+paint>0)spans.push([Math.max(0,i),Math.min(i+paint,length)]);
+  }
+  return spans;
+}

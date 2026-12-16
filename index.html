@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="menu-ui.css" />
     <link rel="stylesheet" href="menu-actions.css" />
     <link rel="stylesheet" href="result-compact.css" />
+    <link rel="stylesheet" href="drive-stage.css" />
   </head>
   <body>
     <canvas id="scene" aria-label="좌측통행 3D 운전 화면"></canvas><canvas id="world" hidden></canvas>
@@ -25,7 +26,7 @@
     <header>
       <a class="brand" href="./">KL <span>KEEP LEFT</span></a>
       <div class="header-right">
-        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.19</span><button id="fullscreen" data-fullscreen>전체 화면</button
+        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.21</span><button id="fullscreen" data-fullscreen>전체 화면</button
         ><button id="view-open">시야 설정</button><button id="help-open">설명서 <kbd>H</kbd></button><button id="menu" hidden>코스 변경</button>
       </div>
     </header>
@@ -35,27 +36,27 @@
       <div class="title-letterbox top" aria-hidden="true"></div>
       <div class="title-letterbox bottom" aria-hidden="true"></div>
       <div class="title-logo">
-        <small class="title-eyebrow"><i></i> LEFT-SIDE DRIVING PRACTICE</small>
+        <small class="title-eyebrow"><i></i> LEFT-SIDE DRIVING</small>
         <h1>KEEP<span>LEFT<span class="title-arrow" aria-hidden="true">↖</span></span></h1>
         <p class="title-tagline">좌측통행 운전 연습</p>
       </div>
-      <button id="press-start" class="press-start"><span>드라이브를 시작하세요 <b>→</b></span><small>아무 키나 누르거나 터치하세요</small></button>
+      <button hidden id="press-start" class="press-start"><span>드라이브를 시작하세요 <b>→</b></span><small>아무 키나 누르거나 터치하세요</small></button>
       <nav id="title-menu" class="title-menu" aria-label="메인 메뉴" hidden>
-        <button id="play" class="menu-item" data-hint="코스와 차량을 고르고, 나만의 드라이브를 시작하세요."><i>01</i><span>드라이브 시작</span><em>→</em></button>
+        <button id="play" class="menu-item" data-hint="코스와 차량을 고르고, 나만의 드라이브를 시작하세요."><i>01</i><span>코스 선택</span><em>→</em></button>
         <button id="quick-play" class="menu-item" data-hint="모토부 · 첫 드라이브 / 3–5분 / 바로 출발"><i>02</i><span>빠른 출발</span><em>↗</em></button>
         <button id="title-view" class="menu-item secondary" data-hint="운전석 시야와 좌석 위치를 조절합니다."><span>시야 설정</span></button>
         <button id="splash-help" class="menu-item secondary" data-hint="조작 방법과 도로 규칙, 점수 안내"><span>플레이 가이드</span></button>
         <button id="title-sources" class="menu-item secondary" data-hint="지도·차량 자료와 재현 범위"><span>크레딧</span></button>
         <p id="menu-hint" class="menu-hint" aria-live="polite"></p>
       </nav>
-      <aside class="stage-card"><small>ONE SIDE. MANY ROADS.</small><strong>도시의 골목에서<br>새로운 나라의 길까지.</strong><span id="course-total">3개국 · 19개 코스 · 3–9분</span><a id="game-about" href="./ko/">게임 소개 ↗</a><canvas id="intro-map" hidden aria-label="선택한 드라이브 코스 지도"></canvas></aside>
+      <aside class="stage-card"><small>DRIVE  /  01</small><strong>JAPAN　 AUSTRALIA　 NZ</strong><span id="course-total">3개국 · 19개 코스 · 3–9분</span><a id="game-about" href="./ko/">게임 소개 ↗</a><canvas id="intro-map" hidden aria-label="선택한 드라이브 코스 지도"></canvas></aside>
       <footer class="title-footer">
         <div class="title-loading">
           <p id="intro-status" role="status">드라이브 코스를 불러오는 중…</p>
           <div class="load-bar" aria-hidden="true"><i></i></div>
         </div>
         <span class="title-keys"><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 결정 <kbd>Esc</kbd> 뒤로</span>
-        <span class="title-version">TEST 0.19</span>
+        <span class="title-version">TEST 0.21</span>
       </footer>
     </section>
     <main id="select" class="game-ui" hidden>
@@ -149,7 +150,7 @@
           <canvas id="overview" width="440" height="350" aria-label="선택한 코스 지도"></canvas>
           <div class="trip-details">
             <h2 id="review-course-title"></h2><p id="review-course-meta" class="review-course-meta"></p>
-            <small class="review-ready">READY TO DRIVE</small><label
+            <button id="view-rank" type="button">🏆 TOP 10</button><label
               >출발지<strong id="departure-name">출발지를 선택하세요</strong
               ><select id="departure" class="sr-only" tabindex="-1" aria-hidden="true"></select
             ></label>
@@ -218,20 +219,38 @@
     </div>
     <div id="violation-warning" hidden role="alert"></div>
     <div id="reward-toast" hidden role="status" aria-live="polite"></div>
+    <div id="graphics-recovery" hidden role="alert">
+      <strong id="graphics-message">그래픽을 복구하고 있습니다.</strong>
+      <span>화면이 돌아오면 계속할 수 있습니다.</span>
+      <button id="graphics-reload">복구되지 않으면 게임 다시 열기</button>
+    </div>
     <div id="error-note" hidden role="status"></div>
     <div id="camera-warning" hidden role="status"></div>
+    <div class="key-deck" hidden id="key-deck">
+      <div class="key-left">
+        <button data-hand="left"><kbd>Z</kbd>◀</button>
+        <button data-hand="right"><kbd>X</kbd>▶</button>
+        <button data-hand="shift"><kbd>C</kbd><span>D ↔ R</span></button>
+        <button data-hand="park"><kbd>V</kbd><span>파킹</span></button>
+      </div>
+      <div class="key-right">
+        <div><kbd data-arrow="ArrowLeft">←</kbd><kbd data-arrow="ArrowRight">→</kbd> 조향</div>
+        <div><kbd data-arrow="ArrowUp">↑</kbd> 가속</div>
+        <div><kbd data-arrow="ArrowDown">↓</kbd> 제동</div>
+      </div>
+    </div>
     <div id="drive-toolbar" hidden>
-      <span id="gear-state">D 전진</span>
+      <span class="other-keys">Q/E 좌우 · F 후방 · P 일시정지</span><span id="gear-state">D 전진</span>
       <div>
-        <button id="gear-toggle" title="R키를 누를 때마다 전진과 후진 전환">전·후진 전환 <kbd>R</kbd></button
-        ><button id="parking-toggle" aria-pressed="false" title="B키: 주차 브레이크 잠금과 해제">파킹 <kbd>B</kbd></button
+        <button id="gear-toggle" title="C키를 누를 때마다 전진과 후진 전환">전·후진 전환 <kbd>C</kbd></button
+        ><button id="parking-toggle" aria-pressed="false" title="V키: 주차 브레이크 잠금과 해제">파킹 <kbd>V</kbd></button
         ><button id="nav-closer">내비 확대 <kbd>M</kbd></button>
       </div>
     </div>
     <output id="control-feedback" role="status" aria-live="polite" hidden></output>
     <div id="touch-controls" aria-label="터치 운전 조작" hidden>
       <div class="touch-tools">
-        <button data-action="blink-left">◀ 깜빡이</button><button data-action="gear">D / R</button><button data-action="brake" aria-label="주차 브레이크">주차 <kbd>B</kbd></button
+        <button data-action="blink-left">◀ 깜빡이</button><button data-action="gear">D / R</button><button data-action="brake" aria-label="주차 브레이크">주차 <kbd>V</kbd></button
         ><button data-action="nav">내비 확대</button><button data-action="blink-right">깜빡이 ▶</button><button data-action="pause">일시정지</button>
       </div>
       <div class="touch-steer">
@@ -247,7 +266,7 @@
       <div><small>기어</small><strong id="gear">D</strong></div>
       <div><small>남은 거리</small><strong id="remaining">—</strong></div>
       <div class="keys">
-        W / ↑ 가속 · S / ↓ 제동 · A D / ← → 조향 · Z / X 방향지시등<br />R 전·후진 전환 · B 파킹 · Q / E 미러 · C 후방 · P 일시정지 · M 지도
+        W / ↑ 가속 · S / ↓ 제동 · A D / ← → 조향 · Z / X 방향지시등<br />C 전·후진 전환 · V 파킹 · Q / E 미러 · F 후방 · P 일시정지 · M 지도
       </div>
     </footer>
     <div id="result" hidden></div>
@@ -269,10 +288,10 @@
             <tr><td><kbd>↓</kbd> <kbd>S</kbd> <kbd>Space</kbd></td><td>브레이크. 짧게 누르면 약하게, 길게 누르면 강하게.</td></tr>
             <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>A</kbd> <kbd>D</kbd></td><td>핸들. 누르는 동안 천천히 돌아갑니다.</td></tr>
             <tr><td><kbd>Z</kbd> / <kbd>X</kbd></td><td>왼쪽 / 오른쪽 방향지시등. <b>같은 키를 다시 누르면 꺼집니다.</b> 회전한 뒤 핸들을 풀면 자동으로 꺼집니다.</td></tr>
-            <tr><td><kbd>B</kbd></td><td>파킹 · 주차 브레이크 걸기·풀기 (해제할 때는 제동 유지)</td></tr>
-            <tr><td><kbd>R</kbd></td><td>전진 ↔ 후진 전환 (정차 후 브레이크를 누른 채, 누를 때마다 전환)</td></tr>
+            <tr><td><kbd>V</kbd></td><td>파킹 · 주차 브레이크 걸기·풀기 (해제할 때는 제동 유지)</td></tr>
+            <tr><td><kbd>C</kbd></td><td>전진 ↔ 후진 전환 (정차 후 브레이크를 누른 채, 누를 때마다 전환)</td></tr>
             <tr><td><kbd>Q</kbd> / <kbd>E</kbd></td><td>누르는 동안 왼쪽 / 오른쪽 미러 쪽으로 고개 돌리기</td></tr>
-            <tr><td><kbd>C</kbd></td><td>뒤돌아보기</td></tr>
+            <tr><td><kbd>F</kbd></td><td>뒤돌아보기</td></tr>
             <tr><td><kbd>M</kbd></td><td>내비게이션 화면 가까이 보기</td></tr>
             <tr><td><kbd>Enter</kbd></td><td>일반 요금소에서 정차 후 통행권 받기 / 모의 요금 정산</td></tr>
             <tr><td><kbd>H</kbd> <kbd>F1</kbd></td><td>이 설명서 열기</td></tr>
@@ -282,12 +301,12 @@
         </section>
         <section data-tab="start" hidden>
           <ol class="manual-steps">
-            <li><b>출발:</b> 처음에는 주차 브레이크가 걸려 있습니다. <kbd>↓</kbd>(브레이크)를 누른 채 <kbd>B</kbd>로 풀고, <kbd>↓</kbd>를 떼면 차가 천천히 움직이기 시작합니다(크립).</li>
+            <li><b>출발:</b> 처음에는 주차 브레이크가 걸려 있습니다. <kbd>↓</kbd>(브레이크)를 누른 채 <kbd>V</kbd>로 풀고, <kbd>↓</kbd>를 떼면 차가 천천히 움직이기 시작합니다(크립).</li>
             <li><b>크립:</b> 하이브리드 자동변속 차는 D·R에서 브레이크를 떼면 시속 6km 정도로 움직입니다. 신호 대기 중에는 <kbd>↓</kbd>를 계속 누르세요.</li>
             <li><b>내비게이션:</b> 왼쪽 화면 위 초록 띠가 다음 회전과 남은 거리입니다. 아래 흰 띠는 남은 시간과 도착 예정 시각입니다.</li>
             <li><b>회전:</b> 30m 전에 방향지시등을 켜고 속도를 줄입니다. 좌회전은 왼쪽 차선 그대로, 우회전은 대향차가 지나간 뒤에 합니다.</li>
             <li><b>주차:</b> 초록색 P 주차면 안에 차체 전체를 넣고, 제동을 눌러 1초 동안 완전히 멈추면 완료입니다. 전진·후진 모두 가능합니다.</li>
-            <li><b>기어 변경:</b> 완전히 멈추고 <kbd>↓</kbd> 또는 제동 버튼을 누른 채 <kbd>R</kbd>로 전후진을 번갈아 바꿉니다. 터치 화면에서는 제동을 누르는 손가락을 유지하고 다른 손가락으로 전·후진 전환을 누르세요.</li>
+            <li><b>기어 변경:</b> 완전히 멈추고 <kbd>↓</kbd> 또는 제동 버튼을 누른 채 <kbd>C</kbd>로 전후진을 번갈아 바꿉니다. 터치 화면에서는 제동을 누르는 손가락을 유지하고 다른 손가락으로 전·후진 전환을 누르세요.</li>
             <li><b>후진 주차:</b> R에서는 내비 화면이 후방카메라로 바뀝니다. 빨간 선은 약 0.5m, 노란 선은 약 1m입니다.</li>
             <li><b>교차로 안내:</b> 흰 정지선 앞에서 신호를 확인하세요. 민트색 점선은 코스의 회전 방향을 알려주는 게임용 유도선입니다. 신호 주기는 짧은 연습 코스에 맞춰 조정되어 있습니다.</li>
             <li><b>일본의 우회전 신호:</b> 일반 녹색 신호에서는 대향 직진·좌회전 차량을 확인하고 우회전합니다. 빨간 등 아래 녹색 → 화살표가 켜지면 화살표 방향으로 진행할 수 있습니다. 게임의 화살표 신호는 녹색 → 황색 → 빨강+우회전 화살표 → 황색 → 전방향 빨강 순서입니다. <a href="https://www.npa.go.jp/laws/notification/koutuu/kisei/kisei20240326_2.pdf" target="_blank" rel="noopener">일본 경찰청 지침</a></li>
@@ -298,6 +317,7 @@
           <p><b>국가별 표시:</b> 일본은 가로형 신호등과 역삼각형 止まれ 표지, 호주·뉴질랜드 코스는 세로형 신호등과 팔각형 STOP 표지를 사용합니다. 모두 km/h 단위입니다. 호주 코스는 뉴사우스웨일스 지역입니다.</p>
           <p>국가별 차이가 있으므로 실제 운전 전에는 현지 도로 규칙을 확인하세요. 이 게임의 신호 주기·교통·주차면은 연습용입니다.</p>
           <ul class="manual-list">
+            <li>굵은 선과 반사 표지가 있는 중앙선 왼쪽으로 주행하세요. 가는 점선은 같은 방향 차로를 구분합니다.</li>
             <li><b>좌측통행:</b> 도로 왼쪽 차선으로 달립니다. 운전석은 오른쪽입니다.</li>
             <li><b>일본의 止まれ 표지:</b> 빨간 역삼각형 표지 앞에서는 차가 없어도 반드시 완전히 멈춥니다.</li>
             <li><b>신호:</b> 빨간불에는 정지합니다. 노란불에는 안전하게 정지할 수 있는 경우 정지선 앞에 멈춥니다. 녹색 화살표가 켜지면 그 방향으로 진행할 수 있습니다.</li>
@@ -370,7 +390,6 @@
           <div class="picker-zoom"><button id="map-picker-zoom-in">＋</button><button id="map-picker-zoom-out">－</button></div>
         </div>
         <p class="fine"><span id="map-picker-coords"></span> · 지도: 국토지리원 地理院タイル</p>
-        <label class="view-check"><input id="view-ar" type="checkbox" /> 전방 경로 화살표 (AR HUD)</label>
         <div class="view-actions">
           <button id="map-picker-close">취소</button><button id="map-picker-choose" class="primary">이 위치로 선택</button>
         </div>

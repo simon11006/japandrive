@@ -1,3 +1,4 @@
+import {LEFT_HAND} from './drive-input.mjs';
 import { startTranslation, t, LANG, setLanguage } from "./i18n.mjs";
 import {approachFor,roadJunctions} from './junctions.mjs';
 import {
@@ -15,6 +16,7 @@ import { VEHICLES, integrateVehicle, steeringLimit, selectGear } from "./vehicle
 import { DrivingInput, bindDriveAction, readDrivingControls } from './drive-input.mjs';
 import { NAV_ANCHOR, nextNavigationStep } from './navigation.mjs';
 import {sampleRoute} from './road-markings.mjs';
+import {openRanking} from './ranking.mjs';
 import {renderDriveResult} from './score-ui.mjs';
 import { sceneFeatures, drawSceneMap } from "./scene-features.mjs";
 import { DriveRenderer } from "./drive-renderer.mjs";
@@ -1466,12 +1468,14 @@ $("#menu").onclick = () => {
   drawOverview();
 };
 window.addEventListener("keydown", (e) => {
-  if (!active || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (!active || done || e.ctrlKey || e.altKey || e.metaKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if(paused&&!["Escape","KeyP"].includes(e.code))return;
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
   keys.add(e.code);
   if (e.repeat) return;
-  if (e.code === "KeyR") changeGear(gear > 0 ? -1 : 1);
-  if (e.code === "KeyC") rear = !rear;
+  const hand=LEFT_HAND[e.code];
+  if (hand==="shift") changeGear(gear > 0 ? -1 : 1);
+  if (hand==="rear") rear = !rear;
   if (e.code === "KeyP") {
     paused = !paused;
     $("#pause-menu").hidden = !paused;
@@ -1481,9 +1485,9 @@ window.addEventListener("keydown", (e) => {
     $("#pause-menu").hidden = !paused;
   }
   if (e.code === "KeyM") navZoom = !navZoom;
-  if (e.code === "KeyB") toggleParking();
-  if (e.code === "KeyZ") setBlinker(-1);
-  if (e.code === "KeyX") setBlinker(1);
+  if (hand==="park") toggleParking();
+  if (hand==="left") setBlinker(-1);
+  if (hand==="right") setBlinker(1);
 });
 window.addEventListener("keyup", (e) => keys.delete(e.code));
 function clearDriveInput(){keys.clear();gasLevel=0;brakeLevel=0;document.querySelectorAll('[data-key].held').forEach(b=>b.classList.remove('held'));}
@@ -1568,7 +1572,7 @@ function changeGear(next) {
 }
 function releaseParkingHint(){
   return document.body.dataset.driveLayout==='desktop'
-    ? "주차 브레이크가 걸려 있습니다 · ↓로 브레이크를 밟은 채 B로 해제하세요"
+    ? "주차 브레이크가 걸려 있습니다 · ↓로 브레이크를 밟은 채 V로 해제하세요"
     : "제동을 누른 채 ‘파킹’ 버튼을 눌러 출발하세요.";
 }
 function toggleParking() {
@@ -1578,6 +1582,15 @@ function toggleParking() {
   parkingBrake = !parkingBrake; speed=0; gasLevel=0;
   shiftHoldUntil=simulationTime+.45;
   controlFeedback(parkingBrake?'파킹 · 주차 브레이크가 걸렸습니다.':'파킹 해제 · 브레이크를 천천히 놓으세요.');
+}
+for(const button of document.querySelectorAll("[data-hand]")){
+  bindDriveAction(button,()=>{
+    if(!active||paused||done)return;
+    const action=button.dataset.hand;
+    if(action==="park")toggleParking();
+    else if(action==="shift")changeGear(-gear);
+    else setBlinker(action==="left"?-1:1);
+  });
 }
 bindDriveAction($("#gear-toggle"), () => changeGear(-gear));
 bindDriveAction($("#parking-toggle"), toggleParking);
@@ -1785,8 +1798,18 @@ function hud() {
     $(id).classList.toggle("selected", on);
     $(id).setAttribute("aria-pressed", String(on));
   }
+  if(!touchUI){
+    for(const [action,on] of [["left",blinker===-1],["right",blinker===1],["shift",gear<0&&!parkingBrake],["park",parkingBrake]]){
+      const button=document.querySelector('[data-hand="'+action+'"]');
+      button.setAttribute("aria-pressed",String(on));
+    }
+    const shiftLabel=$('[data-hand="shift"] span');
+    const label=parkingBrake?"D ↔ R":gear<0?"R → D":"D → R";
+    if(shiftLabel.textContent!==label)shiftLabel.textContent=label;
+    for(const key of document.querySelectorAll("[data-arrow]"))key.classList.toggle("pressed",keys.has(key.dataset.arrow));
+  }
   $("#gear-state").textContent = parkingBrake
-    ? "P 파킹 · ↓ + R로 전·후진 전환"
+    ? "P 파킹 · ↓ + C로 전·후진 전환"
     : gear < 0
       ? (touchUI?"R 후진 · 후방카메라 확인":"현재 후진 · ↑ 가속 / ↓ 브레이크")
       : (touchUI?"D 전진 · 페달로 속도 조절":"현재 전진 · ↑ 가속 / ↓ 브레이크");
@@ -1927,7 +1950,8 @@ function completeParking() {
   $('#reward-toast').hidden=true;
   renderDriveResult($('#result'),{summary,courseName:courseBundle?selectedCourse?.name:null,
     parkingName:parkingGoal.name,carName:car.name,distanceLabel:distanceText(drivenDistance),
-    elapsed:simulationTime,onNext:()=>$('#menu').click()});
+    onRank:courseBundle?()=>openRanking(selectedCourse,difficulty,summary.score):null,
+    elapsed:simulationTime,onNext:()=>$('#menu').click(),onRetry:courseBundle?()=>startCourse():null});
 }
 
 // ---------- Place search: like a map app's search box ----------
@@ -2139,8 +2163,11 @@ function setTitle(on) {
   document.body.classList.toggle("on-title", on);
   if (on) document.body.classList.remove("in-menu");
   if (on) {
-    $("#title-menu").hidden = true;
-    $("#press-start").hidden = false;
+    $("#title-menu").hidden = false;
+    $("#press-start").hidden = true;
+    menuIndex=0;
+    menuItems().forEach((el,i)=>el.classList.toggle("active",i===0));
+    $("#menu-hint").textContent=$("#play").dataset.hint;
   }
 }
 function uiBlip(confirm = false) {
@@ -2176,13 +2203,16 @@ menuItems().forEach((item, i) => {
   item.addEventListener("click", () => uiBlip(true), { capture: true });
 });
 window.addEventListener("keydown", (e) => {
-  if ($("#splash").hidden || active || document.querySelector(".game-dialog:not([hidden])")) return;
+  if (document.querySelector("dialog[open]") || $("#splash").hidden || active || document.querySelector(".game-dialog:not([hidden])")) return;
   if ($("#title-menu").hidden) {
     if (!["Tab", "Shift", "Control", "Alt", "Meta"].includes(e.key)) {
       e.preventDefault();
       openTitleMenu();
     }
     return;
+  }
+  if(e.key==="Enter"&&e.target===document.body){
+    e.preventDefault();menuItems()[menuIndex].click();return;
   }
   if (e.key === "ArrowDown" || e.key === "ArrowUp") {
     e.preventDefault();
@@ -2194,9 +2224,9 @@ window.addEventListener("keydown", (e) => {
 });
 // Setup flow keys: Enter = next, Esc = back (title from step 1).
 window.addEventListener("keydown", (e) => {
-  if ($("#select").hidden || active || document.querySelector(".game-dialog:not([hidden])")) return;
+  if (document.querySelector("dialog[open]") || $("#select").hidden || active || document.querySelector(".game-dialog:not([hidden])")) return;
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-  if (e.key === "Enter" && e.target === document.body) {
+  if (e.key === "Enter" && (e.target === document.body||e.target.id==="step-title")) {
     e.preventDefault();
     if (wizardStep === 4) $("#start").click();
     else if (!$("#step-next").disabled) $("#step-next").click();
@@ -2222,6 +2252,7 @@ $("#play").onclick = () => {
   showWizardStep(1);
 };
 // Quick drive: the short Motobu village route to the Hanasaki parking area.
+$("#view-rank").onclick=()=>openRanking(selectedCourse,difficulty);
 $("#quick-play").onclick = async () => {
   if (!regionReady || !courses.length) {
     $("#menu-hint").textContent = "지도를 불러오는 중입니다. 잠시 후 다시 선택해 주세요.";
@@ -2296,6 +2327,7 @@ $('#manual-rewards').replaceChildren(...Object.values(REWARDS).map(v=>{
 }));
 window.addEventListener("keydown", (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (document.querySelector("dialog[open]")) return;
   if (e.code === "F1" || (e.code === "KeyH" && !e.repeat)) {
     e.preventDefault();
     if ($("#help").hidden) openManual();
@@ -2407,11 +2439,50 @@ window.addEventListener("error", (e) => reportError(e.error || e.message));
 window.addEventListener("unhandledrejection", (e) => {
   if (e.reason?.name !== "AbortError") reportError(e.reason);
 });
+// Stop the simulation before the next physics tick if the GPU goes away.
+// Three.js restores its internals first (its listener was registered above).
+let graphicsLost=false,renderFailures=0;
+const recovery=$("#graphics-recovery");
+function stopForGraphics(){
+  clearDriveInput();
+  if(active&&!done){
+    paused=true;
+    $("#pause-menu").hidden=false;
+  }
+}
+sceneCanvas.addEventListener("webglcontextlost",event=>{
+  event.preventDefault();
+  graphicsLost=true;
+  stopForGraphics();
+  recovery.hidden=false;
+});
+sceneCanvas.addEventListener("webglcontextrestored",()=>{
+  try{
+    driver.restoreGraphics();
+    graphicsLost=false;
+    renderFailures=0;
+    last=performance.now();
+    recovery.hidden=true;
+    stopForGraphics();
+  }catch(error){reportError(error);}
+});
+$("#graphics-reload").onclick=()=>location.reload();
 function frame(t) {
   try {
-    frameBody(t);
+    if(graphicsLost||document.hidden||!innerWidth||!innerHeight)last=t;
+    else {frameBody(t);renderFailures=0;}
   } catch (error) {
     last = t;
+    renderFailures++;
+    if(renderFailures===2&&driver){
+      stopForGraphics();
+      try{driver.restoreGraphics();}catch(e){console.error(e);}
+    }
+    if(renderFailures>=4){
+      graphicsLost=true;
+      recovery.hidden=false;
+      $("#graphics-message").textContent=t("화면을 복구하지 못했습니다.");
+    }
     reportError(error);
   }
   requestAnimationFrame(frame);
@@ -2427,6 +2498,7 @@ function frameBody(t) {
   }
   $("#touch-controls").hidden = !active || done;
   $("#drive-toolbar").hidden = !active || done;
+  $("#key-deck").hidden=!active||done||paused||document.body.dataset.driveLayout!=="desktop";
   $("#driving-status").hidden = !active || done;
   if (!active || done) {
     $("#violation-warning").hidden = true;
@@ -2594,7 +2666,8 @@ function frameBody(t) {
       gear,
       steer,
       parkingBrake,
-      time: simulationTime,
+      intro:done,menuStep:done?0:null,
+      time: done ? t/1000 : simulationTime,
       tolls:tollSession?.gates||[],
       traffic: traffic?.cars || [],
       navInfo,

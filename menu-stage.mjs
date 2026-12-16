@@ -1,6 +1,78 @@
 import * as THREE from "./vendor/three.module.js";
 import { makeCarModel, disposeCarModel } from "./car-model.mjs";
 
+// Original twilight waterfront. Draw once at the canvas aspect and keep
+// the vehicle, highlights and contact shadow in the live 3D scene.
+function waterfront(aspect){
+  const canvas=document.createElement("canvas");
+  const w=canvas.width=Math.min(2048,Math.round(1200*aspect)),h=canvas.height=1200;
+  const c=canvas.getContext("2d");
+  let seed=113;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const gradient=(y0,y1,colors)=>{
+    const g=c.createLinearGradient(0,y0,0,y1);
+    colors.forEach(([at,color])=>g.addColorStop(at,color));
+    c.fillStyle=g;c.fillRect(0,y0,w,y1-y0);
+  };
+  const horizon=aspect<1?485:550;
+  gradient(0,horizon,[[0,"#18395c"],[.35,"#557dae"],[.67,"#ef998b"],[.96,"#ffbe7b"],[1,"#ffe28e"]]);
+  const sunX=w*(aspect<1?.77:.735),sunY=horizon*.68;
+  const glow=c.createRadialGradient(sunX,sunY,15,sunX,sunY,380);
+  glow.addColorStop(0,"#ffce78");glow.addColorStop(.55,"#ff9b664b");glow.addColorStop(1,"#ffac6500");
+  c.fillStyle=glow;c.fillRect(0,0,w,horizon);
+  c.fillStyle="#ffefb0";c.beginPath();c.arc(sunX,sunY,68,0,Math.PI*2);c.fill();
+  for(let i=0;i<65;i++){
+    const x=rand()*w,y=rand()*horizon*.81;
+    c.fillStyle=i%3?"#ffdfbf23":"#3045701f";c.beginPath();
+    c.ellipse(x,y,25+rand()*215,1+rand()*4,-.041,0,Math.PI*2);c.fill();
+  }
+  for(let j=0;j<3;j++){
+    c.fillStyle=["#ac6c77","#735e77","#474965"][j];c.beginPath();
+    for(let x=0;x<=w+6;x+=5)c.lineTo(x,horizon-33+10*j-16*Math.sin(x/94+j*2)-6*Math.cos(x/24+j)-rand()*3);
+    c.lineTo(w,horizon);c.lineTo(0,horizon);c.fill();
+  }
+  const seaEnd=horizon+144;
+  gradient(horizon,seaEnd,[[0,"#dc8c7c"],[.38,"#785e78"],[1,"#293655"]]);
+  for(let i=0;i<1900;i++){
+    const x=rand()*w;
+    c.fillStyle=Math.abs(x-sunX)<rand()*122?"#ffce8670":"#eee1e122";
+    c.fillRect(x,horizon+rand()*144,4+rand()*39,rand()*2);
+  }
+  for(let x=0;x<w;){
+    const width=12+rand()*47,height=22+(Math.abs(x-sunX)<165?.25:1)*rand()**2*178;
+    c.fillStyle=rand()>.5?"#243348":"#384059";c.fillRect(x,horizon-height,width,height);
+    for(let y=0;y<height-11;y+=10)for(let k=4;k<width-4;k+=8){
+      c.fillStyle=rand()>.82?"#ffcf91":"#c3cce230";c.fillRect(x+k,horizon-height+y+6,4,3);
+    }
+    x+=width+rand()*7;
+  }
+  const base=horizon+24;
+  c.strokeStyle="#202c41";c.lineWidth=8;
+  c.beginPath();c.moveTo(0,base);c.lineTo(w,base);c.stroke();
+  for(let x=0;x<w;x+=117)c.fillRect(x,base,11,89);
+  const span=Math.min(w*.47,740);
+  for(const x of [sunX-span/2,sunX+span/2]){
+    c.fillStyle="#1c2a41";c.fillRect(x-6,base-280,13,365);
+    c.fillStyle="#ff6a56";c.fillRect(x-3,base-285,6,6);
+    for(let i=-8;i<=8;i++){
+      c.lineWidth=1.55;c.beginPath();c.moveTo(x,base-263+Math.abs(i)*4);c.lineTo(x+span*i/17,base);c.stroke();
+    }
+  }
+  gradient(seaEnd,h,[[0,"#555469"],[.12,"#333a4e"],[.65,"#151f32"],[1,"#0c1626"]]);
+  for(let i=0;i<48000;i++){
+    c.fillStyle=i%2?"#eef5ff12":"#090d181e";
+    c.fillRect(rand()*w,seaEnd+rand()*530,rand()*6,rand()*2);
+  }
+  for(let x=0;x<w;x+=81){c.fillStyle="#182337";c.fillRect(x,seaEnd-66,6,66);}
+  for(const y of [seaEnd-66,seaEnd-41]){
+    c.fillStyle="#192232";c.fillRect(0,y,w,9);c.fillStyle="#c48677";c.fillRect(0,y,w,2);
+  }
+  c.fillStyle="#eef6fc40";c.beginPath();c.moveTo(w,880);c.lineTo(0,1120);c.lineTo(0,1140);c.lineTo(w,894);c.fill();
+  const tex=new THREE.CanvasTexture(canvas);
+  tex.colorSpace=THREE.SRGBColorSpace;
+  return tex;
+}
+
 // The garage uses the drivable car, with a small, locally generated studio IBL.
 // Broad white panels make clearcoat/glass legible without shipping a remote HDRI.
 export class MenuStage {
@@ -70,6 +142,11 @@ export class MenuStage {
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.012;
     this.scene.add(ring);
+    this.platform=[ring,floor,podium];
+    this.garageBackdrop=this.scene.background;
+    this.rim=new THREE.DirectionalLight(0xff9667,2.3);
+    this.rim.position.set(-3,2,6);
+    this.scene.add(this.rim);
     const c = document.createElement("canvas");
     c.width = c.height = 128;
     const ctx = c.getContext("2d"),
@@ -145,18 +222,30 @@ export class MenuStage {
         patch.rotation.x=-Math.PI/2;patch.position.set(wheel.position.x,.001,wheel.position.z);patch.name='tyre-contact-shadow';this.model.add(patch);
       }
     }
-    const aspect = width / height,
-      portrait = aspect < 0.85,
-      radius = view.centered ? Math.max(5.65,9.1/aspect) : portrait ? 8 / aspect : 9.4;
-    this.model.rotation.y = view.yaw ?? -0.12 + Math.sin(time * 0.12) * 0.12;
-    this.camera.aspect = aspect;
+    const aspect=width/height,portrait=aspect<1;
+    const title=!!view.title;
+    this.rim.visible=title;
+    for(const mesh of this.platform)mesh.visible=!title;
+    if(title&&(!this.waterfront||Math.abs(this.waterfrontAspect-aspect)>.06)){
+      this.waterfront?.dispose();
+      this.waterfront=waterfront(aspect);
+      this.waterfrontAspect=aspect;
+    }
+    this.scene.background=title?this.waterfront:this.garageBackdrop;
+    this.camera.clearViewOffset();
+    this.camera.aspect=aspect;
+    this.model.rotation.y=view.yaw??-.12+Math.sin(time*.25)*.18;
+    if(title){
+      const radius=Math.max(5.65,(portrait?9.2:13.2)/aspect)+.15*Math.sin(time*.39);
+      this.camera.position.set(radius*.66,1.47+radius*.075,-radius*.75);
+      this.camera.lookAt(0,.84,0);
+      this.camera.setViewOffset(width,height,portrait?0:-width*.188,-height*(portrait?.022:.087),width,height);
+    }else{
+      const radius=view.centered?Math.max(5.65,9.1/aspect):portrait?8/aspect:9.4;
+      this.camera.position.set(radius*.66,radius*.25,-radius*.75);
+      this.camera.lookAt(view.centered||portrait?0:1.5,view.centered?.85:portrait?1.52:height<500?.4:.58,view.centered||portrait?0:1.3);
+    }
     this.camera.updateProjectionMatrix();
-    this.camera.position.set(radius * 0.66, radius * 0.25, -radius * 0.75);
-    this.camera.lookAt(
-      view.centered ? 0 : portrait ? 0 : 1.5,
-      view.centered ? 0.85 : portrait ? 1.52 : height < 500 ? 0.4 : 0.58,
-      view.centered ? 0 : portrait ? 0 : 1.3,
-    );
     renderer.setRenderTarget(null);
     renderer.render(this.scene, this.camera);
   }

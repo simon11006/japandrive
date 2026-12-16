@@ -1,0 +1,17 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<title>그래픽 복구 시험</title>
+<style>body{margin:0;background:#12202b;color:white}iframe{display:block;border:0;width:100vw;height:calc(100dvh - 40px)}button{padding:7px}</style>
+<button id="loss">그래픽 중단</button><button id="restore">그래픽 복구</button> <output>준비 중</output>
+<iframe src="../?lang=ko" title="시험 게임"></iframe>
+<script>
+const game=document.querySelector("iframe"),out=document.querySelector("output");
+game.onload=()=>{
+  const canvas=game.contentDocument.querySelector("#scene");
+  const gl=canvas.getContext("webgl2"),control=gl?.getExtension("WEBGL_lose_context");
+  out.value=control?"준비 완료":"지원 안 됨";
+  canvas.addEventListener("webglcontextlost",()=>out.value="연결 중단");
+  canvas.addEventListener("webglcontextrestored",()=>out.value="복구 완료");
+  document.querySelector("#loss").onclick=()=>control?.loseContext();
+  document.querySelector("#restore").onclick=()=>control?.restoreContext();
+};
+</script></html>

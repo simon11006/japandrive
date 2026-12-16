@@ -1,3 +1,4 @@
+import {FootSpace,sidewalkDetours} from "./pedestrian-space.mjs";
 import {distance,forward,headingBetween,nearestOnSegment,roadWidth,signalPhase,insidePolygon} from './simulation.mjs';
 import {roadsideSpace,roadJunctions} from './junctions.mjs';
 import {sampleRoute} from './road-markings.mjs';
@@ -114,7 +115,7 @@ export class StreetEncounters {
     // set of commands that could contradict the traffic lights.
     this.officers=[];
     const clear=roadsideSpace(options.roads),buildings=(options.features||[]).filter(f=>f.tags?.building);
-    this.free=p=>clear(p,.26)&&!buildings.some(b=>insidePolygon(p,b.points));
+    this.free=p=>clear(p,.35)&&!buildings.some(b=>insidePolygon(p,b.points));
     for(const c of this.crossings){
       const f=forward(c.heading);
       const p=pointAt(c,-(c.width/2+1));p.x-=f.x*4;p.y-=f.y*4;
@@ -122,16 +123,32 @@ export class StreetEncounters {
     }
     this.place();
   }
-  connectSidewalks(lines){
+  connectSidewalks(lines,obstacles=[]){
     if(this.theme==='expressway')return;
     const city=this.theme==='city',urban=city||this.theme==='urban';
-    const paths=lines.map(pavement).filter(p=>p.length>=4);
+    this.objects=new FootSpace();
+    for(const o of obstacles)this.objects.insert(o,o.radius);
+    const clear=this.free;
+    this.free=p=>this.objects.clear(p)&&clear(p);
+    const paths=(obstacles.length?sidewalkDetours(lines,this.objects,clear):lines)
+      .map(pavement).filter(p=>p.length>=4);
+    const landing=new FootSpace();
+    this.landing=landing;
+    const stripe=p=>{
+      const a=crossingPoint(p,0),b=crossingPoint(p,1);
+      return this.free(a)&&this.free(b)&&this.objects.clear(a,b)&&landing.clear(a)&&landing.clear(b);
+    };
+    const reserve=p=>{
+      landing.insert(crossingPoint(p,0),.31);
+      landing.insert(crossingPoint(p,1),.31);
+    };
     const extras=[];
     for(const [i,p] of this.people.entries()){
       const c=p.crossing;
       for(let j=0;j<(city&&c.signal?2:1);j++){
-        const offset=p.side*(j===0?.34:1.02);
-        const person={...p,offset,...look(i*3+2+j)};
+        const person={...p,...look(i*3+2+j)};
+        const offsets=j?[1.02,1.15]:[.34,.5,.68,.86,1.05];
+        if(!offsets.some(d=>{person.offset=p.side*d;return stripe(person);}))continue;
         const entry=branch(crossingPoint(person,0),paths,this.free);
         const exit=branch(crossingPoint(person,1),paths,this.free);
         if(!entry||!exit)continue;
@@ -141,17 +158,30 @@ export class StreetEncounters {
         Object.assign(person,{state:'approach',speed,entry,exit,path:entry,direction:-1,along,
           delay:.15+(i%4)*.14+j*.42,active:!!c.signal});
         locate(person);
+        reserve(person);
         if(j)extras.push({...person,id:p.id+'-second'});
         else Object.assign(p,person);
       }
     }
     this.people.push(...extras);
     // Each stream uses a distinct stripe, even when the two directions meet.
-    for(const p of this.people)if(!p.entry){
-      const offset=.36*p.side;
-      if([0,1].every(t=>this.free(crossingPoint({...p,offset},t))))p.offset=offset;
-    }
+    this.people=this.people.filter(p=>{
+      if(p.entry)return true;
+      for(const d of [.36,.54,.72,.93,1.1,0]){
+        p.offset=d*p.side;
+        if(stripe(p)){reserve(p);return true;}
+      }
+      return false;
+    });
     this.place();
+    const occupied=new FootSpace();
+    const spawn=p=>{
+      if(!this.objects.clear(p)||!occupied.clear(p))return false;
+      occupied.insert(p,.31);
+      return true;
+    };
+    this.people=this.people.filter(spawn);
+    this.officers=this.officers.filter(spawn);
     // Fill longer blocks independently of the signal cycle. A walker turns
     // around at a break in the pavement instead of entering a traffic lane.
     const spacing=city?9:this.theme==='urban'?14:this.theme==='village'?26:36;
@@ -163,9 +193,9 @@ export class StreetEncounters {
         const direction=seed%2?1:-1;
         const p={...look(seed),kind:'pedestrian',state:'strolling',walked:0,
           path,direction,along:path.length*(n+.25+seed%6*.08)/count,
-          lane:direction*.23,speed:1.02+(seed%13)*.045};
+          lane:direction*.33,speed:1.02+(seed%13)*.045};
         locate(p);
-        this.strollers.push(p);
+        if(landing.clear(p,p,1.65)&&this.free(p)&&spawn(p))this.strollers.push(p);
       }
     }
   }
@@ -202,7 +232,48 @@ export class StreetEncounters {
   }
   tick(dt,time,player,traffic=[]){
     this.time=time;
-    for(const p of this.strollers)if(distance(p,player)<135)this.walkSide(p,dt);
+    const occupied=new FootSpace();
+    const walkers=this.strollers.filter(p=>distance(p,player)<138);
+    for(const p of [...walkers,...this.officers,...this.people])occupied.insert(p,.31);
+    const advance=p=>{
+      const next={...p};
+      this.walkSide(next,dt);
+      const step=dt*p.speed;
+      const target=next.state==='waiting'?crossingPoint(next,0):next;
+      const gap=distance(p,target);
+      const dir=headingBetween(p,target);
+      const usable=q=>this.objects.clear(p,q,.31)&&occupied.clear(p,q,.31,p)&&
+        (p.state!=='strolling'||this.landing.clear(p,q,1.35));
+      if(p.state==='strolling'&&!this.landing.clear(target,target,1.35)){
+        p.direction*=-1;
+        p.lane*=-1;
+        return;
+      }
+      const shifted=gap>step*1.15;
+      if(!shifted&&usable(target)){
+        Object.assign(p,next);
+        return;
+      }
+      // Move along an open tangent, with a consistent passing side. Progress
+      // on the underlying path freezes when the body gets too far from it.
+      for(const angle of [0,.55,-.55,1.12,-1.12,1.60,-1.60,2.1,-2.1]){
+        const q={x:p.x+step*Math.sin(dir+angle),y:p.y-step*Math.cos(dir+angle)};
+        if(distance(q,target)>.96||!usable(q)||!this.free(q))continue;
+        if(p.state!=='strolling'&&p.along<2){
+          const f=forward(p.crossing.heading),side=(q.x-p.crossing.x)*f.y-(q.y-p.crossing.y)*f.x;
+          if(Math.abs(side)<p.crossing.width/2+.73)continue;
+        }
+        if(next.state===p.state&&gap<.72)p.along=next.along;
+        p.walked+=step;
+        p.heading=dir+angle;
+        Object.assign(p,q);
+        return;
+      }
+      if(p.state==='strolling'){
+        p.direction*=-1;
+        p.lane*=-1;
+      }
+    };
     const vehicles=[player,...traffic];
     for(const p of this.people){
       if(p.state==='done')continue;
@@ -210,7 +281,7 @@ export class StreetEncounters {
       const range=distance(c,player);
       if(range>140&&p.state!=='walking')continue;
       if(p.state==='approach'||p.state==='leaving'||p.state==='strolling'){
-        this.walkSide(p,dt);
+        advance(p);
         continue;
       }
       if(range<65)p.active=true;
@@ -221,7 +292,10 @@ export class StreetEncounters {
           const lateral=Math.abs((c.x-v.x)*f.y-(c.y-v.y)*f.x);
           return lateral<c.width/2+1&&(Math.abs(ahead)<(v.length||4.6)/2+2||ahead>0&&ahead<Math.max(5,Math.abs(v.speed||0)*2.3)&&Math.abs(v.speed||0)>.4);
         });
-        if(!danger){p.delay-=dt;if(p.delay<=0)p.state='walking';}
+        const first=crossingPoint(p,Math.min(1,dt*p.speed/(c.width+1.6)));
+        if(!danger&&(!this.objects||occupied.clear(p,first,.31,p))){
+          p.delay-=dt;if(p.delay<=0)p.state='walking';
+        }
       }
       if(p.state==='walking'){
         const progress=Math.min(1,p.progress+dt*p.speed/(c.width+1.6));
@@ -230,7 +304,10 @@ export class StreetEncounters {
           const f=forward(v.heading);
           return Math.abs((next.x-v.x)*f.x+(next.y-v.y)*f.y)<(v.length||4.6)/2+.4&&Math.abs((next.x-v.x)*f.y-(next.y-v.y)*f.x)<(v.width||1.8)/2+.4;
         });
-        if(!blocked){p.progress=progress;p.walked+=dt*p.speed;}
+        if(!blocked&&(!this.objects||occupied.clear(p,next,.31,p))){
+          p.progress=progress;p.walked+=dt*p.speed;
+          Object.assign(p,next);
+        }
         if(p.progress===1){
           if(p.exit){
             p.state='leaving';p.path=p.exit;p.along=0;p.direction=1;
@@ -240,6 +317,7 @@ export class StreetEncounters {
         }
       }
     }
+    for(const p of walkers)if(distance(p,player)<135)advance(p);
     this.place();
     this.prioritySet=new Set(this.people.filter(p=>p.state==='walking'||
       (p.active&&p.state==='waiting'&&distance(player,p.crossing)<140&&canStartCrossing(p.crossing,time,p.speed))).map(p=>p.crossing));

@@ -1,7 +1,7 @@
 // A one-screen summary; the complete ledger is available in a separate scroll area.
 export function renderDriveResult(
   root,
-  { summary, courseName, parkingName, carName, distanceLabel, elapsed, onNext },
+  { summary, courseName, parkingName, carName, distanceLabel, elapsed, onNext, onRetry, onRank },
 ) {
   const el = (tag, text, className) => {
     const node = document.createElement(tag);
@@ -36,6 +36,11 @@ export function renderDriveResult(
     el("span", `감점 −${summary.deducted}`, "deducted"),
   );
   totals.append(score, ledger);
+  if(onRank){
+    const rank=el('button','🏆 '+(document.documentElement.lang==='en'?'Rankings':'랭킹 등록'),'open-ranking');
+    rank.onclick=onRank;
+    totals.append(rank);
+  }
   header.append(intro, totals);
   const panels = el("div", null, "result-feedback compact-feedback"),
     details = el("div", null, "result-details");
@@ -111,7 +116,13 @@ export function renderDriveResult(
     expand.setAttribute("aria-expanded", String(open));
   };
   next.onclick = onNext;
-  actions.append(expand, next);
+  actions.append(expand);
+  if(onRetry){
+    const retry=el("button","다시 달리기","result-retry");
+    retry.onclick=onRetry;
+    actions.append(retry);
+  }
+  actions.append(next);
   root.append(header, panels, tip, details, actions);
   root.setAttribute("tabindex", "-1");
   root.scrollTop = 0;

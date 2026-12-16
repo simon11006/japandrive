@@ -50,3 +50,9 @@ export function bindDriveAction(button, action) {
     if (event.detail === 0) action();
   });
 }
+
+// One row under the left hand. Keep R and B as alternate bindings.
+export const LEFT_HAND=Object.freeze({
+  KeyZ:"left",KeyX:"right",KeyC:"shift",KeyV:"park",KeyF:"rear",
+  KeyR:"shift",KeyB:"park"
+});
