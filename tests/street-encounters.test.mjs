@@ -125,3 +125,53 @@ test('all city and village courses offer a real yielding encounter and keep offi
   for(const p of e.officers)assert.ok(roadClearance(p,roads)>.5,c.id+' officer stays off the carriageway');
  }
 });
+
+function cityWalk(){
+  const {e,c,player}=turningEncounter(1);
+  const paths=[-1,1].map(side=>Array.from({length:21},(_,i)=>({
+    x:c.x+i*2,y:c.y+side*(c.width/2+.8)
+  })));
+  e.connectSidewalks(paths);
+  return {e,c,player,paths};
+}
+test('continuous pavement journeys wait for green and continue on the far side over multiple cycles',()=>{
+  const {e,c,player}=cityWalk();
+  assert.equal(e.people.length,4);
+  const starts=new Map(),exits=new Set();
+  let waited=false;
+  for(let i=0;i<1800;i++){
+    const prev=e.people.map(p=>({...p})),t=i*.1;
+    e.tick(.1,t,player);
+    for(const [n,p] of e.people.entries()){
+      const old=prev[n];
+      assert.ok(Math.hypot(p.x-old.x,p.y-old.y)<.21,'no jumps across pavement gaps');
+      if(p.state==='waiting'&&!pedestrianGreen(c,t))waited=true;
+      if(old.state==='waiting'&&p.state==='walking'){
+        assert.ok(canStartCrossing(c,t,p.speed));
+        starts.set(p.id,(starts.get(p.id)||0)+1);
+      }
+      if(p.state==='walking')assert.ok(e.priority(c));
+      if(p.state==='leaving'&&p.along>2){
+        assert.ok(Math.abs(p.y-c.y)>c.width/2);
+        exits.add(p.id);
+      }
+    }
+  }
+  assert.ok(waited);
+  assert.equal(exits.size,4);
+  assert.equal(starts.size,4);
+  assert.ok([...starts.values()].every(n=>n>=2));
+});
+test('strolling alone does not hold traffic and denser courses have more people',()=>{
+  const {e,player,paths}=cityWalk();
+  const village=new StreetEncounters({...options,nodes:[]});
+  village.connectSidewalks(paths);
+  assert.ok(e.strollers.length>village.strollers.length);
+  const sparse=new StreetEncounters({...options,theme:'expressway'});
+  sparse.connectSidewalks(paths);
+  assert.equal(sparse.strollers.length,0);
+  const start=e.strollers[0].x;
+  for(let i=0;i<15;i++)e.tick(.1,i*.1,player);
+  assert.notEqual(e.strollers[0].x,start);
+  assert.equal(e.stopDistance(player),Infinity);
+});

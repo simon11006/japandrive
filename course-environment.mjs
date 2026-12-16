@@ -164,6 +164,15 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
  }
  const polygons={walk:[],mark:[],curb:[],riser:[],joint:[]};
  const mappedWalk=sidewalkIndex(features);
+ // Retain the actual strips accepted by the curb/road intersection checks.
+ const footpaths=[];
+ const closeToDrive=p=>route.some((b,i)=>i&&nearestOnSegment(p,route[i-1],b).distance<48);
+ const facades=features.filter(f=>f.tags.building).map(f=>{
+   const xs=f.points.map(p=>p.x),ys=f.points.map(p=>p.y);
+   return {points:f.points,x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)};
+ });
+ const accessible=p=>!facades.some(b=>p.x>=b.x0&&p.x<=b.x1&&p.y>=b.y0&&p.y<=b.y1&&insidePolygon(p,b.points));
+
  const add=(kind,polygon,lift)=>{for(const p of renderer.surface.drape(polygon,lift))polygons[kind].push(p.x-base.x,p.height,p.y-base.y);};
  const nearRoute=p=>{for(let i=1;i<route.length;i++)if(nearestOnSegment(p,route[i-1],route[i]).distance<180)return true;return false;};
  // Sidewalks, guardrails, drains, streetlights and utility lines frame the road.
@@ -171,6 +180,7 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
  for(const road of roads){
   if(!road.points.some(nearRoute))continue;
   const w=roadWidth(road.tags),highway=road.tags.highway.startsWith('motorway'),walk=!highway&&(urban||REGIONAL_SCENERY[style]||!!road.tags.sidewalk);
+  const tails=new Map();
   if(!highway)for(let i=1;i<road.points.length;i++){
     const a=road.points[i-1],b=road.points[i],len=distance(a,b),steps=Math.ceil(len/2.6);
     if(len<.01)continue;
@@ -191,6 +201,19 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
       if([.04,.5,.96].every(t=>offRoad(at(t,.14),.035)&&offRoad(at(t,width*.85),.035))
          && !renderer.waterAt?.(mid)){
        const strip=(d1,d2)=>ribbonSections([aa,bb],d2-d1,side*(w/2+(d1+d2)/2))[0];
+       if(theme!=='expressway'&&width>=.95&&closeToDrive(mid)){
+         const offset=Math.min(.88,width*.54);
+         const start=at(0,offset),end=at(1,offset);
+         if([start,at(.5,offset),end].every(p=>accessible(p)&&offRoad(p,.35))){
+           let path=tails.get(side);
+           if(!path||distance(path.at(-1),start)>.46){
+             path=[start];
+             tails.set(side,path);
+             footpaths.push(path);
+           }
+           path.push(end);
+         }
+       }
        add('walk',strip(.16,width),.259);
        add('curb',strip(.008,.194),.272);
        add('joint',strip(.196,.232),.263);
@@ -306,6 +329,7 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
  }
  details.finish();
  buildTolls(renderer,tolls||[]);
+ return footpaths;
 }
 function addRegionalTree(details,p,species,s){
  const height=(species==='norfolk'?13:species==='eucalyptus'?10:species==='alpine'?10:7)+(s%30)/10;

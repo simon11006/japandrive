@@ -483,7 +483,10 @@ export class DriveRenderer {
     if(course?.maneuvers)this.setManeuvers(course.route,course.maneuvers,roads);
     this.setCar(car);
     if (projection) this.addAerial(projection, course?.aerial);
-    if (course) buildCourseEnvironment(this, {...course, roads, features, coast});
+    if (course) {
+      const paths=buildCourseEnvironment(this, {...course, roads, features, coast});
+      this.encounters.connectSidewalks(paths);
+    }
   }
   setTerrain(focus) {
     const center = { x: Math.round(focus.x / 400) * 400, y: Math.round(focus.y / 400) * 400 };
@@ -1333,7 +1336,7 @@ export class DriveRenderer {
     if (this.surface) this.setTerrain(state.position);
     if (state.tolls) updateTollObjects(this,state.tolls);
     this.syncTraffic([...(state.traffic||[]),...(this.parkedCars||[])], state.time);
-    this.peopleModels?.update(this.encounters?[...this.encounters.people,...this.encounters.officers]:[],this,state.time,state.position);
+    this.peopleModels?.update(this.encounters?[...this.encounters.people,...this.encounters.officers,...this.encounters.strollers]:[],this,state.time,state.position);
     if(state.intro&&(state.menuStep===0||(state.menuStep===2&&state.garageView!=='interior'))){
       this.menuStage??=new MenuStage(this.scene.environment);
       this.menuStage.render(this.renderer,this.car,state.time,w,h);return;
