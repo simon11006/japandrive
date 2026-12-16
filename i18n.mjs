@@ -13,7 +13,20 @@ const saved = (() => {
     return null;
   }
 })();
-export const LANG = ['ko','en'].includes(requestedLanguage)?requestedLanguage:['ko','en'].includes(saved)?saved:(/^ko\b/i.test(globalThis.navigator?.language || "ko") ? "ko" : "en");
+export function chooseLanguage(requested, preference, zone, locale) {
+  for (const lang of [requested, preference]) {
+    if (lang === 'ko' || lang === 'en') return lang;
+  }
+  if (zone) return zone === 'Asia/Seoul' || zone === 'ROK' ? 'ko' : 'en';
+  return /^ko\b/i.test(locale || '') ? 'ko' : 'en';
+}
+function deviceZone() {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone; }
+  catch { return undefined; }
+}
+export const LANG = globalThis.window
+  ? chooseLanguage(requestedLanguage, saved, deviceZone(), globalThis.navigator?.language)
+  : 'ko';
 export function setLanguage(lang) {
   try {
     localStorage.setItem("keep-left-lang", lang);
