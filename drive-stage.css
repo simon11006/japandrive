@@ -185,3 +185,6 @@ body.driving[data-drive-layout=desktop] .other-keys{display:block;font:600 12px/
  }
  body.driving[data-drive-layout=landscape] #gear-toggle{font-size:9px;letter-spacing:-.04em}
 }
+
+#select.game-ui #course-detail .drive-duration{font-size:clamp(13px,1.3vw,18px);font-weight:800;color:var(--boost);margin:4px 0 8px;white-space:nowrap}
+@media(max-height:510px){#select.game-ui #course-detail .drive-duration{font-size:12px;margin:2px 0}}

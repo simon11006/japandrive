@@ -1,3 +1,4 @@
+import {DriveEvents} from './drive-events.mjs';
 import {trafficCue} from './simulation.mjs';
 const hazardMessages={
   oncoming:'우회전 전 맞은편에서 오는 차량을 확인하세요.',
@@ -791,7 +792,7 @@ function renderCourses(){
     const region=document.createElement('small');region.className='course-region';region.textContent=courseLocation(c);
     const title=document.createElement('h2');title.textContent=c.name.split(' · ')[0];
     const meta=document.createElement('div');meta.className='course-meta';
-    const time=document.createElement('span');time.textContent=courseTime(c);
+    const time=document.createElement('span');time.textContent=LANG==='en'?'Est. '+c.minutes.join('–')+' min':'예상 '+courseTime(c);
     const rating=document.createElement('span');rating.className='course-stars';rating.textContent=stars(c);meta.append(time,rating);
     body.append(region,title,meta);button.append(picture,body);button.onclick=()=>chooseCourse(c);
     requestAnimationFrame(()=>drawCourseMap(canvas,c,courseCache.get(c.id),{compact:true}));return button;
@@ -808,11 +809,12 @@ function updateCourseSelection(){
   const c=selectedCourse,el=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
   const kicker=el('small',`${courseLocation(c)} / ${c.category}`,'feature-kicker'),title=el('h2',c.name),description=el('p',c.subtitle,'feature-subtitle');
   const stats=el('div','','feature-stats');
-  for(const [label,value]of [['예상 시간',courseTime(c)],['코스 난이도',stars(c)],['주행 거리',distanceText(c.distance)]]){
+  for(const [label,value]of [['코스 난이도',stars(c)],['주행 거리',distanceText(c.distance)]]){
     const item=el('div');item.append(el('small',label),el('strong',value));stats.append(item);
   }
   const tags=el('div','','feature-tags');for(const feature of c.features)tags.append(el('span',feature));
-  detail.append(kicker,title,description,stats,tags);
+  const duration=el('div',LANG==='en'?'Est. '+c.minutes.join('–')+' min · including parking':'예상 '+courseTime(c)+' · 주차 포함','drive-duration');
+  detail.append(kicker,title,duration,description,stats,tags);
   if(c.terrainNote)detail.append(el('small',c.terrainNote,'course-scope'));
   requestAnimationFrame(()=>drawCourseMap($('#course-feature-map'),c,courseBundle,{presentation:true}));
 
@@ -880,7 +882,7 @@ async function startCourse(){
   sound.start();busy=true;updateStart();$('#start').textContent='운전석을 준비하는 중…';
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
   try{
-    prepareCourseWorld();trainingMode='drive';roadError='';done=false;paused=false;rear=false;active=true;intro=false;navZoom=false;parkedSeconds=0;simulationTime=0;lastCollision=-10;lastSignalViolation=-10;feedbackUntil=0;keys.clear();scoreCard=new DrivingScore();drivenDistance=0;stopHistory.clear();passedCameras.clear();checkedTurns.clear();warningUntil=0;tollAction=false;
+    prepareCourseWorld();traffic.events=new DriveEvents(traffic,route);trainingMode='drive';roadError='';done=false;paused=false;rear=false;active=true;intro=false;navZoom=false;parkedSeconds=0;simulationTime=0;lastCollision=-10;lastSignalViolation=-10;feedbackUntil=0;keys.clear();scoreCard=new DrivingScore();drivenDistance=0;stopHistory.clear();passedCameras.clear();checkedTurns.clear();warningUntil=0;tollAction=false;
     rewardUntil=0;$('#reward-toast').hidden=true;
     $('#violation-warning').hidden=true;$('#driving-car').textContent=`${car.name} · 우핸들`;$('#destination').textContent=selected.name;
     for(const id of ['#nav','#hud','#hint','#menu'])$(id).hidden=false;

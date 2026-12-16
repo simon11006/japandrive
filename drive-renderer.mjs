@@ -1251,6 +1251,7 @@ export class DriveRenderer {
           parts.push({
             mesh,
             local: part.matrixWorld.clone(),
+            indicator: part.material === template.userData.indicator,
             paint: part.material === template.userData.body,
             brake,
           });
@@ -1261,14 +1262,18 @@ export class DriveRenderer {
         surfacePose(this.elevation, car, car.heading, car.length * 0.65, car.width * 0.85),
       );
       for (const part of parts) {
-        part.mesh.count = group.length;
+        part.mesh.count = part.indicator ? 0 : group.length;
         for (let i = 0; i < group.length; i++) {
+          if(part.indicator&&(!group[i].indicator||Math.floor(time*2.8)%2))continue;
           const car = group[i],
             pose = poses[i],
             position = new THREE.Vector3(car.x - this.base.x, pose.height + (car.parked?.14:.12), car.y - this.base.y);
           rotation.setFromEuler(new THREE.Euler(pose.pitch, -car.heading, pose.roll, "YXZ"));
           matrix.compose(position, rotation, scale).multiply(part.local);
-          part.mesh.setMatrixAt(i, matrix);
+          if(part.indicator){
+            matrix.multiply(new THREE.Matrix4().makeTranslation(car.indicator*fleet[kind][1]*.36,0,0));
+            part.mesh.setMatrixAt(part.mesh.count++,matrix);
+          }else part.mesh.setMatrixAt(i, matrix);
           if (part.paint || part.brake) {
             color.set(part.brake ? (car.braking ? "#ff3b22" : "#521014") : car.color);
             part.mesh.setColorAt(i, color);

@@ -16,6 +16,7 @@ export function makeTrafficCar(kind='sedan',color='#ffffff',japan=true){
  const glass=new T.MeshStandardMaterial({color:'#355164',metalness:.45,roughness:.18,side:T.DoubleSide});
  const lamp=new T.MeshBasicMaterial({color:'#57101b',toneMapped:false});
  const black='#151a22',alloy='#b6c1c5',red='#9f1926';
+ const indicator=new T.MeshBasicMaterial({color:'#ffad15',toneMapped:false});
  const batches=new Map();
  // Bake parts by finish so each model needs only four instanced draws plus contact shade.
  function part(geo,finish,x=0,y=0,d=0,angle=0){
@@ -119,6 +120,10 @@ export function makeTrafficCar(kind='sedan',color='#ffffff',japan=true){
   box(lamp,0,H-.027,l*(roofEnd+(R-roofEnd)*.027/(H-belt))+.012,.38,.038,.035);
   if(tall||kind==='suv')box(black,-.1,belt+.055,l*(R+(roofEnd-R)*.055/(H-belt))+.014,.49,.023,.032);
  }
+ // One movable instanced lens pair per signalling vehicle.
+ box(indicator,0,truck?.43:belt-.18,z+.044,.155,.074,.028);
+ box(indicator,0,belt-.16,-z-.044,.155,.074,.028);
+ group.userData.indicator=indicator;
  for(const [mat,a] of batches){
   const g=new T.BufferGeometry();
   for(const [key,v] of [['position',a.p],['normal',a.n],['color',a.c]])if(v.length)g.setAttribute(key,new T.Float32BufferAttribute(v,3));

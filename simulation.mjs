@@ -1,3 +1,4 @@
+import {eventTarget,advanceMerge,cornerPose} from './drive-events.mjs';
 export const TAU = Math.PI * 2;
 export const DIFFICULTIES = [
   { id: "easy", name: "한산", description: "여유 있는 도로", cars: 8 },
@@ -199,6 +200,7 @@ export function buildRoadGraph(roads) {
           highway: road.tags.highway,
           oneway: ['yes','1','true','-1'].includes(road.tags.oneway),
           lanes: parseInt(road.tags.lanes,10)||1,
+          noChange: road.tags.change==='no'||road.tags['change:lanes']?.includes('no')||road.tags.overtaking==='no',
         };
         edges.push(edge);
         from.out.push(edge);
@@ -304,7 +306,7 @@ export class TrafficSimulation {
   recenter(roads, start) {
     if (distance(this.origin, start) < 180) return;
     const fresh = new TrafficSimulation(roads, this.signals, start, this.targetCount,105),
-      kept = this.cars.filter((c) => distance(c, start) < 160);
+      kept = this.cars.filter((c) => distance(c, start) < 160 || (c.event&&distance(c,start)<270));
     this.cars = kept;
     this.pendingSpawn=0;
     for (const candidate of fresh.cars) {
@@ -317,16 +319,24 @@ export class TrafficSimulation {
       candidate.id = "r" + this.serial++;
       this.cars.push(candidate);
     }
-    this.pendingSpawn=this.targetCount-this.cars.length;
+    this.pendingSpawn=Math.max(0,this.targetCount-this.cars.length);
     this.graph = fresh.graph;
     this.roads=roads;
     this.origin = { ...start };
   }
   lanePosition(car,e,along) {
+    if(car.event?.kind==='side'){
+      const pose=cornerPose(this,car,e,along);
+      if(pose)return pose;
+    }
+    return this.straightPose(car,e,along);
+  }
+  straightPose(car,e,along) {
     const t = along / e.length,
       offset = e.oneway ? (e.lanes>1 ? e.width/2-e.width/e.lanes*((hash(car.id)%e.lanes)+.5) : .15) : Math.min(1.65, e.width * 0.23);
-    return {x:e.from.x+(e.to.x-e.from.x)*t-Math.cos(e.heading)*offset,
-      y:e.from.y+(e.to.y-e.from.y)*t-Math.sin(e.heading)*offset,heading:e.heading};
+    const lateral=car.lane!=null&&e.lanes===car.laneCount&&e.oneway===car.divided?car.lane:-offset;
+    return {x:e.from.x+(e.to.x-e.from.x)*t+Math.cos(e.heading)*lateral,
+      y:e.from.y+(e.to.y-e.from.y)*t+Math.sin(e.heading)*lateral,heading:e.heading+(car.yaw||0)};
   }
   place(car) {Object.assign(car,this.lanePosition(car,car.edge,car.along));}
   signalApproach(signal,heading) {
@@ -356,7 +366,7 @@ export class TrafficSimulation {
       return { e, w: turn < 0.45 ? 5 : turn < 2.2 ? 1.6 : 0.2 };
     });
     const visit=car.visits?.get(edge.id)||0;
-    let pick = (hash(car.id + ":" + edge.id+(visit?":"+visit:"")) % 1000) / 1000;
+    let pick = (hash((this.events?this.events.seed+":":"")+car.id + ":" + edge.id+(visit?":"+visit:"")) % 1000) / 1000;
     const total = weighted.reduce((n, o) => n + o.w, 0);
     for (const o of weighted) {
       pick -= o.w / total;
@@ -409,6 +419,7 @@ export class TrafficSimulation {
     return null;
   }
   tick(dt, time, player) {
+    this.events?.stage(this,player,time);
     const bodies = [...this.cars, player,...(this.barriers||[])];
     // A car that entered on green keeps the crossing until its rear clears.
     // This also prevents a right-turning queue blocking the next green phase.
@@ -514,8 +525,9 @@ export class TrafficSimulation {
           this.junctionOwners.set(id,{car,center:s,radius,entered:false,since:time});
         }
       }
+      if(car.event)target=eventTarget(car,player,bodies,time,target,this.junctions);
       car.braking = target < 0.15 || target < car.speed - 0.05;
-      const speed = Math.max(0, car.speed + Math.max(-4.5 * dt, Math.min(1.4 * dt, target - car.speed)));
+      const speed = Math.max(0, car.speed + Math.max((car.event?.state==="braking"?-7:-4.5) * dt, Math.min(1.4 * dt, target - car.speed)));
       // Never advance into another body (including the player's car).
       const probe = { ...car, x: car.x + f.x * speed * dt * 4, y: car.y + f.y * speed * dt * 4 };
       const hits = bodies.filter(
@@ -532,6 +544,11 @@ export class TrafficSimulation {
       car.speed = blocked ? 0 : Math.min(speed,Math.max(0,pedestrianStop)/Math.max(dt,.001),stopTravel/Math.max(dt,.001));
       if(car.speed<speed-.01)car.braking=true;
       if (blocked) car.braking = true;
+      const merge=car.event?.state==='merging'?car.event:null;
+      if(merge){
+        Object.assign(previousState,{lane:car.lane,yaw:car.yaw,event:merge,indicator:car.indicator});
+        advanceMerge(car,car.speed*dt);
+      }
       car.along += car.speed * dt;
       let guard = 0;
       while (car.along > car.edge.length && guard++ < 8) {
@@ -554,7 +571,8 @@ export class TrafficSimulation {
       // sideways. Check the actual result as well as the forward probe.
       const entered=bodies.some(other=>other!==car&&other.length&&rectanglesOverlap(car,car,other,other)&&
         blocksMove(previousState,car,other,rectanglesOverlap(previousState,car,other,other)));
-      if(entered||this.pedestrianBlocked?.(previousState,car)){Object.assign(car,previousState);car.speed=0;car.braking=true;if(this.debug)car.waitReasons.push({collision:true});}
+      if(entered||this.pedestrianBlocked?.(previousState,car)){if(merge){merge.state='merging';merge.travel-=car.speed*dt;}
+        Object.assign(car,previousState);car.speed=0;car.braking=true;if(this.debug)car.waitReasons.push({collision:true});}
       else if(passed.length){car.visits??=new Map();for(const id of passed){car.visits.set(id,(car.visits.get(id)||0)+1);car.plan?.delete(id);}}
     }
     // A clipped one-way road is an exit from the simulated district, not a
