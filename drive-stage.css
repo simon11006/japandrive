@@ -174,3 +174,14 @@ body.driving[data-drive-layout=desktop] .other-keys{display:block;font:600 12px/
 #ranking .rank-board{align-self:center}
 #ranking .rank-board:has(li:nth-child(6)){align-self:start}
 #ranking form button:disabled{opacity:.65}
+
+/* Compact desktop windows still have a keyboard. */
+@media (any-pointer:fine){
+ body.driving:is([data-drive-layout=portrait],[data-drive-layout=landscape]) button[data-shortcut]{
+   padding-block:3px;line-height:1.15;flex-direction:column;gap:1px;
+ }
+ body.driving:is([data-drive-layout=portrait],[data-drive-layout=landscape]) button[data-shortcut]::after{
+   content:attr(data-shortcut);display:block;font:800 13px/1 monospace;color:var(--boost);margin-top:2px;
+ }
+ body.driving[data-drive-layout=landscape] #gear-toggle{font-size:9px;letter-spacing:-.04em}
+}

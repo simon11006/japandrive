@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="menu-ui.css" />
     <link rel="stylesheet" href="menu-actions.css" />
     <link rel="stylesheet" href="result-compact.css" />
-    <link rel="stylesheet" href="drive-stage.css" />
+    <link rel="stylesheet" href="drive-stage.css?v=21b" />
   </head>
   <body>
     <canvas id="scene" aria-label="좌측통행 3D 운전 화면"></canvas><canvas id="world" hidden></canvas>
@@ -242,23 +242,23 @@
     <div id="drive-toolbar" hidden>
       <span class="other-keys">Q/E 좌우 · F 후방 · P 일시정지</span><span id="gear-state">D 전진</span>
       <div>
-        <button id="gear-toggle" title="C키를 누를 때마다 전진과 후진 전환">전·후진 전환 <kbd>C</kbd></button
-        ><button id="parking-toggle" aria-pressed="false" title="V키: 주차 브레이크 잠금과 해제">파킹 <kbd>V</kbd></button
-        ><button id="nav-closer">내비 확대 <kbd>M</kbd></button>
+        <button id="gear-toggle" data-shortcut="C" title="C키를 누를 때마다 전진과 후진 전환">전·후진 전환 <kbd>C</kbd></button
+        ><button id="parking-toggle" data-shortcut="V" aria-pressed="false" title="V키: 주차 브레이크 잠금과 해제">파킹 <kbd>V</kbd></button
+        ><button id="nav-closer" data-shortcut="M">내비 확대 <kbd>M</kbd></button>
       </div>
     </div>
     <output id="control-feedback" role="status" aria-live="polite" hidden></output>
     <div id="touch-controls" aria-label="터치 운전 조작" hidden>
       <div class="touch-tools">
-        <button data-action="blink-left">◀ 깜빡이</button><button data-action="gear">D / R</button><button data-action="brake" aria-label="주차 브레이크">주차 <kbd>V</kbd></button
-        ><button data-action="nav">내비 확대</button><button data-action="blink-right">깜빡이 ▶</button><button data-action="pause">일시정지</button>
+        <button data-action="blink-left" data-shortcut="Z">◀ 깜빡이</button><button data-action="gear" data-shortcut="C">D / R</button><button data-action="brake" data-shortcut="V" aria-label="주차 브레이크">주차 <kbd>V</kbd></button
+        ><button data-action="nav" data-shortcut="M">내비 확대</button><button data-action="blink-right" data-shortcut="X">깜빡이 ▶</button><button data-action="pause" data-shortcut="P">일시정지</button>
       </div>
       <div class="touch-steer">
-        <button data-key="KeyA" aria-label="왼쪽 조향">◀</button
-        ><button data-key="KeyD" aria-label="오른쪽 조향">▶</button>
+        <button data-key="KeyA" data-shortcut="←" aria-label="왼쪽 조향">◀</button
+        ><button data-key="KeyD" data-shortcut="→" aria-label="오른쪽 조향">▶</button>
       </div>
       <div class="touch-pedals">
-        <button data-key="KeyS">제동</button><button data-key="KeyW">가속</button>
+        <button data-key="KeyS" data-shortcut="↓">제동</button><button data-key="KeyW" data-shortcut="↑">가속</button>
       </div>
     </div>
     <footer id="hud" hidden>
