@@ -34,6 +34,7 @@ function nearest(p,cs){let best=Infinity;for(let i=1;i<cs.length;i++){const a=cs
 function routeSteps(cs){let travelled=0;const steps=[];for(let i=0;i<cs.length;i++){if(i)travelled+=dist(proj.toLocal(cs[i-1]),proj.toLocal(cs[i]));if(i===0||i===cs.length-1||i%12===0)steps.push({distance:0,name:'',maneuver:{type:i===0?'depart':i===cs.length-1?'arrive':'continue',modifier:'straight',location:cs[i]}});}return steps;}
 function rect(center,h,w,l){const f={x:Math.sin(h),y:-Math.cos(h)},r={x:Math.cos(h),y:Math.sin(h)};return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>proj.toGeo({x:center.x+r.x*a*w/2+f.x*b*l/2,y:center.y+r.y*a*w/2+f.y*b*l/2}));}
 for(const def of defs){
+ console.log("Building",def.id);
  const city=[...CITY_AREAS,...WORLD_AREAS].find(c=>c.id===def.area),origin=city?.origin||[127.68,26.214];proj=projection(origin);
  let raw,route,parking,tolls=[];
  if(def.world){
@@ -87,7 +88,7 @@ for(const def of defs){
  }
  if(!def.world&&['city','urban','village'].includes(def.theme)){
   const ways=raw.elements.filter(e=>e.type==='way'&&HIGHWAYS.has(e.tags?.highway)&&e.tags.tunnel!=='yes'&&!(Number(e.tags.layer)<0));
-  route=practiceRoute(ways,route.geometry.coordinates.at(-1),{seed:defs.indexOf(def)+1,...(def.theme==='village'?{min:350,max:700,turns:1}:{})});
+  route=practiceRoute(ways,route.geometry.coordinates.at(-1),{seed:defs.indexOf(def)+1,min:1400,max:1920,straight:300,radius:1150,...(def.theme==='village'?{straight:350,turns:2}:{turns:3})});
   def.practice=route.practice;def.start=route.geometry.coordinates[0];delete def.via;
   def.startLabel=def.region==='오키나와'||!def.region?'마을 좌측통행 출발점':`${def.region} 좌측통행 출발점`;
   const {left,right,longestStraight}=def.practice;

@@ -101,10 +101,10 @@ export function worldCourseRoute(area, source) {
       if (bay.points.some(occupied)) continue;
       const route = practiceRoute(roads, proj.toGeo(park.center), {
         seed: 100 + i,
-        min: area.theme === "village" ? 380 : 650,
-        max: urban ? 1250 : 1500,
-        turns: urban ? 2 : 1,
-        straight: urban ? 180 : 260,
+        min: urban ? 1450 : 1550,
+        max: urban ? 1870 : 2010,
+        turns: urban ? 3 : 2,
+        straight: urban ? 290 : 360,
         radius: 1000,
       });
       const end = proj.toLocal(route.geometry.coordinates.at(-1));

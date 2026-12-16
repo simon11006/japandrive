@@ -211,7 +211,7 @@ export function buildRoadGraph(roads) {
   return { nodes, edges };
 }
 export class TrafficSimulation {
-  constructor(roads, signals, start, count = 16) {
+  constructor(roads, signals, start, count = 16, minimumRange = 18) {
     this.roads=roads;
     this.graph = buildRoadGraph(roads);
     this.signals = signals;
@@ -251,9 +251,12 @@ export class TrafficSimulation {
       }
     }
     const candidates = this.graph.edges.filter(
-      (e) => distance(e.from, start) < 420 && distance(e.from, start) > 18 && e.length > 5,
+      (e) => distance(e.from, start) < 420 && distance(e.from, start) > minimumRange && e.length > 5,
     );
-    const score = (e) => distance(e.from, start) + (hash(e.roadId + ":" + e.id) % 75);
+    // Keep some traffic near the player, spread dense fleets across the
+    // surrounding blocks instead of saturating the first intersection.
+    const spread=count>=60?270:75;
+    const score = (e) => distance(e.from, start) + (hash(e.roadId + ":" + e.id) % spread);
     const sorted = candidates.sort((a, b) => score(a) - score(b));
     const rows = sorted.map((edge) => {
       const result = [{ edge, along: edge.length * 0.35 }];
@@ -288,7 +291,7 @@ export class TrafficSimulation {
       this.place(car);
       if (
         distance(car, start) < 480 &&
-        distance(car, start) > 18 &&
+        distance(car, start) > minimumRange &&
         !this.junctions.some(j=>distance(car,j.center)<j.radius+car.length/2+2) &&
         this.cars.every(
           (other) =>
@@ -300,9 +303,10 @@ export class TrafficSimulation {
   }
   recenter(roads, start) {
     if (distance(this.origin, start) < 180) return;
-    const fresh = new TrafficSimulation(roads, this.signals, start, this.targetCount),
+    const fresh = new TrafficSimulation(roads, this.signals, start, this.targetCount,105),
       kept = this.cars.filter((c) => distance(c, start) < 160);
     this.cars = kept;
+    this.pendingSpawn=0;
     for (const candidate of fresh.cars) {
       if (this.cars.length >= this.targetCount) break;
       if (
@@ -313,6 +317,7 @@ export class TrafficSimulation {
       candidate.id = "r" + this.serial++;
       this.cars.push(candidate);
     }
+    this.pendingSpawn=this.targetCount-this.cars.length;
     this.graph = fresh.graph;
     this.roads=roads;
     this.origin = { ...start };
@@ -554,12 +559,18 @@ export class TrafficSimulation {
     }
     // A clipped one-way road is an exit from the simulated district, not a
     // permanent parked car. Re-enter traffic at an unoccupied distant edge.
-    const active=this.cars.filter(c=>!c.finished||distance(c,player)<100);
+    const active=this.cars.filter(c=>{
+      if(c.finished)return distance(c,player)<100;
+      // Outside the active neighbourhood a stalled queue can be retired.
+      // Never recycle a car in the player's vicinity or holding a junction.
+      return !(c.queueAge>45 && distance(c,player)>320 &&
+        ![...this.junctionOwners.values()].some(lock=>lock.car===c));
+    });
     this.pendingSpawn=(this.pendingSpawn||0)+this.cars.length-active.length;
     this.cars=active;
     if(this.pendingSpawn>0&&time>=(this.nextReplenish??0)){
       this.nextReplenish=time+3;
-      const fresh=new TrafficSimulation(this.roads||[],this.signals,this.origin,this.targetCount);
+      const fresh=new TrafficSimulation(this.roads||[],this.signals,this.origin,this.targetCount,105);
       for(const candidate of fresh.cars){
         if(this.pendingSpawn<=0||this.cars.length>=this.targetCount)break;
         if(distance(candidate,player)<100||this.cars.some(c=>rectanglesOverlap(candidate,{...candidate,length:candidate.length+8,width:candidate.width+.5},c,c)))continue;
@@ -568,4 +579,27 @@ export class TrafficSimulation {
     }
     this.serial++;
   }
+}
+
+
+// Compare time to the same point, so traffic on a parallel street or
+// already moving away from the intersection does not trigger the cue.
+export function trafficCue(player,cars,turningRight=false){
+  if(player.speed<1)return null;
+  const f=forward(player.heading);
+  let cue=null;
+  for(const car of cars){
+    const dx=car.x-player.x,dy=car.y-player.y;
+    const along=dx*f.x+dy*f.y,side=dx*(-f.y)+dy*f.x;
+    if(along<0||along>Math.min(65,player.speed*4+8))continue;
+    const angle=car.heading-player.heading,across=Math.sin(angle),ahead=Math.cos(angle);
+    const gap=along-(player.length+car.length)/2;
+    if(car.braking&&ahead>.86&&Math.abs(side)<1.6&&gap<player.speed*2.7&&player.speed>car.speed+.4)return 'brake';
+    if(turningRight&&ahead<-.88&&side>1&&side<7&&car.speed>1&&along/(player.speed+car.speed)<3.5)cue='oncoming';
+    if(Math.abs(across)<.75||car.speed<1||Math.abs(side)>28)continue;
+    const t=-side/(car.speed*across);
+    const meet=along+car.speed*ahead*t;
+    if(t>0&&t<3.8&&meet>0&&Math.abs(meet/player.speed-t)<1.45)cue=side>0?'right':'left';
+  }
+  return cue;
 }

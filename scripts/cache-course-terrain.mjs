@@ -4,6 +4,7 @@ await mkdir('references/courses',{recursive:true});
 const xy=(lon,lat,z)=>{const n=2**z;return [Math.floor((lon+180)/360*n),Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n)];};
 const cached=new Map(),manifest={tiles:[],courses:{}};
 for(const c of catalog.courses){
+ if(c.country && c.country!=='JP')continue;
  const b=JSON.parse(await readFile(c.bundle,'utf8')),pts=b.route.geometry.coordinates;
  const aerial=new Map();
  for(const z of [14,16])for(const p of pts){

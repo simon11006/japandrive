@@ -1,3 +1,10 @@
+import {trafficCue} from './simulation.mjs';
+const hazardMessages={
+  oncoming:'우회전 전 맞은편에서 오는 차량을 확인하세요.',
+  brake:'앞차가 감속합니다. 차간 거리를 확보하세요.',
+  left:'왼쪽에서 차량이 접근합니다. 교차로를 확인하세요.',
+  right:'오른쪽에서 차량이 접근합니다. 교차로를 확인하세요.'
+};
 import {LEFT_HAND} from './drive-input.mjs';
 import { startTranslation, t, LANG, setLanguage } from "./i18n.mjs";
 import {approachFor,roadJunctions} from './junctions.mjs';
@@ -764,7 +771,7 @@ async function loadCourses(){
   const linkedCourse=courses.find(c=>c.id===new URLSearchParams(location.search).get('course'));
   const requested=linkedCourse||courses[0];
   await chooseCourse(requested);
-  $('#course-total').textContent=`3개국 · ${courses.length}개 코스 · 3–9분`;
+  $('#course-total').textContent=`3개국 · ${courses.length}개 코스 · 5–10분`;
   if(selectedCourse.id===requested.id&&courseBundle){
     active=false;intro=true;speed=0;
     $('#loading').textContent='';
@@ -2594,6 +2601,10 @@ function frameBody(t) {
           aligned:gear>0&&Math.abs(Math.cos(heading-c.heading))>.6&&Math.abs(dx*f.y-dy*f.x)<c.width/2+.5}));
       }
       traffic?.tick(dt, simulationTime, { ...pos, speed, heading, length: car.length, width: car.width });
+      if(traffic&&gear>0&&!crossing&&simulationTime>=(traffic.nextCue??0)){
+        const cue=trafficCue(player,traffic.cars,blinker===1);
+        if(cue){coach(hazardMessages[cue]);traffic.nextCue=simulationTime+6;}
+      }
       // Bodies never pass through each other. Only contact the player drove
       // into is scored; being touched while stopped is not.
       const contact = [...(traffic?.cars||[]),...(driver?.parkedCars||[])].find((n) => rectanglesOverlap({ ...pos, heading }, car, n, n));

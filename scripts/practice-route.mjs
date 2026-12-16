@@ -40,17 +40,26 @@ export function practiceRoute(ways,end,{seed=1,min=650,max=1300,turns=2,radius=8
  }
  let best=null,bestCost=Infinity,randomState=seed;
  const random=()=>{randomState=(Math.imul(randomState,1664525)+1013904223)>>>0;return randomState/4294967296;};
- for(let trial=0;trial<2200;trial++){
+ for(let trial=0;trial<12000;trial++){
   let at=goal,path=[],length=0;const visited=new Set([goal]);
-  for(let hop=0;hop<24;hop++){
+  for(let hop=0;hop<48;hop++){
    const options=(incoming.get(at)||[]).filter(c=>length+c.d<=max&&metres(nodes[c.from],nodes[goal])<radius&&c.path.every(i=>!visited.has(edges[i].from)));
    if(!options.length)break;
+   if(path.length){
+    const next=edges[path[0]];
+    for(let k=options.length-1;k>=0;k--){
+      const prev=edges[options[k].path.at(-1)];
+      const turn=Math.abs(wrap(angle(nodes[next.from],nodes[next.to])-angle(nodes[prev.from],nodes[prev.to])));
+      if(turn>Math.PI*.78)options.splice(k,1);
+    }
+    if(!options.length)break;
+   }
    const chain=options[Math.floor(random()*options.length)];path=[...chain.path,...path];length+=chain.d;at=chain.from;chain.path.forEach(i=>visited.add(edges[i].from));
    if(length<min)continue;
    const candidate=routeFromEdges(graph,path);if(!candidate)continue;
    const m=candidate.practice;
    if(m.longestStraight>straight||m.left<turns||m.right<turns||m.serviceMetres>=candidate.distance*serviceRatio)continue;
-   const cost=m.longestStraight*3+m.serviceMetres*4+Math.abs(length-(min+max)*.5)*.25+Math.max(0,turns-m.left)*900+Math.max(0,turns-m.right)*900+Math.max(0,m.left+m.right-9)*45;
+   const cost=m.longestStraight*3+m.serviceMetres*4+Math.abs(length-(min+max)*.5)*.85+Math.max(0,turns-m.left)*900+Math.max(0,turns-m.right)*900+Math.max(0,m.left+m.right-12)*45;
    if(cost<bestCost){bestCost=cost;best=candidate;}
   }
  }

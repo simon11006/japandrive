@@ -32,13 +32,13 @@ test('preparation steps allow returning but prevent skipping uncompleted steps',
 });
 test('urban practice courses repeatedly turn both ways instead of long uninterrupted straights',async()=>{
  for(const c of catalog.courses.filter(c=>['city','urban'].includes(c.theme))){
-  assert.ok(c.practice.left>=2&&c.practice.right>=2,c.id);assert.ok(c.practice.longestStraight<=180,c.id);
+  assert.ok(c.practice.left>=2&&c.practice.right>=2,c.id);assert.ok(c.practice.longestStraight<=300&&c.practice.longestStraight<c.distance*.18,c.id);
   assert.ok(c.practice.serviceMetres<c.distance*.3,c.id+' should primarily use streets, not circle parking aisles');
   const b=await read('../'+c.bundle),steps=b.route.legs.flatMap(l=>l.steps);
   assert.ok(steps.filter(s=>s.maneuver.modifier==='left').length>=2,c.id);
   assert.ok(steps.filter(s=>s.maneuver.modifier==='right').length>=2,c.id);
   assert.ok(steps.filter(s=>s.maneuver.type==='turn').every(s=>s.maneuver.modifier!=='uturn'),c.id);
-  assert.ok(b.route.distance<1500,c.id);
+  assert.ok(b.route.distance>=1400&&b.route.distance<1920,c.id);
  }
 });
 test('ETC keeps a fast vehicle out, opens at low speed, and requires both gates',()=>{
@@ -68,4 +68,13 @@ test('a toll plaza stays level across a hillside and shares the vehicle support 
  assert.equal(graded({x:5,y:2}),0);assert.equal(graded({x:-5,y:2}),0);
  const pose=surfacePose(surface.height,{x:0,y:15},0);assert.ok(Math.abs(pose.roll)<.01);assert.ok(Math.abs(pose.pitch)<.01);
  assert.equal(graded({x:400,y:200}),raw({x:400,y:200}));
+});
+
+test('extended routes include varied turns and crossing opportunities',()=>{
+ for(const c of catalog.courses){
+  assert.ok(c.minutes[0]>=5 && c.minutes[1]<=10,c.id);
+  if(!c.practice)continue;
+  assert.ok(c.distance>=1400&&c.practice.left>=2&&c.practice.right>=2,c.id);
+  assert.ok(c.situations.signalCrosswalks&&c.situations.unsignalCrosswalks,c.id);
+ }
 });
