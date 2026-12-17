@@ -59,7 +59,7 @@ const COPY = {
       ],
     ],
     raceTitle:"주차까지 끝내야 결승!",
-    raceCopy:"네온 시티의 빌딩 사이, 블루 코스트의 해안 고속도로, 파인 리지의 산길에서 약 5분간 펼쳐지는 라스트 파킹. 가상 폐쇄 코스에서 AI 고스트 9대와 기록을 겨루세요. 초록색 P 안에 차 전체를 넣고 1초간 멈추면 순위가 확정됩니다.",
+    raceCopy:"네온 시티의 빌딩 사이, 블루 코스트의 해안 고속도로, 파인 리지의 산길에서 약 2분 30초~3분 30초간 펼쳐지는 라스트 파킹. 가상 폐쇄 코스에서 AI 고스트 9대와 기록을 겨루세요. 초록색 P 안에 차 전체를 넣고 1초간 멈추면 순위가 확정됩니다.",
     racePlay:"레이싱 게임 시작",
     devices: "키보드로도. 터치로도.",
     deviceText:
@@ -74,7 +74,7 @@ const COPY = {
     faqs: [
       [
         "기록은 어디에 저장되나요?",
-        "레이싱 최고 기록은 이 브라우저에 저장됩니다. 운전 연습에서 랭킹에 등록하면 Firebase에 익명 사용자 ID와 코스, 교통량, 세 글자 이니셜, 점수, 시각이 저장됩니다. 상위 기록은 공개 조회되며 응답에 익명 ID와 시각도 포함됩니다. 개인 정보가 들어간 이니셜은 피하세요.",
+        "레이싱 최고 기록은 이 브라우저에 저장됩니다. 운전 연습이나 레이싱에서 랭킹에 등록하면 Firebase에 익명 사용자 ID와 코스, 세 글자 이니셜, 등록 시각과 함께 연습 교통량·점수 또는 레이스 완주 시간이 저장됩니다. 상위 기록은 공개 조회되며 응답에 익명 ID와 시각도 포함됩니다. 개인 정보가 들어간 이니셜은 피하세요.",
       ],
       [
         "설치하거나 가입해야 하나요?",
@@ -138,7 +138,7 @@ const COPY = {
       ],
     ],
     raceTitle:"Park to finish!",
-    raceCopy:"Race nine AI ghosts through Neon City, along Blue Coast or around Pine Ridge. Each fictional closed track takes about five minutes. Stop fully inside the green parking bay for one second to lock in your time.",
+    raceCopy:"Race nine AI ghosts through Neon City, along Blue Coast or around Pine Ridge. Each fictional closed track takes about 2½ to 3½ minutes. Stop fully inside the green parking bay for one second to lock in your time.",
     racePlay:"Start racing",
     devices: "Keys or touch. Your choice.",
     deviceText:
@@ -153,7 +153,7 @@ const COPY = {
     faqs: [
       [
         "Where are my records stored?",
-        "Race bests are saved in this browser. Submitting a practice score to Firebase records an anonymous user ID, course, traffic level, three-character tag, score and time. Top records are public, including the anonymous ID and time in the response. Avoid personal information in your tag.",
+        "Race bests are saved in this browser. Submitting a practice score or race time to Firebase records an anonymous user ID, course, three-character tag, submission time and either traffic level and score or race time. Top records are public, including the anonymous ID and time in the response. Avoid personal information in your tag.",
       ],
       [
         "Do I need to install anything or sign up?",

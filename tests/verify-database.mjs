@@ -28,4 +28,21 @@ await check(200,path,uid,{...entry,score:110});
 await check(401,board);
 await check(401,board,null,undefined,'&orderBy=%22score%22&limitToLast=11');
 await check(200,board,null,undefined,'&orderBy=%22score%22&limitToLast=10');
+const raceQuery='&orderBy=%22cs%22&limitToFirst=10';
+for(const track of ['neon','blue','pine']){
+ const race='raceV1/'+track,own=race+'/'+uid,run={tag:'R12',cs:15550,at:{'.sv':'timestamp'}};
+ await check(401,own,null,run);
+ await check(200,own,uid,run);
+ await check(200,own,uid);
+ await check(401,own,'other',{...run,cs:13000});
+ await check(401,own,uid,null);
+ for(const invalid of [{cs:16500},{cs:15550},{cs:100},{cs:12345.6},{tag:'@!?'},{extra:1},{at:10}])
+   await check(401,own,uid,{...run,cs:14000,...invalid});
+ await check(200,own,uid,{...run,cs:14000});
+ await check(401,race);
+ await check(401,race,null,undefined,raceQuery+'&startAt=10000');
+ await check(401,race,null,undefined,raceQuery.replace('=10','=11'));
+ await check(200,race,null,undefined,raceQuery);
+}
+await check(401,'raceV1/unknown/'+uid,uid,{tag:'ABC',cs:12000,at:{'.sv':'timestamp'}});
 console.log('Realtime Database rules OK');

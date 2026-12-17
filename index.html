@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="menu-ui.css" />
     <link rel="stylesheet" href="menu-actions.css" />
     <link rel="stylesheet" href="result-compact.css" />
-    <link rel="stylesheet" href="drive-stage.css?v=23" />
+    <link rel="stylesheet" href="drive-stage.css?v=24" />
   </head>
   <body>
     <canvas id="scene" aria-label="좌측통행 3D 운전 화면"></canvas><canvas id="world" hidden></canvas>
@@ -27,7 +27,7 @@
     <header>
       <a class="brand" href="./">KL <span>KEEP LEFT</span></a>
       <div class="header-right">
-        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.23</span><button id="fullscreen" data-fullscreen>전체 화면</button
+        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.24</span><button id="fullscreen" data-fullscreen>전체 화면</button
         ><button id="view-open">시야 설정</button><button id="help-open">설명서 <kbd>H</kbd></button><button id="menu" hidden>코스 변경</button>
       </div>
     </header>
@@ -58,7 +58,7 @@
           <div class="load-bar" aria-hidden="true"><i></i></div>
         </div>
         <span class="title-keys"><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 결정 <kbd>Esc</kbd> 뒤로</span>
-        <span class="title-version">TEST 0.23</span>
+        <span class="title-version">TEST 0.24</span>
       </footer>
     </section>
     <main id="select" class="game-ui" hidden>
@@ -277,7 +277,7 @@
       <h1>LAST <i>PARKING</i></h1>
       <p>10대 출전 · 주차까지 끝내야 결승!</p>
       <div id="race-tracks"></div>
-      <div class="race-bar"><label><span>차량</span> <select id="race-car"></select></label><button id="race-launch">레이스 시작 →</button></div>
+      <div class="race-bar"><label><span>차량</span> <select id="race-car"></select></label><button id="race-world">세계 랭킹</button><button id="race-launch">레이스 시작 →</button></div>
       <p id="race-intro">가상 폐쇄 코스 · 속도 제한 없음 · AI 고스트 9대와 비접촉 경기</p></div>
     </dialog>
     <div id="race-call" hidden></div>

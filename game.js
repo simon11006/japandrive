@@ -25,7 +25,7 @@ import { VEHICLES, integrateVehicle, steeringLimit, selectGear } from "./vehicle
 import { DrivingInput, bindDriveAction, readDrivingControls } from './drive-input.mjs';
 import { NAV_ANCHOR, nextNavigationStep } from './navigation.mjs';
 import {sampleRoute} from './road-markings.mjs';
-import {openRanking} from './ranking.mjs';
+import {openRanking,openRaceRanking} from './ranking.mjs';
 import {renderDriveResult} from './score-ui.mjs';
 import { sceneFeatures, drawSceneMap } from "./scene-features.mjs";
 import { DriveRenderer } from "./drive-renderer.mjs";
@@ -882,7 +882,7 @@ function prepareCourseWorld(){
 let race=null,chosenTrack=tracks[0],practiceCar=null;
 const raceText=(ko,en)=>LANG==='en'?en:ko;
 const trackName=def=>def.name[LANG==='en'?1:0];
-const bestKey=def=>'keep-left-race-1-'+def.id;
+const bestKey=def=>'keep-left-race-2-'+def.id;
 function loadBest(def){
   try{
     const best=JSON.parse(localStorage.getItem(bestKey(def)));
@@ -899,7 +899,7 @@ function showRaces(){
     name.textContent=trackName(def);
     desc.textContent=def.label[LANG==='en'?1:0];
     const best=loadBest(def);
-    time.textContent=(def.metres/1000)+' km · '+raceText('약 5분','≈ 5 min')+(best?' · PB '+clock(best.time):'');
+    time.textContent=(def.metres/1000)+' km · '+raceText('약 '+Math.floor(def.seconds/60)+'분'+(def.seconds%60?' 30초':''),'≈ '+Math.floor(def.seconds/60)+'m'+(def.seconds%60?' 30s':''))+(best?' · PB '+clock(best.time):'');
     drawTrackCard(picture,def);
     button.style.setProperty('--accent',def.accent);
     button.setAttribute('aria-pressed',String(chosenTrack===def));
@@ -915,6 +915,7 @@ function showRaces(){
   $('#race-select').showModal();
 }
 $('#race-play').onclick=showRaces;
+$('#race-world').onclick=()=>openRaceRanking(chosenTrack,loadBest(chosenTrack)?.time);
 $('#race-back').onclick=()=>$('#race-select').close();
 $('#race-launch').onclick=async()=>{
   if(busy||!courseBundle||!regionReady){
@@ -931,7 +932,7 @@ function prepareRace(def){
   race=new RaceClock(world,loadBest(def));
   race.countdown=3;
   document.body.classList.add('racing');
-  route=world.route;routeInfo={distance:def.metres,duration:300};
+  route=world.route;routeInfo={distance:def.metres,duration:def.seconds};
   parkingGoal=world.bay;bays=[parkingGoal];traffic=null;tollSession=null;
   laneAdvice='';currentLimit={value:null};signals=[];signalRecords=[];roadRules=[];features=[];buildings=null;
   steps=[{point:route.at(-1),atDistance:def.metres,name:'P',maneuver:{type:'arrive'}}];
@@ -972,6 +973,10 @@ function finishRace(){
   const back=document.createElement('button'),retry=document.createElement('button');
   back.textContent=raceText('코스 선택','Tracks');back.onclick=()=>{returnToTitle();showRaces()};
   retry.textContent=raceText('다시 달리기 →','Retry →');retry.className='primary';retry.onclick=()=>startCourse(chosenTrack);
+  const world=put('button',raceText('세계 랭킹 · 기록 등록','World rankings · Submit time'));
+  world.className='world-record';
+  world.onclick=()=>openRaceRanking(race.world.def,Math.min(race.elapsed,race.best?.time??Infinity));
+  root.insertBefore(world,buttons);
   buttons.append(back,retry);retry.focus();
 }
 function raceHud(){
@@ -1636,6 +1641,7 @@ window.addEventListener("blur", () => {
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
+    sound.update(0,{running:false});
     clearDriveInput();
     if (active && !done) {
       paused = true;
@@ -2839,7 +2845,8 @@ function frameBody(t) {
       blinkerLit: sound.lit || (!sound.context && Math.floor(simulationTime / 0.35) % 2 === 0),
       drawNavigation: drawMap,
     });
-    sound.update(dt, { speed, gas: gasLevel, gear, blinker, running: !paused && !done });
+    sound.update(dt, { vehicle:car.id, speed, gas:gasLevel, brake:brakeLevel, steer, parkingBrake,
+      gear, blinker, running: !paused && !done && !race?.countdown && !document.hidden });
     for (const [id, side] of [
       ["#blink-left", -1],
       ["#blink-right", 1],

@@ -112,6 +112,8 @@ const EN = {
   "11개 코스": "11 courses",
   "우회전 전 맞은편에서 오는 차량을 확인하세요.": "Check oncoming traffic before turning right.",
   "운전 연습": "Driving practice",
+  "세계 랭킹": "World rankings",
+  "KEEP LEFT · 좌측통행 운전 연습과 레이싱 게임": "KEEP LEFT · Left-side driving practice and racing",
   "레이싱 게임": "Racing game",
   "좌측통행 운전 연습 · 레이싱 게임": "Left-side driving practice · Racing",
   "10대 출전 · 주차까지 끝내야 결승!": "10 drivers · Park to finish!",

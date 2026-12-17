@@ -1,3 +1,4 @@
+import {formatTime} from './race.mjs';
 // Network access is opt-in. Reading the board does not create an account.
 const config={
   apiKey:'AIzaSyB56pTJRDuIO2V0EK2jAxFhDCAcfXelzpc',
@@ -16,27 +17,42 @@ async function connect(){
   return {auth,db,session:auth.getAuth(app),store:db.getDatabase(app)};
 }
 let connection;
-async function submit(path,tag,score){
+export function bestEntry(old,tag,value,at,timed){
+  const field=timed?'cs':'score';
+  if(old&&(timed?old.cs<=value:old.score>=value))return;
+  return {tag,[field]:value,at};
+}
+async function submit(path,tag,score,timed){
   connection??=connect().catch(error=>{connection=null;throw error});
   const {auth,db,session,store}=await connection;
   await session.authStateReady();
   const user=session.currentUser||(await auth.signInAnonymously(session)).user;
   const target=db.ref(store,path+'/'+user.uid);
-  const result=await db.runTransaction(target,old=>{
-    if(old&&old.score>=score)return;
-    return {tag,score,at:db.serverTimestamp()};
-  },{applyLocally:false});
-  return result.committed;
+  const result=await db.runTransaction(target,old=>bestEntry(old,tag,score,db.serverTimestamp(),timed),{applyLocally:false});
+  return {committed:result.committed,uid:user.uid};
 }
-async function top(path){
-  const response=await fetch(config.databaseURL+'/'+path+'.json?orderBy=%22score%22&limitToLast=10',
+export function sortedEntries(data,timed){
+  const field=timed?'cs':'score';
+  return Object.entries(data||{}).filter(([,row])=>row&&typeof row.tag==='string'&&/^[A-Z0-9]{3}$/.test(row.tag)&&Number.isInteger(row[field]))
+    .map(([uid,row])=>({uid,tag:row.tag,score:row[field],at:row.at}))
+    .sort((a,b)=>(timed?a.score-b.score:b.score-a.score)||a.at-b.at).slice(0,10);
+}
+async function top(path,timed){
+  const query=timed?'orderBy=%22cs%22&limitToFirst=10':'orderBy=%22score%22&limitToLast=10';
+  const response=await fetch(config.databaseURL+'/'+path+'.json?'+query,
     {cache:'no-store',signal:AbortSignal.timeout(8500)});
   if(!response.ok)throw new Error('Board unavailable');
-  return Object.values(await response.json()||{}).filter(row=>row&&/^[A-Z0-9]{3}$/.test(row.tag)&&Number.isInteger(row.score))
-    .sort((a,b)=>b.score-a.score||a.at-b.at).slice(0,10);
+  return sortedEntries(await response.json(),timed);
+}
+export function openRaceRanking(def,seconds,preview=false){
+  const en=document.documentElement.lang==='en';
+  return openRanking({id:def.id,name:def.name[en?1:0]},null,
+    Number.isFinite(seconds)?Math.round(seconds*100):undefined,preview);
 }
 export function openRanking(course,traffic,score,preview=false){
-  const path='keepLeftV1/'+course.id+'/'+traffic.id;
+  const timed=traffic===null;
+  const path=timed?'raceV1/'+course.id:'keepLeftV1/'+course.id+'/'+traffic.id;
+  const display=value=>timed?formatTime(value):String(value);
   const tr=(ko,en)=>document.documentElement.lang==='en'?en:ko;
   const node=(tag,text,cls)=>{
     const el=document.createElement(tag);
@@ -46,6 +62,7 @@ export function openRanking(course,traffic,score,preview=false){
   };
   const dialog=node('dialog');
   dialog.id='ranking';
+  if(timed)dialog.classList.add('timed');
   dialog.setAttribute('aria-label',tr('코스 랭킹','Course leaderboard'));
   const close=node('button',tr('← 돌아가기','← Back'),'close');
   close.setAttribute('aria-label',tr('닫기','Close'));
@@ -55,28 +72,29 @@ export function openRanking(course,traffic,score,preview=false){
   const panel=node('section',null,'rank-driver'),board=node('section',null,'rank-board');
   const stage=node('div',null,'rank-grid'),head=node('div',null,'rank-head');
   head.append(node('b','KEEP LEFT'),close);
-  panel.append(node('h2',tr('코스 랭킹','Leaderboard')),node('p',course.name+'  /  '+traffic.name,'rank-course'));
+  panel.append(node('h2',timed?tr('세계 기록','World times'):tr('코스 랭킹','Leaderboard')),node('p',course.name+'  /  '+(timed?'LAST PARKING':traffic.name),'rank-course'));
   const title=node('h3','TOP 10');
   board.append(title);
   stage.append(panel,board);
   dialog.append(head,stage);
   const status=node('p'),list=node('ol'),message=node('p');
   for(const el of [status,message])el.setAttribute('role','status');
-  let request=0;
+  let request=0,submittedUid;
   async function load(){
     const id=++request;
     status.textContent=tr('순위를 불러오는 중…','Loading scores…');
     try{
-      const rows=preview?[{tag:'KLP',score:150},{tag:'ABC',score:120},{tag:'CAR',score:120}]:await top(path);
+      const rows=preview?[{tag:'KLP',score:timed?12853:150},{tag:'ABC',score:timed?13881:120},{tag:'CAR',score:timed?13881:120}]:await top(path,timed);
       if(request!==id)return;
       list.replaceChildren();
       let rank=0;
-      rows.forEach(({tag,score},i)=>{
+      rows.forEach(({tag,score,uid},i)=>{
         if(rows[i-1]?.score!==score)rank=i+1;
         const li=node('li');
         li.dataset.rank=rank;
+        if(uid&&uid===submittedUid)li.classList.add('mine');
         li.style.animationDelay=i*35+'ms';
-        li.append(node('span',String(rank).padStart(2,'0')),node('strong',tag),node('b',String(score)));
+        li.append(node('span',String(rank).padStart(2,'0')),node('strong',tag),node('b',display(score)));
         list.append(li);
       });
       status.textContent=rows.length?'':tr('첫 기록에 도전하세요.','Set the first score.');
@@ -90,10 +108,11 @@ export function openRanking(course,traffic,score,preview=false){
     tag.setAttribute('aria-label',tr('영문 또는 숫자 세 자리','Three letters or digits'));
     tag.oninput=()=>{tag.value=tag.value.toUpperCase()};
     const total=node('div',null,'rank-score');
-    total.append(node('span',tr('내 점수','My score')),node('b',String(score)),node('i','PTS'));
+    total.append(node('span',timed?tr('내 최고 기록','Personal best'):tr('내 점수','My score')),node('b',display(score)));
+    if(!timed)total.append(node('i','PTS'));
     panel.append(total);
     form.append(tag,save);
-    panel.append(form,node('small',tr('영문·숫자 3자리와 최고 점수가 공개돼요.','Three letters or digits and your score are public. Best score per browser.')),message);
+    panel.append(form,node('small',timed?tr('영문·숫자 3자리와 코스 최고 기록이 공개됩니다. 더 빠른 기록만 저장합니다.','Three letters or digits and your course best are public. Only faster times are saved.'):tr('영문·숫자 3자리와 최고 점수가 공개돼요.','Three letters or digits and your score are public. Best score per browser.')),message);
     form.onsubmit=async e=>{
       e.preventDefault();
       if(save.disabled||preview)return;
@@ -101,7 +120,9 @@ export function openRanking(course,traffic,score,preview=false){
       message.textContent=tr('등록 중…','Saving…');
       const timer=setTimeout(()=>{message.textContent=tr('서버 응답 대기 중입니다. 창을 닫아도 등록이 진행될 수 있습니다.','Still waiting. The entry may save after closing.')},9000);
       try{
-        const saved=await submit(path,tag.value.toUpperCase(),score);
+        const result=await submit(path,tag.value.toUpperCase(),score,timed);
+        submittedUid=result.uid;
+        const saved=result.committed;
         message.textContent=saved?tr('최고 기록을 등록했습니다!','Personal best saved!'):tr('이전 최고 기록을 유지합니다.','Previous best kept.');
         if(dialog.open)load();
       }catch{
@@ -110,6 +131,9 @@ export function openRanking(course,traffic,score,preview=false){
       }finally{clearTimeout(timer)}
     };
   }
+  const refresh=node('button',tr('새로고침','Refresh'),'refresh');
+  refresh.onclick=load;
+  board.prepend(refresh);
   board.append(status,list);
   document.body.append(dialog);
   dialog.showModal();

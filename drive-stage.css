@@ -258,3 +258,27 @@ body.racing #course-drive-time{font-variant-numeric:tabular-nums}
 body.racing:has(#pause-menu:not([hidden])) #race-call{display:none}
 body.on-title .title-tagline{white-space:nowrap;letter-spacing:.06em}
 @media(max-width:680px){body.racing #live-score{font-size:15px}body.racing .live-score{min-width:38px}}
+
+#ranking.timed li b::after{content:none}
+#ranking.timed .rank-score{flex-direction:column;gap:8px}
+#ranking.timed .rank-score b{font-size:clamp(41px,6vw,86px);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+#ranking .refresh{float:right;background:#20344a;color:#d4f1ff;padding:7px 13px}
+#ranking .mine strong:after{content:' ◀';font-size:12px}
+#race-world,#result .world-record{background:#36476a;color:white;font-size:16px;min-height:48px;font-weight:800;padding:10px 18px}
+#result .world-record{background:var(--boost);color:#0f1a2a;width:100%;margin-top:8px}
+#result.race-finish .race-bar{margin-top:6px}
+#race-world:hover{background:#6076a0}
+@media(max-width:700px){
+ #race-select .race-bar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ #race-select .race-bar label{grid-column:1/-1}
+ #race-select #race-car{width:100%;max-width:none}
+ #race-world,#race-select #race-launch{font-size:13px;width:100%;min-height:40px;padding:6px}
+}
+@media(max-height:510px) and (orientation:landscape){
+ #race-select .race-bar{display:flex}
+ #race-world,#race-select #race-launch{width:auto;flex:1;font-size:13px;min-height:36px;padding:6px}
+ #result.race-finish h1{font-size:36px}
+ #result.race-finish p{margin:4px 0}
+ #ranking.timed .rank-score{flex-direction:row;gap:10px}
+ #ranking.timed .rank-score b{font-size:28px}
+}

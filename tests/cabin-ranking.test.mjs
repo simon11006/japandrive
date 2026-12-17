@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {cabinState} from '../audio.mjs';
+import {bestEntry,sortedEntries} from '../ranking.mjs';
+import {clock} from '../race.mjs';
+
+test('hybrids stand silent and blend traction motor and combustion',()=>{
+ for(const vehicle of ['prius','alphard']){
+   const idle=cabinState(null,.05,{vehicle});
+   assert.equal(idle.firing+idle.motor,0);
+   const low=cabinState(idle,.1,{vehicle,speed:4});
+   assert.ok(low.motor>0 && !low.firing);
+   const high=cabinState(low,.2,{vehicle,speed:23,gas:1});
+   assert.ok(!high.motor && high.firing && high.rpm>low.rpm);
+ }
+});
+test('automatic shifts drop revs and reverse starts in low gear',()=>{
+ for(const vehicle of ['cx5','i30']){
+   const drive=speed=>({vehicle,speed,gas:1});
+   const first=cabinState(null,2,drive(11));
+   const second=cabinState(first,.6,drive(13));
+   assert.equal(second.index,1);
+   assert.ok(second.rpm<first.rpm);
+   assert.equal(cabinState(second,.1,drive(11)).index,1);
+   assert.equal(cabinState(second,.1,{vehicle,gear:-1}).index,0);
+   assert.ok(cabinState(second,.1,{vehicle,speed:10,brake:1,steer:.08}).scrub>0);
+ }
+});
+test('rankings retain only improvements, validate tags and cap at ten',()=>{
+ for(const timed of [true,false]){
+   const old=bestEntry(null,'ABC',13200,1,timed), delta=timed?-1:1;
+   assert.equal(bestEntry(old,'AAA',13200,2,timed),undefined);
+   assert.equal(bestEntry(old,'AAA',13200-delta,2,timed),undefined);
+   const next=bestEntry(old,'B01',13200+delta,2,timed);
+   assert.deepEqual(sortedEntries({old,next,bad:{...next,tag:'ABCD'}},timed).map(x=>x.tag),['B01','ABC']);
+   assert.equal(sortedEntries(Array(15).fill(next),timed).length,10);
+ }
+ assert.equal(clock(119.999),'2:00.00');
+});

@@ -2,13 +2,15 @@ import {distance,headingBetween,vehicleCorners} from './simulation.mjs';
 import {routeProgress} from './map-data.mjs';
 
 export const tracks=[
- {id:'neon',name:['네온 시티','Neon City'],label:['도심 야경 · 고속 직선','Night skyline · Fast straights'],accent:'#c1a7ff',metres:6500,waves:[[48,1050],[23,815]],width:14},
- {id:'blue',name:['블루 코스트','Blue Coast'],label:['해안 고속도로 · 연속 S자','Seaside highway · Sweeping bends'],accent:'#4de3fa',metres:5100,waves:[[74,940],[23,540]],width:13},
- {id:'pine',name:['파인 리지','Pine Ridge'],label:['산악 숲길 · 급커브','Forest hills · Tight corners'],accent:'#d5fc77',metres:3850,waves:[[43,530],[18,350]],width:12}
+ {id:'neon',name:['네온 시티','Neon City'],label:['도심 야경 · 고속 직선','Night skyline · Fast straights'],accent:'#c1a7ff',metres:3200,seconds:150,waves:[[48,1050],[23,815]],width:14},
+ {id:'blue',name:['블루 코스트','Blue Coast'],label:['해안 고속도로 · 연속 S자','Seaside highway · Sweeping bends'],accent:'#4de3fa',metres:3100,seconds:180,waves:[[74,940],[23,540]],width:13},
+ {id:'pine',name:['파인 리지','Pine Ridge'],label:['산악 숲길 · 급커브','Forest hills · Tight corners'],accent:'#d5fc77',metres:2700,seconds:210,waves:[[43,530],[18,350]],width:12}
 ];
 export function clock(seconds){
   if(!Number.isFinite(seconds))return '—';
-  const n=Math.floor(seconds*100);
+  return formatTime(Math.round(seconds*100));
+}
+export function formatTime(n){
   return Math.floor(n/6000)+':'+String(Math.floor(n/100)%60).padStart(2,'0')+'.'+String(n%100).padStart(2,'0');
 }
 export function trackPath(def){
@@ -38,8 +40,9 @@ const colors=['#ff7847','#18aac8','#9e9bee','#e3b947','#2975ab','#eeeae1','#cc36
 export class RaceClock{
   constructor(world,best=null){
     this.world=world;this.elapsed=0;this.metres=0;this.checkpoint=0;
+    const pace=world.def.seconds/300;
     this.rivals=colors.map((color,i)=>({id:i,color,model:i%3?'sedan':'suv',width:1.82,length:4.65,
-      arrival:246+i*10,finish:246+i*10+[25,10,24,8,19,12,30,13,25][i],progress:0}));
+      arrival:(236+i*11)*pace,finish:(236+i*11)*pace+[17,9,18,8,13,10,20,11,16][i],progress:0}));
     this.trace=[0];this.best=best;
   }
   update(dt,pos){
