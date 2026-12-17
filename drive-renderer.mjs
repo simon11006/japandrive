@@ -939,6 +939,7 @@ export class DriveRenderer {
     disposeGroup(this.interior,this.shared);
     for (const m of this.mirrors) m.target.dispose();
     this.mirrors = [];
+    for(const mirror of this.overlayMirrors||[])mirror.label.remove();
     this.overlayMirrors = [];
     this.meter.texture.dispose();
     this.meter = canvasTexture(car.id === "prius" ? 640 : 768, 256);
@@ -1065,6 +1066,7 @@ export class DriveRenderer {
   drawMirrorInsets(width, height, portrait) {
     if (this.overlayMirrors.length !== 2) {
       disposeGroup(this.mirrorOverlay,this.shared);
+      for(const mirror of this.overlayMirrors)mirror.label.remove();
       this.overlayMirrors = [];
       for (const side of [-1, 1]) {
         const group = new THREE.Group(),
@@ -1077,14 +1079,13 @@ export class DriveRenderer {
           );
         plane.position.z = 0.01;
         group.add(plane);
-        const label = new THREE.Mesh(
-          new THREE.PlaneGeometry(1, 1),
-          new THREE.MeshBasicMaterial({
-            map: labelTexture(t(side < 0 ? "왼쪽 미러" : "오른쪽 미러"), "#c3d5c9", "#0e1b20"),
-          }),
-        );
-        label.position.z = 0.02;
-        group.add(label);
+        // Native text stays sharp even when WebGL runs below screen resolution.
+        const label=document.createElement('span');
+        label.className='mirror-caption';
+        label.textContent=t(side<0?'왼쪽 미러':'오른쪽 미러');
+        label.style.cssText='position:fixed;z-index:1;pointer-events:none;white-space:nowrap;text-align:center;font:700 13px/21px system-ui,sans-serif;letter-spacing:0;color:white;background:#091721;box-sizing:border-box';
+        label.hidden=true;
+        this.renderer.domElement.after(label);
         this.mirrorOverlay.add(group);
         this.overlayMirrors.push({ side, group, bg, plane, label });
       }
@@ -1098,14 +1099,21 @@ export class DriveRenderer {
     let shown = 0;
     for (const m of this.overlayMirrors) {
       m.group.visible = portrait || this.debugInsets || (m.side < 0 && !glancingLeft);
+      if(m.label.hidden===m.group.visible)m.label.hidden=!m.group.visible;
       if (!m.group.visible) continue;
       shown++;
       m.group.position.set(m.side * (width / 2 - mw / 2 - 14), height / 2 - top - mh / 2, 0);
       m.bg.scale.set(mw + 6, mh + 24, 1);
       // Mirror textures are already mirrored by the camera flip below.
       m.plane.scale.set(-mw, mh, 1);
-      m.label.scale.set(mw, 18, 1);
-      m.label.position.y = mh / 2 + 4;
+      const layout=width+'x'+height;
+      if(m.layout!==layout){
+        m.layout=layout;
+        m.label.style.left=(m.side<0?11:width-Math.round(mw)-17)+'px';
+        m.label.style.top=Math.round(top-21)+'px';
+        m.label.style.width=Math.round(mw+6)+'px';
+        m.label.style.fontSize=(mw<105?11:13)+'px';
+      }
     }
     if (!shown) return;
     this.renderer.autoClear = false;
@@ -1387,7 +1395,10 @@ export class DriveRenderer {
     this.setQuality(0);
   }
   render(state) {
-    if(!innerWidth||!innerHeight||this.renderer.getContext().isContextLost())return;
+    const lost=this.renderer.getContext().isContextLost();
+    if(lost||state.intro||state.rear||state.navZoom)
+      for(const m of this.overlayMirrors)if(!m.label.hidden)m.label.hidden=true;
+    if(!innerWidth||!innerHeight||lost)return;
     this.ripples.offset.x=(state.time||0)*.00023;
 
     const w = innerWidth,
@@ -1549,6 +1560,7 @@ export class DriveRenderer {
       this.renderer.render(this.scene, this.camera);
       this.guidance.hide();
       if (!state.navZoom && (portrait || view.mirrorStrip)) this.drawMirrorInsets(w, h, portrait);
+      else for(const m of this.overlayMirrors)if(!m.label.hidden)m.label.hidden=true;
     }
   }
 }
