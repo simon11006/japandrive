@@ -1,0 +1,186 @@
+/* A single car and course scene remains behind the controls. */
+#drive-room[hidden]{display:none!important}
+#drive-room:not([hidden]){display:flex}
+#drive-room{
+ --pad:clamp(20px,5vw,108px);--acid:#dbff57;--fade:#070e1c;
+ position:fixed;inset:0;z-index:6;flex-direction:column;color:white;
+ background:linear-gradient(90deg,#040d20e0,transparent 58%),linear-gradient(0deg,#040c1b 0%,#060e20de 10%,transparent 38%,transparent 74%,#040d20ba);
+ padding:0 var(--pad) max(3.5vh,env(safe-area-inset-bottom));box-sizing:border-box;
+ overflow:hidden;isolation:isolate;animation:room-in .28s ease-out;user-select:none;
+}
+@keyframes room-in{from{opacity:0;translate:0 8px}}
+#drive-room *{box-sizing:border-box}
+#drive-room button{background:none;color:inherit;padding:0;margin:0;box-shadow:none;border:none;border-radius:0;min-width:0;min-height:0;font:inherit;cursor:pointer;white-space:nowrap;transform:none}
+#drive-room button:disabled{opacity:.5;cursor:wait}
+#drive-room button:focus-visible{outline:2px solid white;outline-offset:-3px}
+#drive-room svg{width:1.35em;height:1.35em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+#drive-room .room-head{display:flex;align-items:center;gap:16px;height:clamp(62px,10vh,105px);font:italic 1000 20px Arial,sans-serif;letter-spacing:-1px}
+.room-head i,.room-head button:hover,.room-index{color:var(--acid)}
+.room-head div{flex:1}
+.room-head span{font:700 13px system-ui;letter-spacing:.04em}
+#drive-room .room-head button{display:flex;align-items:center;gap:8px;padding:10px;font:800 14px system-ui;text-shadow:0 1px 6px black}
+#drive-room #room-back{font-size:18px;margin-left:-8px}
+#room-rank svg{color:#ffdb64}
+.room-gesture{position:absolute;inset:12% 0 26%;z-index:-1;touch-action:none;cursor:ew-resize}
+#drive-room[data-view=exterior] .room-gesture{cursor:grab}
+#drive-room[data-view=exterior] .room-gesture:active{cursor:grabbing}
+.room-hero{margin-top:clamp(16px,7vh,88px);pointer-events:none;max-width:48vw;text-shadow:0 3px 18px #0008}
+.room-index{font:900 14px/1.4 system-ui;letter-spacing:.13em;white-space:pre}
+.room-hero strong{display:block;font:italic 1000 clamp(40px,min(6.8vw,10vh),112px)/1.16 'Arial Black','Malgun Gothic',system-ui;letter-spacing:-.065em;margin:10px 0;word-break:keep-all}
+.room-name{font-weight:750;letter-spacing:-.04em;font-size:clamp(17px,1.8vw,31px)}
+.room-stats{display:flex;gap:17px;margin-top:20px;align-items:center;font-size:clamp(13px,1.12vw,19px)}
+.room-stats b:first-child{color:var(--acid)}
+#drive-room[data-view=course] .room-stats b:first-child{color:#ffcf56;letter-spacing:.1em}
+.room-note{font-size:clamp(12px,1.03vw,17px);margin-top:12px;color:#d1dfec;font-weight:600;line-height:1.6;max-width:35vw;word-break:keep-all}
+.room-trace{position:absolute;right:var(--pad);top:14%;width:min(19vw,250px);filter:drop-shadow(0 3px 12px #071528aa);pointer-events:none}
+#drive-room:not([data-view=course]) .room-trace{display:none}
+#drive-room .room-switch{margin-top:auto;display:flex;gap:5px;align-self:flex-start;max-width:100%;overflow:auto;scrollbar-width:none;padding-block:6px}
+#drive-room .room-switch button{padding:10px 16px;font-size:13px;font-weight:750;background:#071123bc;color:#c1cedd}
+#drive-room .room-switch button[aria-pressed=true],#drive-room .room-switch button:hover{color:#081222;background:#f5faff}
+.room-console{display:grid;gap:clamp(10px,2.7vh,32px);padding-top:7px}
+.room-strip,.room-dock{display:flex;align-items:stretch;gap:6px}
+.room-strip{height:clamp(62px,9vh,92px)}
+#drive-room .room-strip>button{display:grid;place-items:center;width:42px;background:#0b172ec9}
+#drive-room .room-strip>button:hover{color:var(--acid)}
+.room-choices{display:flex;flex:1;position:relative;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none}
+#drive-room .room-choices button{position:relative;flex:1 0 max(145px,15.8%);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;background:linear-gradient(110deg,#1c2d44fa,#0a1932e0);padding:0 clamp(12px,1.5vw,26px);scroll-snap-align:center;overflow:hidden}
+#drive-room .room-choices button:hover{background:#344961}
+#drive-room .room-choices button[aria-pressed=true]{color:#061021;background:var(--acid)}
+#drive-room .room-choices button[aria-pressed=true]:after{content:'';position:absolute;right:-12px;top:0;bottom:0;width:30%;background:repeating-linear-gradient(115deg,#19250814 0 7px,transparent 7px 14px);pointer-events:none}
+.room-choices small{font:900 10px Arial;letter-spacing:.16em;opacity:.75}
+.room-choices b,.room-dock b{font-size:clamp(14px,1.26vw,21px);letter-spacing:-.035em;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#drive-room .room-dock button{display:flex;align-items:center;gap:14px;text-align:left;flex:1;padding:6px 0;color:#adbccd;font-size:21px}
+#drive-room .room-dock button:is(:hover,[aria-pressed=true]){color:var(--acid)}
+.room-dock span{min-width:0;display:grid;gap:1px}
+.room-dock small{font-size:12px;letter-spacing:.04em;font-weight:600}
+.room-dock b{color:white}
+#drive-room #room-go{flex:1.5;color:#07172a;background:var(--acid);justify-content:center;min-height:clamp(55px,8vh,80px);font:italic 1000 clamp(21px,2vw,32px) system-ui;clip-path:polygon(7% 0,100% 0,93% 100%,0 100%);transition:filter .15s}
+#drive-room #room-go:hover{filter:brightness(1.13)}
+#room-go svg{animation:ready-arrow 1.5s ease-in-out infinite}
+@keyframes ready-arrow{50%{translate:5px 0}}
+/* Attract mode */
+body.on-title #splash .title-menu{width:min(49vw,670px);bottom:11%;gap:8px 12px;grid-template-columns:repeat(4,1fr)}
+body.on-title #splash .title-menu button.menu-item:not(.secondary){grid-column:span 2;display:grid;grid-template-columns:1fr auto;gap:2px;min-height:clamp(72px,11vh,120px);padding:14px 24px;box-shadow:none;border-radius:0;transform:skewX(-8deg);font:900 clamp(17px,1.85vw,32px)/1.2 system-ui;text-align:left;transition:translate .2s}
+body.on-title #splash .title-menu button.menu-item:not(.secondary):is(:hover,:focus-visible,.active){translate:0 -6px}
+body.on-title #splash #play{background:#dcff56;color:#061325}
+body.on-title #splash #race-play{background:linear-gradient(120deg,#fc4937,#c3275f);color:white}
+body.on-title #splash .title-menu .menu-item:not(.secondary) i{display:block;grid-column:1/2;font:italic 1000 12px Arial;letter-spacing:.14em;color:inherit;opacity:.78}
+body.on-title #splash .title-menu .menu-item:not(.secondary) em{display:block;grid-column:2;grid-row:1/3;font-size:1.45em}
+body.on-title #splash .title-menu .menu-item.secondary{background:none;padding:5px;color:#e0e9f6;min-height:34px;font-size:13px}
+body.on-title #splash .title-menu .menu-item.secondary:is(:hover,.active,:focus-visible){color:var(--boost)}
+body.on-title #splash .title-menu .menu-hint{display:none}
+body.on-title #splash .title-lang{border:none}
+body.on-title #splash .title-tagline{letter-spacing:.025em}
+@media(orientation:portrait){
+ #drive-room{--pad:4.5vw;padding-bottom:max(3vh,env(safe-area-inset-bottom));background:linear-gradient(#040b1bd9,transparent 46%,#03091c33 54%,#040b1bfa 88%)}
+ #drive-room .room-head{height:62px;gap:6px;font-size:16px}
+ #drive-room .room-head button{font-size:12px;padding:7px}
+ .room-head span,.room-dock svg{display:none}
+ .room-hero{margin-top:2vh;max-width:100%}
+ .room-hero strong{font-size:min(11vw,6.6vh);margin:6px 0}
+ .room-index{font-size:11px}
+ .room-trace{width:30vw;top:11vh}
+ .room-stats{margin-top:7px;font-size:13px;gap:12px}
+ .room-note{max-width:95%;margin-top:7px;font-size:12px}
+ #drive-room .room-switch button{font-size:12px;padding:9px 11px}
+ #drive-room .room-strip>button{width:25px}
+ .room-strip{height:59px}
+ #drive-room .room-choices button{flex-basis:42%;padding:0 11px}
+ .room-dock{flex-wrap:wrap;gap:6px}
+ #drive-room .room-dock button{justify-content:center;text-align:center;font-size:13px;padding:3px 0}
+ #drive-room .room-dock button[aria-pressed=true]{background:#eefaff16}
+ #drive-room #room-go{flex:1 0 100%;min-height:47px}
+ #room-go svg{display:block}
+ .room-console{gap:9px}
+ body.on-title #splash .title-menu{width:88vw;left:6vw;bottom:8%;gap:5px}
+ body.on-title #splash .title-menu button.menu-item:not(.secondary){padding:10px 12px;font-size:clamp(15px,4vw,22px)}
+ body.on-title #splash .title-menu .menu-item.secondary{font-size:11px}
+}
+@media(max-height:595px) and (orientation:landscape){
+ #drive-room{--pad:4vw;padding-bottom:max(9px,env(safe-area-inset-bottom))}
+ #drive-room .room-head{height:42px;font-size:15px}
+ .room-hero{margin-top:3px}
+ .room-index{font-size:10px}
+ .room-hero strong{font-size:clamp(23px,8vh,44px);margin:2px 0}
+ .room-name{font-size:14px}
+ .room-stats{margin-top:5px;font-size:12px}
+ .room-note{font-size:11px;margin:2px 0;max-width:50vw}
+ .room-strip{height:46px}
+ .room-console{gap:7px;padding:0}
+ #drive-room .room-switch button{font-size:11px;padding:7px 11px}
+ #drive-room .room-choices button{flex-basis:124px;gap:1px}
+ #drive-room .room-dock button{font-size:14px;gap:7px;padding:3px}
+ #drive-room #room-go{font-size:17px;min-height:39px}
+ .room-dock small,.room-choices small{font-size:10px}
+ .room-dock b,.room-choices b{font-size:13px}
+ body.on-title #splash .title-menu{width:65vw;bottom:6%;gap:2px}
+ body.on-title #splash .title-menu button.menu-item:not(.secondary){min-height:52px;font-size:16px;padding:6px 12px}
+ body.on-title #splash .title-menu .menu-item.secondary{font-size:11px}
+ body.on-title #splash .title-tagline{display:none}
+}
+@media(max-height:360px){.room-note,.room-head span{display:none}}
+@media(prefers-reduced-motion:reduce){#room-go svg{animation:none}}
+
+#drive-room .room-console{grid-template-columns:minmax(0,1fr)}
+#drive-room :is(.room-strip,.room-choices,.room-dock){min-width:0}
+#drive-room .room-choices small,#drive-room .room-dock small{color:inherit}
+#drive-room button:focus-visible{outline-offset:-5px;outline-width:1px}
+#drive-room #room-go:focus-visible{outline:none;filter:brightness(1.08)}
+#drive-room[data-view=interior] .room-note{display:none}
+body.in-menu:is([data-drive-layout=portrait],[data-drive-layout=landscape]) .room-head{padding-right:94px}
+body.in-menu #mobile-fullscreen{background:#09172da1;min-height:36px;border:none;padding:6px 10px}
+body.on-title .title-garage{position:absolute;display:flex;align-items:center;gap:10px;bottom:13%;left:69%;translate:-50% 0;color:#fff;white-space:pre;font:italic 900 14px system-ui;text-shadow:0 2px 8px #000;letter-spacing:.08em}
+body.on-title .title-garage button{color:white;background:#081122a6;border:0;border-radius:0;min-height:38px;width:38px;font:800 26px/1 Arial;padding:0;transform:skew(-7deg)}
+body.on-title .title-garage button:hover{color:#dbff57}
+@media(max-width:1100px){body.on-title .stage-card>span{display:none!important}}
+@media(orientation:portrait){
+ body.on-title .title-garage{bottom:calc(8% + 137px);left:50%;font-size:12px}
+ body.on-title .title-garage button{min-height:33px;width:36px}
+ body.on-title #splash .title-logo h1{font-size:min(17vw,9vh);margin:12px 0}
+ body.on-title #splash .title-logo{top:10vh}
+ body.on-title .title-tagline{font-size:12px}
+ #drive-room[data-view=interior] .room-stats{display:none}
+ .room-dock b{font-size:13px}
+}
+@media(max-height:595px) and (orientation:landscape){
+ body.on-title .title-garage{left:auto;right:4%;bottom:8%;translate:none;font-size:11px;gap:5px}
+ body.on-title .title-garage button{min-height:32px;width:30px}
+ body.in-menu #mobile-fullscreen{top:4px}
+}
+@media(max-width:375px){
+ #drive-room .room-head b{display:none}
+ .room-trace{top:14vh}
+}
+
+body.on-title #splash .title-menu{top:auto!important;height:auto!important;min-height:0;max-height:none}
+#drive-room .room-head b{white-space:nowrap}
+#drive-room .room-switch button{flex-shrink:0}
+@media(orientation:portrait){
+ #drive-room .room-head span{display:none}
+ #drive-room .room-head b{font-size:14px}
+ .room-hero strong{max-width:69vw;font-size:clamp(24px,9vw,55px)}
+ .room-note{max-width:92vw}
+ #drive-room[data-view=interior] .room-name{display:none}
+ body.on-title #splash .title-menu button.menu-item:not(.secondary){min-height:65px}
+ body.on-title .title-garage{bottom:calc(8% + max(130px,11vh + 55px))}
+}
+@media(max-height:700px) and (orientation:portrait){
+ .room-note{display:none}
+ .room-hero{margin-top:3px}
+ .room-hero strong{font-size:28px}
+ .room-name{font-size:14px}
+ .room-strip{height:49px}
+ .room-console{gap:5px;padding-top:0}
+ #drive-room .room-dock button{padding:0}
+ #drive-room #room-go{min-height:42px}
+ #drive-room .room-switch button{font-size:11px;padding:8px}
+ body.on-title #splash .title-menu .menu-item.secondary{font-size:10px;letter-spacing:-.05em}
+}
+@media(max-width:370px){
+ body.on-title #splash .title-menu button.menu-item:not(.secondary){padding-inline:9px;font-size:14px}
+ body.on-title #splash .title-menu button.menu-item:not(.secondary) em{font-size:16px}
+}
+
+body.on-title #splash .title-logo h1 .title-arrow{position:static;display:inline-block;vertical-align:middle;font:900 .58em/1 Arial;transform:rotate(-45deg);margin:0 0 0 .22em}
+#drive-room .room-strip button:disabled{opacity:.3}
+#drive-room .room-dock #room-go:disabled{background:#afbdc7;opacity:1}

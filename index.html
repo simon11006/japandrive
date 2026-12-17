@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="menu-actions.css" />
     <link rel="stylesheet" href="result-compact.css" />
     <link rel="stylesheet" href="drive-stage.css?v=25" />
+    <link rel="stylesheet" href="drive-room.css?v=26" />
   </head>
   <body>
     <canvas id="scene" aria-label="좌측통행 3D 운전 화면"></canvas><canvas id="world" hidden></canvas>
@@ -27,7 +28,7 @@
     <header>
       <a class="brand" href="./">KL <span>KEEP LEFT</span></a>
       <div class="header-right">
-        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.25</span><button id="fullscreen" data-fullscreen>전체 화면</button
+        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.26</span><button id="fullscreen" data-fullscreen>전체 화면</button
         ><button id="view-open">시야 설정</button><button id="help-open">설명서 <kbd>H</kbd></button><button id="menu" hidden>코스 변경</button>
       </div>
     </header>
@@ -43,14 +44,15 @@
       </div>
       <button hidden id="press-start" class="press-start"><span>드라이브를 시작하세요 <b>→</b></span><small>아무 키나 누르거나 터치하세요</small></button>
       <nav id="title-menu" class="title-menu" aria-label="메인 메뉴" hidden>
-        <button id="play" class="menu-item" data-hint="코스와 차량을 고르고, 나만의 드라이브를 시작하세요."><i>01</i><span>운전 연습</span><em>→</em></button>
-        <button id="race-play" class="menu-item" data-hint="10대 출전 · 결승선을 먼저 통과하세요!"><i>02</i><span>레이싱 게임</span><em>»</em></button>
+        <button id="play" class="menu-item" data-hint="코스와 차량을 고르고, 나만의 드라이브를 시작하세요."><i>DRIVE</i><span>운전 연습</span><em>→</em></button>
+        <button id="race-play" class="menu-item" data-hint="10대 출전 · 결승선을 먼저 통과하세요!"><i>SPRINT</i><span>레이싱 게임</span><em>»</em></button>
         <button id="quick-play" class="menu-item secondary" data-hint="모토부 · 첫 드라이브 / 6–8분 / 바로 출발"><span>빠른 출발</span></button>
         <button id="title-view" class="menu-item secondary" data-hint="운전석 시야와 좌석 위치를 조절합니다."><span>시야 설정</span></button>
         <button id="splash-help" class="menu-item secondary" data-hint="조작 방법과 도로 규칙, 점수 안내"><span>플레이 가이드</span></button>
         <button id="title-sources" class="menu-item secondary" data-hint="지도·차량 자료와 재현 범위"><span>크레딧</span></button>
         <p id="menu-hint" class="menu-hint" aria-live="polite"></p>
       </nav>
+      <div class="title-garage"><button id="title-prev" aria-label="이전 차량">‹</button><span id="title-model" aria-live="polite"></span><button id="title-next" aria-label="다음 차량">›</button></div>
       <aside class="stage-card"><small>DRIVE  /  01</small><strong>JAPAN　 AUSTRALIA　 NZ</strong><span id="course-total">3개국 · 19개 코스 · 5–10분</span><a id="game-about" href="./ko/">게임 소개 ↗</a><canvas id="intro-map" hidden aria-label="선택한 드라이브 코스 지도"></canvas></aside>
       <footer class="title-footer">
         <div class="title-loading">
@@ -58,31 +60,15 @@
           <div class="load-bar" aria-hidden="true"><i></i></div>
         </div>
         <span class="title-keys"><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 결정 <kbd>Esc</kbd> 뒤로</span>
-        <span class="title-version">TEST 0.25</span>
+        <span class="title-version">TEST 0.26</span>
       </footer>
     </section>
-    <main id="select" class="game-ui" hidden>
-      <div class="menu-top"><span class="menu-wordmark">KEEP LEFT<span>DRIVING PRACTICE</span></span><button id="setup-help">플레이 가이드 <kbd>H</kbd></button></div>
-      <div class="intro">
-        <small id="step-caption">STEP 1 / 6</small>
-        <h1 id="step-title" tabindex="-1">어디로 떠날까요?</h1>
-        <p id="step-description">달리고 싶은 지역부터 골라 주세요.</p>
-        <button id="back-title">← 타이틀 화면</button>
-      </div>
-      <ol id="step-progress" class="step-progress" aria-label="드라이브 준비 단계"></ol>
-      <section id="course-panel" aria-label="드라이브 코스 선택">
-        <div class="course-feature"><article id="course-detail" aria-live="polite"></article><figure class="course-feature-map"><canvas id="course-feature-map" aria-label="선택한 코스 경로 미리보기"></canvas><figcaption><span>ROUTE PREVIEW</span><span>출발 → 주차</span></figcaption></figure></div>
+    <main id="drive-room" aria-label="드라이브 준비" hidden></main>
+    <div hidden inert>
         <div id="course-filters" class="course-filters" role="group" aria-label="코스 종류">
           <button data-filter="all" aria-pressed="true">전체 코스</button><button data-filter="city">도심</button><button data-filter="nature">해안·산길</button><button data-filter="expressway">고속도로</button><button data-filter="beginner">입문</button>
         </div>
-        <div class="course-carousel"><button id="course-prev" aria-label="이전 코스">‹</button><div id="course-cards" tabindex="0" aria-label="코스 카드"></div><button id="course-next" aria-label="다음 코스">›</button></div>
-
-      </section>
-      <div id="regions" class="region-tabs"></div>
-      <section class="vehicle-section" hidden>
-        <div class="garage-feature"><div class="garage-info"><small id="garage-brand">KL / RIGHT-HAND DRIVE</small><h2 id="garage-name">LIFT 46</h2><p id="garage-description"></p><dl id="garage-specs"></dl></div><div class="garage-view" role="group" aria-label="차량 미리보기"><button data-garage-view="exterior" aria-pressed="true">외관</button><button data-garage-view="interior" aria-pressed="false">운전석</button></div></div>
-        <div id="vehicles" class="vehicles" aria-label="차량 선택"></div>
-      </section>
+      <div id="regions"></div>
       <section id="planner" class="planner" hidden>
         <div class="places-panel">
           <div class="panel-heading">
@@ -152,7 +138,7 @@
           <canvas id="overview" width="440" height="350" aria-label="선택한 코스 지도"></canvas>
           <div class="trip-details">
             <h2 id="review-course-title"></h2><p id="review-course-meta" class="review-course-meta"></p>
-            <button id="view-rank" type="button">🏆 TOP 10</button><label
+            <label
               >출발지<strong id="departure-name">출발지를 선택하세요</strong
               ><select id="departure" class="sr-only" tabindex="-1" aria-hidden="true"></select
             ></label>
@@ -178,23 +164,10 @@
           </div>
         </aside>
       </section>
-      <section id="difficulty-panel" class="difficulty-panel" hidden>
-        <div id="difficulties" class="difficulties"></div>
-        <p class="traffic-note">코스 난이도는 그대로, 함께 달리는 차량 수를 선택하세요.</p>
-        <fieldset id="toll-options" hidden><legend>요금소 통과 방식</legend><label><input type="radio" name="toll-mode" value="etc" checked> ETC · 20 km/h 이하로 감속 후 통과</label><label><input type="radio" name="toll-mode" value="general"> 일반 · 정차 후 통행권·요금 정산</label><p class="fine">입구와 출구에 같은 방식을 적용합니다. 게임 안의 모의 절차입니다.</p></fieldset>
-      </section>
-      <nav class="wizard-controls" aria-label="선택 단계 이동">
-        <button id="step-back"><kbd>Esc</kbd> 이전</button>
-        <button id="drive-now">바로 출발 ↗</button><div class="selection-summary"><small>현재 선택</small><p id="step-selection" aria-live="polite"></p></div>
-        <button id="step-next" class="primary"><small>다음 단계</small><strong id="step-next-label">차량 선택 →</strong></button>
-        <button id="start" class="primary" disabled hidden>운전 시작</button>
-      </nav>
-      <div id="loading" role="status"></div>
-      <p class="fine bottom-note">
-        실제 도로 자료를 바탕으로 구성한 짧은 연습 코스입니다. 신호 주기와 교통은 연습용이며, 소요 시간은 운전 속도와 교통량에 따라 달라집니다.
-        <button id="sources-open" class="text-button">지도·차량 자료와 재현 범위</button>
-      </p>
-    </main>
+      <input type="radio" name="toll-mode" value="etc" checked>
+      <input type="radio" name="toll-mode" value="general">
+      <button id="start" disabled hidden>운전 시작</button>
+    </div>
     <aside id="nav" hidden>
       <small id="driving-car">목적지</small>
       <h2 id="destination"></h2>

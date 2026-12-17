@@ -236,10 +236,15 @@ export class MenuStage {
     this.camera.aspect=aspect;
     this.model.rotation.y=view.yaw??-.12+Math.sin(time*.25)*.18;
     if(title){
-      const radius=Math.max(5.65,(portrait?9.2:13.2)/aspect)+.15*Math.sin(time*.39);
+      const radius=Math.max(5.65,(portrait?7.9:14.2)/aspect)+.15*Math.sin(time*.39);
       this.camera.position.set(radius*.66,1.47+radius*.075,-radius*.75);
       this.camera.lookAt(0,.84,0);
-      this.camera.setViewOffset(width,height,portrait?0:-width*.188,-height*(portrait?.022:.087),width,height);
+      this.camera.setViewOffset(width,height,portrait?0:-width*.188,-height*(portrait?.01:.026),width,height);
+    }else if(view.room){
+      const radius=Math.max(7.8,(portrait?8.5:15.2)/aspect);
+      this.camera.position.set(radius*.66,radius*.22,-radius*.75);
+      this.camera.lookAt(0,.8,0);
+      this.camera.setViewOffset(width,height,portrait?0:-width*.14,height*(portrait?.015:.062),width,height);
     }else{
       const radius=view.centered?Math.max(5.65,9.1/aspect):portrait?8/aspect:9.4;
       this.camera.position.set(radius*.66,radius*.25,-radius*.75);

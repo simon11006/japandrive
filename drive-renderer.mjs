@@ -1419,7 +1419,7 @@ export class DriveRenderer {
     this.peopleModels?.update(this.encounters?[...this.encounters.people,...this.encounters.officers,...this.encounters.strollers]:[],this,state.time,state.position);
     if(state.intro&&(state.menuStep===0||(state.menuStep===2&&state.garageView!=='interior'))){
       this.menuStage??=new MenuStage(this.scene.environment);
-      this.menuStage.render(this.renderer,this.car,state.time,w,h,{title:state.menuStep===0});return;
+      this.menuStage.render(this.renderer,this.car,state.time,w,h,{title:state.menuStep===0,yaw:state.menuStep===2?state.garageYaw:undefined,room:state.menuStep===2});return;
     }
     if(state.intro&&state.menuStep===2&&state.garageView==='interior')
       state={...state,intro:false,speed:0,gear:1,steer:0,parkingBrake:true};
@@ -1433,8 +1433,18 @@ export class DriveRenderer {
       const center = this.local(state.position, 0.9),
         ahead = new THREE.Vector3(Math.sin(state.heading),0,-Math.cos(state.heading)),
         eye = center.clone().addScaledVector(ahead,state.preview?-7:-9).add(new THREE.Vector3(0,state.preview?2.1:5,0));
+      const roomView=!state.preview&&[1,3].includes(state.menuStep);
+      if(roomView){
+        const side=new THREE.Vector3(Math.cos(state.heading),0,Math.sin(state.heading));
+        const narrow=w<h;
+        eye.copy(center).addScaledVector(ahead,narrow?-9.8:-8.7)
+          .addScaledVector(side,narrow?.32*Math.sin(state.time*.28):.75+.70*Math.sin(state.time*.28));
+        eye.y+=2.3+Math.cos(state.time*.28)*.36;
+      }
+      this.introCamera.clearViewOffset();
+      if(roomView)this.introCamera.setViewOffset(w,h,w>h?-w*.15:0,h*(w>h?.14:.15),w,h);
       this.introCamera.position.copy(eye);
-      this.introCamera.lookAt(center.clone().addScaledVector(ahead,state.preview?13:26));
+      this.introCamera.lookAt(center.clone().addScaledVector(ahead,roomView?7:state.preview?13:26));
       this.sun.target.position.copy(center);
       this.sun.position.copy(center).addScaledVector(SUN_DIRECTION, 220);
       this.sky.position.copy(center);

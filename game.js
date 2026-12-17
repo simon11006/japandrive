@@ -1,3 +1,4 @@
+import {createRoom} from './drive-room.mjs';
 import {tracks,makeRace,RaceClock,clock,drawTrackCard,trackPose} from './race.mjs';
 import {DriveEvents} from './drive-events.mjs';
 import {trafficCue} from './simulation.mjs';
@@ -47,7 +48,7 @@ import {
   leftTrafficStatus,
 } from "./driving-rules.mjs";
 import { DriveAudio } from "./audio.mjs";
-import { COURSE_STEPS, canVisitStep, courseTime, stars, courseRoadStore, courseParking, drawCourseMap, TollSession } from './courses.mjs';
+import { courseTime, courseRoadStore, courseParking, drawCourseMap, TollSession } from './courses.mjs';
 import {courseElevation} from './course-surface.mjs';
 import {
   TrafficSimulation,
@@ -118,7 +119,7 @@ let pos = { x: 0, y: 0 },
   speed = 0,
   gear = 1,
   session = 0;
-let car = VEHICLES[1],
+let car = VEHICLES[0],
   steer = 0;
 let features = [],
   visibleFeatures = [],
@@ -158,8 +159,7 @@ let driver,
   lastSignalViolation = -10,
   navInfo = {};
 let difficulty = DIFFICULTIES[0],
-  wizardStep = 1,
-  maxReachedStep = 1,
+  roomTab = 1,
   placeRole = "departure",
   carouselIndex = 0,
   carouselDrag = false,
@@ -221,26 +221,6 @@ function setBlinker(side) {
   blinkerArmed = false;
 }
 const distanceText = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)} km` : `${Math.round(n)} m`);
-
-function renderVehicles() {
-  $("#vehicles").replaceChildren(
-    ...VEHICLES.map((v) => {
-      const button = document.createElement("button");
-      button.className = `vehicle-card${v.id === car.id ? " selected" : ""}`;
-      button.setAttribute("aria-pressed", String(v.id === car.id));
-      button.dataset.car=v.id;
-      button.innerHTML=`<span class="vehicle-number">${String(VEHICLES.indexOf(v)+1).padStart(2,'0')}</span><span class="vehicle-choice"><small>${v.brand||'KL'} ${v.english}</small><strong>${v.name.replace(/^(KL) /,'')}</strong><span>${v.choiceHint}</span></span><span class="selection-mark" aria-hidden="true">${v.id===car.id?'✓':'+'}</span>`;
-      button.onclick = () => {
-        car = v;
-        renderVehicles();
-        driver?.setCar(car);
-        updateWizard();
-      };
-      return button;
-    }),
-  );
-  revealSelectedVehicle();
-}
 
 // The game works two ways. With its own server (start-game.bat or the
 // classroom server) map requests go through it. Opened as plain web pages
@@ -349,7 +329,6 @@ function renderRegions() {
 
 async function loadRegion(next) {
   cancelDrivePreparation();
-  maxReachedStep = 2;
   const id = ++session;
   regionReady = false;
   region = next;
@@ -372,9 +351,9 @@ async function loadRegion(next) {
   roadRules = [];
   elevation = () => 0;
   $("#planner").hidden = true;
-  $("#loading").textContent = `${region.name} 지도와 목적지를 불러오는 중…`;
+  $("#intro-status").textContent = `${region.name} 지도와 목적지를 불러오는 중…`;
   renderRegions();
-  updateWizard();
+  updateRoom();
   try {
     if (region.island) {
       const [
@@ -482,14 +461,14 @@ async function loadRegion(next) {
     if (region.island) departure = options.find((p) => p.id === "canphou") || options[0];
     if (departure) $("#departure").value = departure.id;
     regionReady = true;
-    $("#loading").textContent = "";
+    $("#intro-status").textContent = "";
     $("#trip-status").textContent = "목록에서 목적지를 고르면 경로를 계산할 수 있습니다.";
     $("#chosen").textContent = "목적지를 선택하세요";
     $("#start").disabled = true;
     pageSize = 24;
     renderPlaces();
     drawOverview();
-    showWizardStep(wizardStep, false);
+    showRoomTab(roomTab, false);
     if (region.island) {
       const cached = await json("./data/preview-cache.json");
       const previewRoads = cached.roads.elements.map((e) => ({
@@ -528,8 +507,8 @@ async function loadRegion(next) {
   } catch (error) {
     if (id === session) {
       regionReady = false;
-      updateWizard();
-      $("#loading").textContent = error.message + " · 지역 버튼을 눌러 다시 시도해 주세요.";
+      updateRoom();
+      $("#intro-status").textContent = error.message + " · 지역 버튼을 눌러 다시 시도해 주세요.";
     }
   }
 }
@@ -602,7 +581,7 @@ function renderPlaces() {
   );
   requestAnimationFrame(() => centerPlace(carouselIndex, false));
   updateCarousel();
-  updateWizard();
+  updateRoom();
 }
 
 function drawPlaceMap(canvas, place) {
@@ -677,7 +656,6 @@ function choosePlace(p) {
     $("#departure").value = p.id;
     if (selected?.id === p.id) {
       selected = null;
-      maxReachedStep = Math.min(maxReachedStep, 4);
     }
   } else selected = p;
   route = [];
@@ -725,7 +703,7 @@ $("#places").addEventListener(
   () => {
     clearTimeout(carouselTimer);
     carouselTimer = setTimeout(() => {
-      if (wizardStep !== 3 && wizardStep !== 4) return;
+      if (roomTab !== 3 && roomTab !== 4) return;
       const list = $("#places"),
         cards = [...list.querySelectorAll(".place")];
       if (!cards.length) return;
@@ -764,66 +742,25 @@ window.addEventListener("pointerup", () => {
   setTimeout(() => (carouselDrag = false), 0);
 });
 
-const wizardLabels = COURSE_STEPS;
 async function loadCourses(){
   const [catalog,terrain]=await Promise.all([json('./data/driving-courses.json'),json('./data/course-terrain.json').catch(()=>({courses:{}}))]);
   courses=catalog.courses;courseTerrain=terrain;
-  maxReachedStep=1;
-  renderCourses();
   const linkedCourse=courses.find(c=>c.id===new URLSearchParams(location.search).get('course'));
   const requested=linkedCourse||courses[0];
   await chooseCourse(requested);
   $('#course-total').textContent=`3개국 · ${courses.length}개 코스 · 5–10분`;
   if(selectedCourse.id===requested.id&&courseBundle){
     active=false;intro=true;speed=0;
-    $('#loading').textContent='';
     $('#intro-status').textContent='';
-    if(linkedCourse){openWizard();showWizardStep(1);}
+    if(linkedCourse){openDriveRoom();showRoomTab(1);}
     else if(new URLSearchParams(location.search).get('mode')==='race'&&!$('#splash').hidden&&!document.querySelector('dialog[open]'))showRaces();
   }
 }
 function visibleCourses(){return courses.filter(c=>courseFilter==='all'||(courseFilter==='city'&&['city','urban'].includes(c.theme))||(courseFilter==='nature'&&['coast','mountain'].includes(c.theme))||(courseFilter==='beginner'&&c.stars===1)||courseFilter===c.theme);}
-function renderCourses(){
-  const visible=visibleCourses();
-  $('#course-cards').replaceChildren(...visible.map(c=>{
-    const button=document.createElement('button');button.className='course-card';button.dataset.course=c.id;
-    button.setAttribute('aria-label',`${c.name} · ${courseLocation(c)} · ${courseTime(c)} · 난이도 ${c.stars}`);
-    const picture=document.createElement('div');picture.className='course-picture';
-    const canvas=document.createElement('canvas');canvas.setAttribute('aria-hidden','true');picture.append(canvas);
-    const body=document.createElement('div');body.className='course-card-body';
-    const region=document.createElement('small');region.className='course-region';region.textContent=courseLocation(c);
-    const title=document.createElement('h2');title.textContent=c.name.split(' · ')[0];
-    const meta=document.createElement('div');meta.className='course-meta';
-    const time=document.createElement('span');time.textContent=LANG==='en'?'Est. '+c.minutes.join('–')+' min':'예상 '+courseTime(c);
-    const rating=document.createElement('span');rating.className='course-stars';rating.textContent=stars(c);meta.append(time,rating);
-    body.append(region,title,meta);button.append(picture,body);button.onclick=()=>chooseCourse(c);
-    requestAnimationFrame(()=>drawCourseMap(canvas,c,courseCache.get(c.id),{compact:true}));return button;
-  }));
-  updateCourseSelection();
-}
-function updateCourseSelection(){
-  for(const button of $('#course-cards').children){
-    const chosen=button.dataset.course===selectedCourse?.id;
-    button.classList.toggle('selected',chosen);button.setAttribute('aria-pressed',String(chosen));
-    if(chosen&&courseBundle){const course=selectedCourse,bundle=courseBundle;requestAnimationFrame(()=>drawCourseMap(button.querySelector('canvas'),course,bundle,{compact:true}));}
-  }
-  const detail=$('#course-detail');detail.replaceChildren();if(!selectedCourse)return;
-  const c=selectedCourse,el=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
-  const kicker=el('small',`${courseLocation(c)} / ${c.category}`,'feature-kicker'),title=el('h2',c.name),description=el('p',c.subtitle,'feature-subtitle');
-  const stats=el('div','','feature-stats');
-  for(const [label,value]of [['코스 난이도',stars(c)],['주행 거리',distanceText(c.distance)]]){
-    const item=el('div');item.append(el('small',label),el('strong',value));stats.append(item);
-  }
-  const tags=el('div','','feature-tags');for(const feature of c.features)tags.append(el('span',feature));
-  const duration=el('div',LANG==='en'?'Est. '+c.minutes.join('–')+' min · including parking':'예상 '+courseTime(c)+' · 주차 포함','drive-duration');
-  detail.append(kicker,title,duration,description,stats,tags);
-  if(c.terrainNote)detail.append(el('small',c.terrainNote,'course-scope'));
-  requestAnimationFrame(()=>drawCourseMap($('#course-feature-map'),c,courseBundle,{presentation:true}));
-
-}
 async function chooseCourse(c){
-  if(busy)cancelDrivePreparation();selectedCourse=c;courseBundle=null;updateCourseSelection();updateStart();
-  $('#loading').textContent='선택한 코스의 도로와 주차장을 불러오는 중…';
+  roomError='';
+  if(busy)cancelDrivePreparation();selectedCourse=c;courseBundle=null;updateStart();
+  $('#intro-status').textContent='선택한 코스의 도로와 주차장을 불러오는 중…';
   try{
     const bundle=courseCache.get(c.id)||await json(c.bundle);courseCache.set(c.id,bundle);
     const nextProjection=projection(bundle.origin);
@@ -837,25 +774,17 @@ async function chooseCourse(c){
     selected={id:c.id+'-finish',name:c.finishLabel,lon:end[0],lat:end[1],resolved:true};
     $('#chosen').textContent=selected.name;$('#trip-status').className='muted';$('#trip-status').textContent='코스 준비 완료 · 신호를 지키며 목적지에 도착해 주차하세요.';$('#quick-test').hidden=true;
     if(!active)prepareCourseWorld();
-    $('#loading').textContent='';updateCourseSelection();updateStart();drawOverview();drawIntroMap();
-  }catch(error){if(selectedCourse.id===c.id)$('#loading').textContent='코스를 불러오지 못했습니다. 카드를 눌러 다시 시도해 주세요.';}
+    $('#intro-status').textContent='';updateStart();drawOverview();drawIntroMap();
+  }catch(error){if(selectedCourse.id===c.id){
+    courseBundle=null;roomError=raceText('불러오기 실패 · 코스를 다시 선택하세요','Could not load. Select the course to retry.');
+    $('#intro-status').textContent=roomError;updateStart();
+  }}
 }
 for(const b of document.querySelectorAll('#course-filters button'))b.onclick=()=>{
   courseFilter=b.dataset.filter;for(const button of document.querySelectorAll('#course-filters button'))button.setAttribute('aria-pressed',String(button===b));
-  renderCourses();if(!visibleCourses().some(c=>c.id===selectedCourse?.id)&&visibleCourses().length)chooseCourse(visibleCourses()[0]);
+  if(!visibleCourses().some(c=>c.id===selectedCourse?.id)&&visibleCourses().length)chooseCourse(visibleCourses()[0]);
 };
-function moveCourse(direction){
-  const visible=visibleCourses(),index=visible.findIndex(c=>c.id===selectedCourse?.id);
-  const c=visible[(index+direction+visible.length)%visible.length];if(!c)return;
-  chooseCourse(c);document.querySelector(`[data-course="${c.id}"]`)?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
-}
-for(const [id,direction]of [['#course-prev',-1],['#course-next',1]])$(id).onclick=()=>moveCourse(direction);
-$('#course-cards').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();moveCourse(e.key==='ArrowLeft'?-1:1);}});
-let garageView='exterior';
-for(const b of document.querySelectorAll('[data-garage-view]'))b.onclick=()=>{
-  garageView=b.dataset.garageView;document.body.dataset.garageView=garageView;
-  for(const button of document.querySelectorAll('[data-garage-view]'))button.setAttribute('aria-pressed',String(button===b));
-};
+let garageView='exterior',garageYaw,roomError='';
 function prepareCourseWorld(){
   // Courses already contain their scenery; keep long-drive streaming separate.
   buildings=null;
@@ -869,6 +798,11 @@ function prepareCourseWorld(){
   roadRules=bundle.rules.map(e=>({...e,...proj.toLocal([e.lon,e.lat])}));
   steps=routeInfo.legs.flatMap(l=>l.steps).filter((s,i,a)=>s.maneuver.type!=='arrive'||i===a.length-1).map(s=>{const point=proj.toLocal(s.maneuver.location);return {...s,point,atDistance:routeProgress(route,point,routeInfo.distance).travelled};});
   resetPosition();
+  const first=sampleRoute(route,0),point=sampleRoute(route,12);
+  const offset=(pos.x-first.x)*Math.cos(first.heading)+(pos.y-first.y)*Math.sin(first.heading);
+  const tags=nearestRoad(point)?.road.tags;
+  const shift=tags?.oneway==='yes'&&Number(tags.lanes)===2&&Math.abs(offset)<.15?-1.5:offset;
+  courseWorld.preview={x:point.x+shift*Math.cos(point.heading),y:point.y+shift*Math.sin(point.heading),heading:point.heading};
   const mode=document.querySelector('[name="toll-mode"]:checked').value;
   tollSession=new TollSession(bundle.tolls.map(g=>({...g,...proj.toLocal(g.geo),mode})),mode);
   const graded=courseElevation(elevation,store.roads,tollSession.gates,parkingGoal);
@@ -1050,124 +984,56 @@ async function startCourse(track=null){
     rewardUntil=0;$('#reward-toast').hidden=true;
     $('#violation-warning').hidden=true;$('#driving-car').textContent=`${car.name} · 우핸들`;$('#destination').textContent=track?trackName(track):selected.name;
     for(const id of ['#nav','#hud','#hint','#menu'])$(id).hidden=false;
-    for(const id of ['#select','#result','#splash'])$(id).hidden=true;
+    for(const id of ['#drive-room','#result','#splash'])$(id).hidden=true;
     setTitle(false);document.body.classList.remove('in-menu');document.body.classList.add('driving');window.scrollTo(0,0);
     $('#course-drive-name').textContent=`${courseLocation(selectedCourse)} / ${selectedCourse.name.split(' · ').at(-1)}`;
   }catch(error){
+    if(!track)roomError=raceText('출발 준비 실패 · 코스를 다시 선택하세요','Cannot start. Select the course again.');
     if(track){console.error(error);$('#race-intro').textContent=raceText('레이스를 준비하지 못했습니다. 다시 시도하세요.','Race failed to load. Please retry.');exitRace();}
     $('#trip-status').textContent='코스를 준비하지 못했습니다. '+error.message;$('#trip-status').className='muted error';}
   finally{busy=false;$('#start').textContent='운전 시작';updateStart();}
 }
 $('#toll-action').onclick=()=>{tollAction=true;};
 window.addEventListener('keydown',e=>{if(e.key==='Enter'&&active&&!paused&&!done&&!$('#toll-prompt').hidden){e.preventDefault();tollAction=true;}});
-const wizardTitles = [
-  "코스 선택",
-  "차량 선택",
-  "교통량 선택",
-  "출발 준비",
-];
-const wizardDescriptions = [
-  "별점과 예상 시간, 코스의 특징을 확인하세요. 도착 후 주차까지 이어집니다.",
-  "네 차량의 크기와 회전 반경 차이를 익혀 보세요.",
-  "여유로운 도로부터 차량이 많은 도심까지, 세 단계로 조절합니다.",
-  "선택한 코스를 확인하고 천천히 출발하세요.",
-];
-function showWizardStep(step, focus = true) {
-  if (busy && step !== wizardStep) cancelDrivePreparation();
-  wizardStep = Math.max(1, Math.min(4, step));
-  $("#select").dataset.step = wizardStep;
-  $("#regions").hidden = true;
-  $("#course-panel").hidden = wizardStep !== 1;
-  $("#start").hidden = wizardStep !== 4;
-  $(".vehicle-section").hidden = wizardStep !== 2;
-  $("#planner").hidden = wizardStep !== 4;
-  $(".places-panel").hidden = true;
-  $(".trip-panel").hidden = wizardStep !== 4;
-  $("#difficulty-panel").hidden = wizardStep !== 3;
-  $("#toll-options").hidden = selectedCourse?.theme !== 'expressway';
-  $("#step-caption").textContent = `STEP ${wizardStep} / 4 · ${wizardLabels[wizardStep - 1]}`;
-  $("#step-title").textContent = wizardTitles[wizardStep - 1];
-  // Replay the sign-plate entrance and a menu sound on every step change.
-  $("#step-title").style.animation = "none";
-  void $("#step-title").offsetWidth;
-  $("#step-title").style.animation = "";
-  if (!$("#select").hidden) uiBlip();
-  $("#step-description").textContent = wizardDescriptions[wizardStep - 1];
-  $("#step-progress").replaceChildren(
-    ...wizardLabels.map((name, i) => {
-      const li = document.createElement("li"),
-        button = document.createElement("button"),
-        number = document.createElement("span"),
-        label = document.createElement("span");
-      li.className = i + 1 < wizardStep ? "passed" : i + 1 === wizardStep ? "current" : "";
-      number.textContent = i + 1;
-      number.className = "step-number";
-      label.textContent = name;
-      button.append(number, label);
-      button.dataset.step = i + 1;
-      button.disabled = !canVisitStep(i+1,maxReachedStep);
-      button.setAttribute(
-        "aria-label",
-        `${i + 1}단계 ${name}${button.disabled ? " · 이전 단계를 먼저 완료하세요" : ""}`,
-      );
-      if (i + 1 === wizardStep) button.setAttribute("aria-current", "step");
-      button.onclick = () => showWizardStep(i + 1);
-      li.append(button);
-      return li;
-    }),
-  );
-  if (wizardStep === 3) renderDifficulties();
+// One lobby: every setting has a usable default and can be changed in any order.
+const room=createRoom($('#drive-room'),()=>({
+  step:roomTab,course:selectedCourse,level:difficulty,car,bundle:courseBundle,filter:courseFilter,
+  current:[selectedCourse,car,difficulty][roomTab-1],
+  items:roomTab===1?visibleCourses():roomTab===2?VEHICLES:DIFFICULTIES,
+  ready:!!(courseBundle&&regionReady),busy,view:garageView,error:roomError
+}),{
+  step:showRoomTab,
+  back:returnToTitle,help:openManual,rank:()=>openRanking(selectedCourse,difficulty),
+  rotate:dx=>{if(garageView==='exterior')garageYaw=(garageYaw??-.23)+dx},
+  view:v=>{garageView=v;document.body.dataset.garageView=v;room.render()},
+  filter:b=>{if(busy)return;b.click();room.render()},
+  pick:item=>{
+    if(busy)return;
+    uiBlip();
+    if(roomTab===1)chooseCourse(item);
+    else if(roomTab===2){car=item;driver?.setCar(car);updateRoom()}
+    else{
+      difficulty=item;
+      try{localStorage.setItem('drive-difficulty',item.id)}catch{}
+      if(courseBundle)prepareCourseWorld();
+      updateRoom();
+    }
+  },
+  launch:()=>{if(!busy&&courseBundle)startCourse()}
+});
+function showRoomTab(step,focus=true){
+  if(busy)return;
+  roomTab=Math.max(1,Math.min(3,step));
+  $('#drive-room').dataset.step=roomTab;
+  if(roomTab===2)garageYaw=undefined;
+  if(!$('#drive-room').hidden)uiBlip();
   document.body.dataset.garageView=garageView;
-  updateWizard();
-  drawOverview();
-  if(wizardStep===1)requestAnimationFrame(()=>document.querySelector(`[data-course="${selectedCourse?.id}"]`)?.scrollIntoView({behavior:'instant',block:'nearest',inline:'nearest'}));
-  if(wizardStep===2)revealSelectedVehicle();
-  if (focus) {
-    $("#step-title").focus({ preventScroll: true });
-    $("#select").scrollTo({ top: 0, behavior: "instant" });
-  }
+  updateRoom();
+  if(focus)$("#room-go").focus({preventScroll:true});
 }
-function revealSelectedVehicle(){
-  requestAnimationFrame(()=>{
-    if(!$('#select').hidden&&wizardStep===2)
-      $('#vehicles .selected')?.scrollIntoView({behavior:'instant',block:'nearest',inline:'center'});
-  });
+function updateRoom() {
+  if(!$("#drive-room").hidden)room.render();
 }
-window.addEventListener('resize',revealSelectedVehicle);
-function updateWizard() {
-  for (const b of document.querySelectorAll("#step-progress button"))
-    b.disabled = Number(b.dataset.step) > maxReachedStep;
-  const labels = [
-    selectedCourse?.name,
-    car.name,
-    difficulty.description,
-    "안전하게 출발하세요",
-  ];
-  $("#step-selection").textContent = labels[wizardStep - 1] || "선택해 주세요";
-  $("#step-back").textContent = wizardStep === 1 ? "← 타이틀" : "← 이전";
-  $('#drive-now').disabled=!regionReady||busy||!selectedCourse||!courseBundle;
-  $('#drive-now').hidden=wizardStep===4;
-  $("#step-next").hidden = wizardStep === 4;
-  $('#step-next-label').textContent = `${wizardLabels[wizardStep] || "출발"} →`;
-  $("#step-next").disabled =
-    !regionReady || busy || !selectedCourse || !courseBundle;
-  $('#garage-name').textContent=car.english;
-  $('#garage-brand').textContent=`${car.brand||'KL'} / RIGHT-HAND DRIVE`;
-  $('#garage-description').textContent=car.description;
-  $('#garage-specs').innerHTML=[['차폭',car.width.toFixed(3).replace(/0$/,'')+' m'],['회전 반경',car.turningRadius.toFixed(1)+' m'],['시점',car.bodyType]].map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
-  $("#departure-name").textContent = departure?.name || "출발지를 선택하세요";
-  $("#drive-summary").textContent = `${car.name} · ${difficulty.name} · ${difficulty.description}`;
-  $("#review-course-title").textContent=selectedCourse?.name||'';
-  $("#review-course-meta").textContent=selectedCourse?`${courseLocation(selectedCourse)} · ${stars(selectedCourse)} · 예상 ${courseTime(selectedCourse)} · 주차 포함`:'';
-}
-$("#step-back").onclick = () => (wizardStep === 1 ? returnToTitle() : showWizardStep(wizardStep - 1));
-$('#drive-now').onclick=()=>startCourse();
-$("#step-next").onclick = () => {
-  if (!$("#step-next").disabled) {
-    maxReachedStep = Math.max(maxReachedStep, wizardStep + 1);
-    showWizardStep(wizardStep + 1);
-  }
-};
 function cancelDrivePreparation() {
   driveAttempt++;
   driveAbort?.abort();
@@ -1196,50 +1062,12 @@ $("#prepare-cancel").onclick = () => {
   cancelDrivePreparation();
   $("#trip-status").textContent = "준비를 취소했습니다. 코스를 바꾸거나 다시 시작할 수 있습니다.";
 };
-function renderDifficulties() {
-  $("#difficulties").replaceChildren(
-    ...DIFFICULTIES.map((d, index) => {
-      const b = document.createElement("button");
-      b.className = `difficulty-card${difficulty.id === d.id ? " selected" : ""}`;
-      b.dataset.difficulty = d.id;
-      b.setAttribute("aria-pressed", String(difficulty.id === d.id));
-      const visual = document.createElement("div");
-      visual.className = "traffic-visual";
-      for (let i = 0; i < [3, 9, 15][index]; i++) {
-        const dot = document.createElement("i");
-        dot.style.setProperty("--i", i);
-        dot.style.setProperty("--lane", i % 3);
-        dot.style.setProperty("--row", Math.floor(i / 3));
-        visual.append(dot);
-      }
-      const title = document.createElement("strong");
-      title.textContent = d.name;
-      const description = document.createElement("p");
-      description.textContent = d.description;
-      const help = document.createElement("span");
-      help.textContent = ["처음이라면 천천히", "차간 간격과 신호 확인", "혼잡한 도심 주행 연습"][index];
-      const level=document.createElement('small');level.className='traffic-level';level.textContent=`TRAFFIC ${String(index+1).padStart(2,'0')}`;
-      const count=document.createElement('b');count.className='traffic-count';count.textContent=`${d.cars}대`;
-      b.append(level,visual,title,count,description,help);
-      b.onclick = () => {
-        difficulty = d;
-        try {
-          localStorage.setItem("drive-difficulty", d.id);
-        } catch {}
-        renderDifficulties();
-        updateWizard();
-      };
-      return b;
-    }),
-  );
-}
-
 function updateStart() {
-  if(selectedCourse){$("#start").disabled=busy||!courseBundle;updateWizard();return;}
+  if(selectedCourse){$("#start").disabled=busy||!courseBundle;updateRoom();return;}
   $("#start").disabled =
     busy || !departure || !selected || selected.resolved === false || selected.id === departure.id;
   if (selected?.id === departure?.id) $("#trip-status").textContent = "출발지와 다른 목적지를 선택해 주세요.";
-  updateWizard();
+  updateRoom();
 }
 $("#departure").onchange = () => {
   departure = [...documentPois, ...allPois].find((p) => p.id === $("#departure").value);
@@ -1569,7 +1397,7 @@ $("#start").onclick = async () => {
     $("#hud").hidden = false;
     $("#hint").hidden = false;
     $("#menu").hidden = false;
-    $("#select").hidden = true;
+    $("#drive-room").hidden = true;
     $("#result").hidden = true;
     $("#splash").hidden = true;
     setTitle(false);
@@ -1634,7 +1462,7 @@ $("#menu").onclick = () => {
   paused = false;
   keys.clear();
   speed = 0;
-  $("#select").hidden = false;
+  $("#drive-room").hidden = false;
   $("#nav").hidden = true;
   $("#hud").hidden = true;
   $("#hint").hidden = true;
@@ -1642,8 +1470,7 @@ $("#menu").onclick = () => {
   $("#result").hidden = true;
   document.body.classList.remove("driving");
   document.body.classList.add("in-menu");
-  maxReachedStep = 4;
-  showWizardStep(1);
+  showRoomTab(1);
   drawOverview();
 };
 window.addEventListener("keydown", (e) => {
@@ -2350,7 +2177,19 @@ $("#map-picker-choose").onclick = () => {
 // ---------- Title screen: attract mode, then a keyboard-driven menu ----------
 const menuItems = () => [...document.querySelectorAll("#title-menu .menu-item")];
 let menuIndex = 0;
+function cycleTitleCar(direction){
+  car=VEHICLES[(VEHICLES.indexOf(car)+direction+VEHICLES.length)%VEHICLES.length];
+  if(driver?.car)driver.setCar(car);
+  $('#title-model').textContent='KL   /   '+car.english;
+  uiBlip();
+}
+for(const [key,direction] of [['prev',-1],['next',1]]){
+  const button=$('#title-'+key);
+  button.setAttribute('aria-label',raceText(direction<0?'이전 차량':'다음 차량',direction<0?'Previous car':'Next car'));
+  button.onclick=()=>cycleTitleCar(direction);
+}
 function setTitle(on) {
+  $('#title-model').textContent='KL   /   '+car.english;
   document.body.classList.toggle("on-title", on);
   if (on) document.body.classList.remove("in-menu");
   if (on) {
@@ -2405,60 +2244,51 @@ window.addEventListener("keydown", (e) => {
   if(e.key==="Enter"&&e.target===document.body){
     e.preventDefault();menuItems()[menuIndex].click();return;
   }
-  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+  if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();cycleTitleCar(e.key==="ArrowLeft"?-1:1);return}
+  if (["ArrowDown","ArrowUp"].includes(e.key)) {
     e.preventDefault();
     uiBlip();
-    focusMenu(menuIndex + (e.key === "ArrowDown" ? 1 : -1));
+    focusMenu(menuIndex + (["ArrowDown","ArrowRight"].includes(e.key) ? 1 : -1));
   } else if (e.key === "Escape") {
     setTitle(true);
   }
 });
-// Setup flow keys: Enter = next, Esc = back (title from step 1).
-window.addEventListener("keydown", (e) => {
-  if (document.querySelector("dialog[open]") || $("#select").hidden || active || document.querySelector(".game-dialog:not([hidden])")) return;
-  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
-  if (e.key === "Enter" && (e.target === document.body||e.target.id==="step-title")) {
-    e.preventDefault();
-    if (wizardStep === 4) $("#start").click();
-    else if (!$("#step-next").disabled) $("#step-next").click();
-  } else if (e.key === "Escape") {
-    e.preventDefault();
-    if (wizardStep > 1) $("#step-back").click();
-    else returnToTitle();
-  }
+// Direction keys change the highlighted item. Tab works normally on every control.
+window.addEventListener('keydown',e=>{
+  if($('#drive-room').hidden||active||busy||document.querySelector('dialog[open],.game-dialog:not([hidden])'))return;
+  if(e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==='Escape'){e.preventDefault();returnToTitle()}
+  else if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();room.move(e.key==='ArrowRight'?1:-1)}
+  else if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();showRoomTab(1+(roomTab+(e.key==='ArrowDown'?0:1))%3)}
+  else if(e.key==='Enter'&&(e.target===document.body||e.target.closest('[data-room]'))){e.preventDefault();$('#room-go').click()}
 });
-function openWizard() {
+function openDriveRoom() {
   intro = false;
   setTitle(false);
   document.body.classList.add("in-menu");
   $("#splash").hidden = true;
-  $("#select").hidden = false;
-  $("#select").classList.remove("from-title");
-  void $("#select").offsetWidth;
-  $("#select").classList.add("from-title");
+  $("#drive-room").hidden = false;
   document.body.classList.remove("driving");
 }
 $("#play").onclick = () => {
-  openWizard();
-  showWizardStep(1);
+  openDriveRoom();
+  showRoomTab(1);
 };
 // Quick drive: the short Motobu village route to the Hanasaki parking area.
-$("#view-rank").onclick=()=>openRanking(selectedCourse,difficulty);
+
 $("#quick-play").onclick = async () => {
   if (!regionReady || !courses.length) {
     $("#menu-hint").textContent = "지도를 불러오는 중입니다. 잠시 후 다시 선택해 주세요.";
     return;
   }
-  openWizard();
+  openDriveRoom();
   await chooseCourse(courses.find(c=>c.id==='motobu-first'));
-  maxReachedStep = 4;
-  showWizardStep(4);
-  $("#start").click();
+  if(courseBundle)startCourse();
 };
 $("#title-view").onclick = () => showViewSettings();
 $("#title-sources").onclick = () => ($("#sources").hidden = false);
 setTitle(true);
-$("#back-title").onclick = returnToTitle;
+
 $("#pause-title").onclick = returnToTitle;
 function returnToTitle() {
   exitRace();
@@ -2469,7 +2299,7 @@ function returnToTitle() {
   keys.clear();
   $("#splash").hidden = false;
   setTitle(true);
-  $("#select").hidden = true;
+  $("#drive-room").hidden = true;
   $("#hint").hidden = true;
   $("#hud").hidden = true;
   $("#nav").hidden = true;
@@ -2490,7 +2320,7 @@ function openManual() {
   $("#pause-menu").hidden = true;
   $("#help").hidden = false;
 }
-for (const id of ["#help-open", "#splash-help", "#pause-manual", "#setup-help"]) $(id).onclick = openManual;
+for (const id of ["#help-open", "#splash-help", "#pause-manual"]) $(id).onclick = openManual;
 $("#help-close").onclick = () => {
   $("#help").hidden = true;
   if (active) {
@@ -2576,7 +2406,7 @@ $("#view-close").onclick = () => {
     $("#pause-menu").hidden = !paused;
   }
 };
-$("#sources-open").onclick = () => ($("#sources").hidden = false);
+
 $("#sources-close").onclick = () => ($("#sources").hidden = true);
 $("#resume").onclick = () => {
   paused = false;
@@ -2914,26 +2744,26 @@ function frameBody(t) {
   } else if (driver && features.length) {
     sound.update(dt, { running: false });
     simulationTime += dt;
-    // On the title screen the parked car is not an obstacle for traffic.
-    traffic?.tick(dt, simulationTime, { x: 1e9, y: 1e9, heading: 0, speed: 0 });
+    // Frame the car inside the course, with road behind the bumper for the chase camera.
+    // Keep the actual spawn untouched and leave the preview car space in the traffic.
+    const onRoad=!$('#drive-room').hidden&&roomTab!==2&&courseWorld?.preview&&route.length>1;
+    const preview=onRoad?courseWorld.preview:{...pos,heading};
+    traffic?.tick(dt,simulationTime,onRoad?{...preview,length:car.length,width:car.width,speed:0}:{x:1e9,y:1e9,heading:0,speed:0});
     driver.render({
       intro: true,
-      menuStep:$('#select').hidden?0:wizardStep,garageView,
+      menuStep:$('#drive-room').hidden?0:roomTab,garageView,garageYaw,
       speed:0,gear:1,steer:0,dt,navInfo,drawNavigation:drawMap,
-      position: pos,
-      heading,
-      time: simulationTime,
-      traffic: race?race.cars(pos):traffic?.cars || [],
+      position:preview,
+      heading:preview.heading,
+      time:simulationTime,
+      traffic:onRoad?(traffic?.cars||[]).filter(v=>distance(v,preview)>5):[],
     });
   }
 }
-new ResizeObserver(() => {
-  if (!$("#select").hidden && wizardStep === 4) drawOverview();
-}).observe(overview);
 new ResizeObserver(drawIntroMap).observe($("#intro-map"));
 renderRegions();
-renderVehicles();
-loadCourses().catch(error=>{$('#loading').textContent='코스 자료를 불러오지 못했습니다. '+error.message;});
+loadCourses().catch(error=>{
+  roomError=raceText('코스 자료를 불러오지 못했습니다. 새로고침해 주세요.','Unable to load courses. Reload the page.');
+  $('#intro-status').textContent=roomError;updateRoom();
+});
 requestAnimationFrame(frame);
-
-new ResizeObserver(()=>{if(selectedCourse)drawCourseMap($('#course-feature-map'),selectedCourse,courseBundle,{presentation:true});}).observe($('#course-feature-map'));
