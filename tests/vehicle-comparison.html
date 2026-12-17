@@ -9,7 +9,7 @@ r.setSize(480,280);
 r.toneMapping=T.ACESFilmicToneMapping;
 r.shadowMap.enabled=true;
 r.shadowMap.type=T.PCFSoftShadowMap;
-for(const [i,id] of ['prius','alphard','i30','cx5'].entries()){
+for(const [i,id] of ['prius','alphard','i30','trail'].entries()){
   for(const [j,yaw] of [-.72,-.12,.85,2.21].entries()){
     stage.render(r,{id},0,480,280,{centered:true,yaw});
     c.drawImage(r.domElement,j*480,i*280);

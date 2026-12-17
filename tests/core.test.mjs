@@ -141,14 +141,14 @@ test("remaining distance follows winding roads instead of the straight-line dist
   assert.equal(p.distance, 5);
   assert.equal(p.travelled, 40);
 });
-test("four vehicles retain generation-specific sizes and reproduce the specified turning radius", () => {
+test("four vehicles retain distinct KL body sizes and reproduce the specified turning radius", () => {
   assert.deepEqual(
     VEHICLES.map((v) => [v.length, v.width, v.wheelbase]),
     [
       [4.6, 1.78, 2.75],
       [4.995, 1.85, 3],
       [4.34, 1.795, 2.65],
-      [4.69, 1.86, 2.815],
+      [4.54, 1.84, 2.68],
     ],
   );
   for (const v of VEHICLES) {

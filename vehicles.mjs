@@ -1,12 +1,10 @@
-// Dimensions and turning radii use the generation-specific manufacturer
-// references below. Trim details and rental availability vary by operator.
-// The camera, suspension and pedal response are estimates.
+// Fictional KL cars. IDs of the first three rigs are preserved for compatibility.
 export const VEHICLES = [
   {
     id: "prius",
-    name: "토요타 프리우스",
-    english: "PRIUS",
-    trim: "5세대 Z · 2WD · 19인치",
+    name: "KL 리프트 46",
+    english: "LIFT 46", brand:"KL",
+    trim: "HEV · 2WD · 19인치",
     length: 4.6,
     width: 1.78,
     height: 1.43,
@@ -19,14 +17,12 @@ export const VEHICLES = [
     dashboard: "top-meter",
     bodyType: "승용차", choiceHint: "낮은 시점 · 가벼운 차체",
     description: "낮은 운전 자세, 운전대 위 계기판. 골목에서 차폭 감각을 익히세요.",
-    specification: "https://toyota.jp/ucar/catalog/brand-TOYOTA/car-PRIUS/202607/10163992/",
-    interior: "https://toyota.jp/prius/usability/",
   },
   {
     id: "alphard",
-    name: "토요타 알파드",
-    english: "ALPHARD",
-    trim: "4세대 Z · HEV 2WD · 18인치",
+    name: "KL 밴 50",
+    english: "VAN 50", brand:"KL",
+    trim: "HEV 2WD · 18인치",
     length: 4.995,
     width: 1.85,
     height: 1.935,
@@ -39,32 +35,24 @@ export const VEHICLES = [
     dashboard: "wide",
     bodyType: "승합차", choiceHint: "높은 시점 · 넓은 차체",
     description: "높은 운전 자세, 넉넉한 실내. 큰 차체와 회전 반경을 익히세요.",
-    specification: "https://toyota.jp/pages/contents/alphard/004_p_001/pdf/alphard_spec_202606.pdf",
-    interior: "https://toyota.jp/alphard/usability/",
   },
   {
-    id: "i30", name: "현대 i30", english: "i30", brand: "HYUNDAI",
-    trim: "N Line · 호주형 · 18인치",
+    id: "i30", name: "KL 해치 43", english: "HATCH 43", brand: "KL",
+    trim: "터보 · 2WD · 18인치",
     length: 4.34, width: 1.795, height: 1.453, wheelbase: 2.65,
     frontTrack: 1.555, turningRadius: 5.3, eyeHeight: 1.12,
     acceleration: 2.4, braking: 7.5, dashboard: "driver-meter",
-    bodyType: "해치백", choiceHint: "호주 렌터카 · 짧고 경쾌한 차체",
+    bodyType: "해치백", choiceHint: "짧고 경쾌한 차체",
     description: "짧은 차체와 운전석 계기판. 호주의 도심 골목에서 좌측통행 감각을 익혀보세요.",
-    specification: "https://www.hyundai.com/content/dam/hyundai/au/en/models/i30/docs/Specification_Sheet_i30N_Line.pdf",
-    interior: "https://www.hyundai.com/worldwide/en/cars/i30/design",
-    rentalSource: "https://images.hertz.com/pdfs/Asia_Hertz_Australia_Driving_Guide_KR.pdf",
   },
   {
-    id: "cx5", name: "마쓰다 CX-5", english: "CX-5", brand: "MAZDA",
-    trim: "3세대 Takami · AWD · 19인치",
-    length: 4.69, width: 1.86, height: 1.695, wheelbase: 2.815,
-    frontTrack: 1.605, turningRadius: 5.6, eyeHeight: 1.33,
-    acceleration: 2.55, braking: 7.2, dashboard: "driver-meter",
-    bodyType: "SUV", choiceHint: "뉴질랜드 렌터카 · 높은 시점",
-    description: "높은 운전 자세와 곡선형 대시보드. 뉴질랜드의 언덕과 해안길에서 SUV의 차폭을 익혀보세요.",
-    specification: "https://res.cloudinary.com/dllcelqe3/image/upload/v1787009302/mazda-nz-payload-prod/CX5N%20CX-5%20Brochure%20Jul%2026_MZ4900806.pdf",
-    interior: "https://www.mazda.co.nz/cars/cx-5",
-    rentalSource: "https://christchurchcarrent.co.nz/fleet/mazda-cx-5-skyactiv/",
+    id: "trail", name: "KL 트레일 45", english: "TRAIL 45", brand: "KL",
+    trim: "터보 · 2WD · 17인치",
+    length: 4.54, width: 1.84, height: 1.66, wheelbase: 2.68,
+    frontTrack: 1.58, turningRadius: 5.85, eyeHeight: 1.32,
+    acceleration: 2.68, braking: 7.3, dashboard: "driver-meter",
+    bodyType: "SUV", choiceHint: "중형 SUV · 높은 시점",
+    description: "높은 시점과 넓은 차폭. 굽은 산길에서 회전 반경을 익혀보세요.",
   },
 ];
 
@@ -112,9 +100,9 @@ export function integrateVehicle(state, input, car, dt) {
   // Keyboard input is a steering request, not an instant wheel angle. The
   // low-speed limit follows each car's dimensions; the high-speed envelope is
   // a beginner driving aid, not a claim about measured steering feel.
-  const limit = Math.min(steeringLimit(car), Math.atan((3.3 * car.wheelbase) / (state.speed ** 2 + 1)));
+  const limit = Math.min(steeringLimit(car), Math.atan(((input.racing ? 7.6 : 3.3) * car.wheelbase) / (state.speed ** 2 + 1)));
   const target = input.steer ? input.steer * limit : state.speed < 0.2 ? state.steer : 0;
-  const rate = input.steer ? 0.3 : 0.43;
+  const rate = input.racing ? .58 : input.steer ? 0.3 : 0.43;
   const steer = state.steer + Math.max(-dt * rate, Math.min(dt * rate, target - state.steer));
   const cap = state.gear < 0 ? REVERSE_LIMIT : TOP_SPEED;
   const speed = Math.max(0, Math.min(cap, state.speed + longitudinal(state.speed, state.gear, input, car) * dt));

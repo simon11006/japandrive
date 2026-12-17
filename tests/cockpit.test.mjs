@@ -62,5 +62,5 @@ for (const car of VEHICLES)
         parent.getObjectByName("integrated-climate-controls"),
         "Alphard climate controls are below the map in the same centre panel",
       );
-    else {assert.ok(parent.getObjectByName(car.id==="cx5"?"touch-climate":"physical-climate-controls"));assert.ok(parent.getObjectByName(car.id+"-center-stack"));}
+    else {assert.ok(parent.getObjectByName(car.id==="trail"?"touch-climate":"physical-climate-controls"));assert.ok(parent.getObjectByName(car.id+"-center-stack"));}
   });

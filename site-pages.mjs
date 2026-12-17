@@ -22,7 +22,7 @@ const COPY = {
   ko: {
     title: "KEEP LEFT | 좌측통행 운전 연습과 무료 레이싱 게임",
     description:
-      "일본·호주·뉴질랜드 19개 코스에서 좌측통행과 주차를 연습하세요. 라스트 파킹에서는 도심 야경, 해안, 숲길을 달리며 AI 고스트 9대와 경쟁합니다. 설치 없이 즐기는 무료 웹게임.",
+      "일본·호주·뉴질랜드 19개 코스에서 좌측통행과 주차를 연습하세요. 에이펙스 스프린트에서는 도심 야경, 해안, 숲길을 달리며 AI 고스트 9대와 경쟁합니다. 설치 없이 즐기는 무료 웹게임.",
     eyebrow: "좌측통행 운전 연습",
     headline: "낯선 길도,<br><em>왼쪽으로.</em>",
     lede: "복잡한 도시부터 조용한 해안 마을까지.<br>한 번에 10분 이내, 새로운 길에 익숙해지는 드라이브.",
@@ -50,7 +50,7 @@ const COPY = {
       [
         "02",
         "네 차량, 다른 시야",
-        "프리우스·알파드·현대 i30·마쓰다 CX-5의 차폭과 눈높이 차이를 느껴 보세요. 사이드미러와 후방카메라로 주차를 마무리합니다.",
+        "승용차·승합차·해치백·SUV의 차폭과 눈높이 차이를 느껴 보세요. 사이드미러와 후방카메라로 주차를 마무리합니다.",
       ],
       [
         "03",
@@ -58,8 +58,8 @@ const COPY = {
         "한산·보통·혼잡 중 교통량을 고르세요. 안전운전 점수를 쌓고 완료 후 잘한 점과 개선할 점을 확인합니다.",
       ],
     ],
-    raceTitle:"주차까지 끝내야 결승!",
-    raceCopy:"네온 시티의 빌딩 사이, 블루 코스트의 해안 고속도로, 파인 리지의 산길에서 약 2분 30초~3분 30초간 펼쳐지는 라스트 파킹. 가상 폐쇄 코스에서 AI 고스트 9대와 기록을 겨루세요. 초록색 P 안에 차 전체를 넣고 1초간 멈추면 순위가 확정됩니다.",
+    raceTitle:"결승선을 먼저 통과하세요!",
+    raceCopy:"네온 시티의 빌딩 사이, 블루 코스트의 해안 고속도로, 파인 리지의 산길에서 약 2분 30초~3분 30초간 펼쳐지는 에이펙스 스프린트. 가상 폐쇄 코스에서 AI 고스트 9대와 기록을 겨루세요. 앞차 뒤에서 속도를 높이고 청록색 부스트를 밟으세요. 결승선 통과 즉시 기록이 확정됩니다.",
     racePlay:"레이싱 게임 시작",
     devices: "키보드로도. 터치로도.",
     deviceText:
@@ -129,7 +129,7 @@ const COPY = {
       [
         "02",
         "Four cars. Different perspectives.",
-        "Try the Prius, Alphard, Hyundai i30 and Mazda CX-5 to experience different widths and eye heights. Use the door mirrors and reversing camera to park.",
+        "Try the four fictional KL cars to experience different widths and eye heights. Use the door mirrors and reversing camera to park.",
       ],
       [
         "03",
@@ -137,8 +137,8 @@ const COPY = {
         "Choose light, normal or busy traffic. Earn points for safe driving and review your strengths and areas to improve.",
       ],
     ],
-    raceTitle:"Park to finish!",
-    raceCopy:"Race nine AI ghosts through Neon City, along Blue Coast or around Pine Ridge. Each fictional closed track takes about 2½ to 3½ minutes. Stop fully inside the green parking bay for one second to lock in your time.",
+    raceTitle:"First across the line!",
+    raceCopy:"Race nine AI ghosts through Neon City, along Blue Coast or around Pine Ridge. Each fictional closed track takes about 2½ to 3½ minutes. Draft behind rivals and hit cyan boosts. Your time locks in as you cross the finish line.",
     racePlay:"Start racing",
     devices: "Keys or touch. Your choice.",
     deviceText:
@@ -272,7 +272,7 @@ export function renderLanding({
 <a class="skip-link" href="#courses">${c.browse}</a><header class="site-header"><a class="wordmark" href="./">KEEP LEFT<span>DRIVING EXPERIENCE</span></a><nav aria-label="${c.lang}"><a href="../ko/" lang="ko" ${lang === "ko" ? 'aria-current="page"' : ""}>한국어</a><a href="../en/" lang="en" ${lang === "en" ? 'aria-current="page"' : ""}>English</a><a class="nav-play" href="${play}">${c.back} ↗</a></nav></header>
 <main><section class="landing-hero"><img class="hero-shot" src="../screenshots/drive-world-014.jpg" width="1440" height="900" alt="${e(c.image)}" fetchpriority="high"><div class="hero-shade"></div><div class="hero-copy"><p class="eyebrow">${c.eyebrow}</p><h1>${c.headline}</h1><p class="lede">${c.lede}</p><div class="hero-actions"><a class="cta" href="${play}">${c.play} <span>→</span></a><a class="quiet-link" href="#courses">${c.browse} ↓</a></div><small class="beta"><i></i>${c.beta}</small></div><div class="hero-caption">IN-GAME FOOTAGE / KEEP LEFT</div></section>
 <div class="quick-facts"><div><strong>03</strong><span>${c.countries}</span></div><div><strong>${courses.length}</strong><span>${c.courses}</span></div><div><strong>10</strong><span>${c.minutes}</span></div><div class="fact-note">JAPAN / AUSTRALIA / NEW ZEALAND</div></div>
-<section class="section racing-intro"><p class="eyebrow">LAST PARKING　/　TIME ATTACK</p><h2>${c.raceTitle}</h2><p>${c.raceCopy}</p><a class="cta" href="${play}&amp;mode=race">${c.racePlay} →</a></section>
+<section class="section racing-intro"><p class="eyebrow">APEX SPRINT　/　TIME ATTACK</p><h2>${c.raceTitle}</h2><p>${c.raceCopy}</p><a class="cta" href="${play}&amp;mode=race">${c.racePlay} →</a></section>
 <section id="courses" class="section courses-section"><div class="section-heading"><div><p class="eyebrow">CHOOSE YOUR DRIVE</p><h2>${c.choose}</h2><p>${c.chooseText}</p></div><span class="course-count">${c.courseCount(courses.length)}</span></div><div class="road-grid">${cards}</div></section>
 <section class="section experience"><p class="eyebrow">THE DRIVE</p><h2>${c.featuresTitle}</h2><div class="feature-grid">${c.features.map(([n, title, body]) => `<article><span class="feature-number">${n}</span><h3>${title}</h3><p>${body}</p></article>`).join("")}</div></section>
 <section class="section details-section"><div><p class="eyebrow">PLAY YOUR WAY</p><h2>${c.devices}</h2><p>${c.deviceText}</p><div class="key-art" aria-hidden="true"><span>←</span><span>↑<br>↓</span><span>→</span><b>C</b><b>V</b></div></div><div class="scope"><h3>${c.scopeTitle}</h3><p>${c.scopeText}</p><p>${c.scopeNote}</p></div></section>

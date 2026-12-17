@@ -142,7 +142,7 @@ for (const spec of VEHICLES) {
         spec.id === "prius" ? "prius-rear-band" : spec.id === "alphard" ? "rear-black-garnish" : spec.id+"-tail-lamp",
       y = spec.id === "prius" ? 1.03 : spec.id === "i30" ? 1.015 : 1.15;
     const hit = new T.Raycaster(
-      new T.Vector3(["i30","cx5"].includes(spec.id) ? .58 : .15, y, 4),
+      new T.Vector3(["i30","trail"].includes(spec.id) ? .58 : .15, y, 4),
       new T.Vector3(0, 0, -1),
     ).intersectObject(car, true)[0];
     assert.equal(hit?.object.name, name);

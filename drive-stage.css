@@ -282,3 +282,48 @@ body.on-title .title-tagline{white-space:nowrap;letter-spacing:.06em}
  #ranking.timed .rank-score{flex-direction:row;gap:10px}
  #ranking.timed .rank-score b{font-size:28px}
 }
+
+/* Live chase camera above the starting grid. */
+body:has(#race-select[open]) #splash{visibility:hidden}
+#race-select::backdrop{background:transparent}
+#race-select{background:linear-gradient(90deg,#03091ad9,transparent 73%),linear-gradient(0deg,#030819ee,transparent 38%)}
+#race-select .race-inner{width:100%;min-height:100%;padding:clamp(14px,5vh,54px) 5vw 3vh;display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box}
+#race-back{position:absolute;right:5vw;top:4vh;background:#050c23aa;padding:10px 18px}
+#race-select h1{font-size:clamp(28px,6.8vw,100px);margin:2vh 0 0}
+#race-select h1 i{color:var(--accent)}
+.sprint-info{margin:3vh 0 auto;display:grid;gap:7px;text-shadow:0 3px 14px black}
+#race-feature{font-size:clamp(24px,3.4vw,60px);font-weight:950;letter-spacing:-.055em}
+#race-spec{font-size:clamp(12px,1.1vw,18px);font-weight:bold}
+#race-select #race-tracks{display:flex;gap:6px;margin-top:14px;width:min(630px,95%);transform:skew(-7deg)}
+#race-select #race-tracks button{display:block;flex:1;padding:12px 3px;text-align:center;background:#071123d9;color:white;min-height:46px}
+#race-select #race-tracks button[aria-pressed=true]{background:var(--accent);color:#061129;transform:translateY(-4px)}
+#race-select #race-tracks :is(canvas,b,span),#race-select #race-tracks button::before{display:none}
+#race-select #race-tracks strong{display:block;margin:0;font-size:clamp(13px,1.35vw,21px)}
+#race-select .race-bar{width:100%;margin-top:14px}
+#race-select #race-intro{margin:12px 0 0;color:#e6efff;text-shadow:0 1px 3px black}
+#race-call.braking{color:white;background:#c83b20eb}
+#race-select #race-launch{box-shadow:0 0 32px #ccff4433}
+#select.game-ui .wizard-controls{border:none;border-radius:0;box-shadow:none;background:linear-gradient(0deg,#061123e8,transparent)}
+#select.game-ui #drive-now{border:none;background:#eaffff18;color:#dbff7b;white-space:nowrap;font-weight:850;padding:10px 14px;min-height:42px}
+#select.game-ui #drive-now:hover{background:#eaffff30}
+#select.game-ui[data-step="1"]{background:linear-gradient(105deg,#061126ed,transparent 94%),linear-gradient(0deg,#071122b8,transparent)}
+body.on-title .title-menu .secondary{background:transparent;box-shadow:none}
+body.on-title .title-menu .menu-item:not(.secondary){min-height:clamp(46px,7.8vh,72px);letter-spacing:-.035em}
+body.on-title #race-play:not(.active,:hover,:focus-visible){background:linear-gradient(110deg,#fd4143,#bd2165b8)}
+@media(max-width:760px),(max-height:540px){
+ #select.game-ui .wizard-controls{display:flex;gap:7px;padding:6px 0}
+ #select.game-ui .selection-summary{display:none}
+ #select.game-ui #drive-now{font-size:12px;padding:5px 9px}
+ #select.game-ui .wizard-controls #step-next{flex:1;min-width:0}
+ #race-select #race-tracks{width:100%}
+ #race-select #race-intro{font-size:11px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #race-select h1{margin:0;font-size:26px}
+ #race-select .sprint-info{margin-top:6px;gap:0}
+ #race-select #race-tracks{width:55%}
+ #race-select #race-tracks button{padding:4px;min-height:34px}
+ #race-select .race-bar{margin-top:6px}
+ #race-select #race-intro{margin:4px 0}
+ body.on-title .title-menu .menu-item:not(.secondary){min-height:34px}
+}

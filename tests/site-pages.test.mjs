@@ -99,7 +99,7 @@ test('search pages expose both game modes and the sitemap includes the game',()=
   for(const lang of ['ko','en']){
     const html=renderLanding({lang,courses,siteUrl});
     assert.ok(html.includes('href="../?lang='+lang+'&amp;mode=race"'));
-    assert.ok(html.includes('LAST PARKING'));
+    assert.ok(html.includes('APEX SPRINT'));
     assert.ok(html.includes('Driving simulation'));
     assert.ok(html.includes('Racing'));
   }

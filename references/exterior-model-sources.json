@@ -1,6 +1,6 @@
 {
-  "reviewed": "2026-12-16",
-  "method": "Toyota, Hyundai and Mazda official photographs were visually inspected before editing original Three.js geometry. No third-party photograph is redistributed or used as a vehicle skin. Dimensions and wheel sizes match vehicles.mjs; curves, trim, colours, driver eye points and simplified cabins are estimates, not OEM CAD. Rental references demonstrate fleet examples, not a most-rented ranking. Overseas left-hand-drive cabin photographs are interpreted as right-hand-drive layouts.",
+  "reviewed": "2026-12-17",
+  "method": "Original fictional KL vehicles. Real-world reference dimensions and public renders used for proportion and surface checks. No downloaded model, texture or OEM endorsement. First three internal IDs retained for compatibility.",
   "vehicles": [
     {
       "id": "prius",
@@ -44,23 +44,23 @@
       "sources": [
         "https://www.hyundai.com/au/en/cars/small-cars/i30",
         "https://www.hyundai.com/worldwide/en/cars/i30/design",
-        "https://www.hyundai.com/content/dam/hyundai/au/en/models/i30/docs/Specification_Sheet_i30N_Line.pdf"
+        "https://www.hyundai.com/content/dam/hyundai/au/en/models/i30/docs/Specification_Sheet_i30N_Line.pdf",
+        "https://www.renderhub.com/squir/hyundai-i30-hatchback-2021"
       ]
     },
     {
-      "id": "cx5",
-      "generation": "Third generation Takami AWD New Zealand",
+      "id": "trail",
+      "generation": "KL Trail 45, fictional midsize SUV",
       "features": [
-        "wing grille",
-        "MAZDA lettering and separate rear lamps",
-        "19-inch wheels",
-        "15.6-inch touchscreen"
+        "17 inch wheels",
+        "roof rails",
+        "wide horizontal grille"
       ],
       "sources": [
-        "https://www.mazda.co.nz/cars/cx-5",
-        "https://res.cloudinary.com/dllcelqe3/image/upload/v1787009302/mazda-nz-payload-prod/CX5N%20CX-5%20Brochure%20Jul%2026_MZ4900806.pdf"
+        "https://www.volkswagen.com.au/idhub/content/dam/onehub_pkw/importers/au/pdfs/showroom-brochures-live/Tiguan-eHybrid-MY26-Brochure.pdf",
+        "https://www.renderhub.com/zifir3d/volkswagen-tiguan-2024"
       ]
     }
   ],
-  "surfaceRevision": "0.15: shared roof/glass and cowl boundaries, attached mirror roots and spoilers, flush pane seals, broad side-glass reflections, wheel contact shadows and exact podium contact; two distinct non-Toyota vehicles with their own dimensions and cockpit layouts."
+  "surfaceRevision": "0.25: KL double-chevron badges, original front fascias, refined wheel arches, deck and side sampling."
 }

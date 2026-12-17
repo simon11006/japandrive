@@ -1196,8 +1196,8 @@ export class DriveRenderer {
       }
     };
     if (tall) {
-      gauge(mw * 0.21, mh * 0.56, 89, this.car.id==="i30"?"#ee5456":this.car.id==="cx5"?"#dadde4":"#55afe3");
-      gauge(mw * 0.79, mh * 0.56, 89, this.car.id==="i30"?"#ee5456":this.car.id==="cx5"?"#dadde4":"#55afe3");
+      gauge(mw * 0.21, mh * 0.56, 89, this.car.id==="i30"?"#ee5456":this.car.id==="trail"?"#dadde4":"#55afe3");
+      gauge(mw * 0.79, mh * 0.56, 89, this.car.id==="i30"?"#ee5456":this.car.id==="trail"?"#dadde4":"#55afe3");
       m.textAlign = "center";
       m.font = "16px Segoe UI";
       m.fillStyle = "#83aec5";
@@ -1251,7 +1251,7 @@ export class DriveRenderer {
           const brake = template.userData.lamps.includes(part.material),
             material = brake ? new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped:false }) : part.material.clone();
           if(this.course?.race){
-            material.transparent=true;material.opacity=.52;material.depthWrite=false;
+            material.transparent=true;material.opacity=.86;material.depthWrite=false;
           }
           const mesh = new THREE.InstancedMesh(part.geometry, material, 128);
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -1421,9 +1421,9 @@ export class DriveRenderer {
       // city buildings and leaves a wall behind the course picker.
       const center = this.local(state.position, 0.9),
         ahead = new THREE.Vector3(Math.sin(state.heading),0,-Math.cos(state.heading)),
-        eye = center.clone().addScaledVector(ahead,-9).add(new THREE.Vector3(0,5,0));
+        eye = center.clone().addScaledVector(ahead,state.preview?-7:-9).add(new THREE.Vector3(0,state.preview?2.1:5,0));
       this.introCamera.position.copy(eye);
-      this.introCamera.lookAt(center.clone().addScaledVector(ahead,26));
+      this.introCamera.lookAt(center.clone().addScaledVector(ahead,state.preview?13:26));
       this.sun.target.position.copy(center);
       this.sun.position.copy(center).addScaledVector(SUN_DIRECTION, 220);
       this.sky.position.copy(center);

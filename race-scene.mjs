@@ -2,7 +2,10 @@ import * as T from './vendor/three.module.js';
 import {trackPose} from './race.mjs';
 
 // Keep the road, the mirrors and the reverse camera in the same 3D world.
-export function decorateRace(view,{route,def}){
+export function decorateRace(view,{route,def,bends,pads}){
+  const extent=route.map(p=>p.x);
+  // No hill can reach the road even across hairpins or after rotation.
+  const clearX=[Math.min(...extent)-def.width/2-45,Math.max(...extent)+def.width/2+45];
   const group=view.environmentGroup,night=def.id==='neon',sea=def.id==='blue';
   const batches=new Map(),dummy=new T.Object3D();
   const place=(type,p,height,w,h,l,tint,tilt=0)=>{
@@ -56,7 +59,7 @@ export function decorateRace(view,{route,def}){
         }
       }else if(sea&&side<0){
         if(s%180===0){
-          const boat=at(s,-140-random()*100);
+          const boat={...at(s,0),x:clearX[0]-random()*90};
           place('box',boat,.6,4,1.2,13,'#fcf3db');place('sail',boat,6,3,11,1,'#fffaf3');
         }
       }else{
@@ -71,7 +74,7 @@ export function decorateRace(view,{route,def}){
             place('pine',tree,h*.93,1.9,h*.74,1.9,'#326745');
           }
         }
-        if(s%80===0)place('hill',at(s,side*(175+random()*100)),0,105,50+random()*160,185,sea?'#59905a':'#355941');
+        if(s%80===0)place('hill',{...at(s,0),x:clearX[side<0?0:1]+side*(185+random()*100)},0,130,50+random()*145,185,sea?'#59905a':'#355941');
       }
     }
   }
@@ -79,7 +82,39 @@ export function decorateRace(view,{route,def}){
     for(const side of [-1,1])place('box',at(s,(edge+.5)*side),4,.35,8,.35,'#405266');
     place('glow',at(s,0),8,def.width+1,.35,.4,def.accent);
   }
-  for(const s of [15,def.metres-40]){
+  // Landmark structures break up the skyline and mark the faster sections.
+  if(night)for(let s=805;s<=1015;s+=10){
+    place('box',at(s,0),8.65,18,.6,10.4,'#1a2148');
+    place('glow',at(s,0),8.27,16,.14,.8,s%20?'#fd48bd':'#83eaff');
+    for(const side of [-1,1])place('box',at(s,side*(edge+1)),4,1,8,10.3,'#253156');
+  }
+  if(sea)for(let s=1100;s<=1400;s+=100){
+    place('box',at(s,0),25,21,1,2,'#db513b');
+    for(const side of [-1,1]){
+      place('box',at(s,side*(edge+2)),13,1.6,28,2,'#db513b');
+      for(const sign of [-1,1])for(let j=12;j<=42;j+=10){
+        const a=at(s,side*(edge+2)),b=at(s+sign*j,side*(edge+2));
+        place('box',{...at(s+sign*j/2,side*(edge+2)),grade:Math.atan2(-sign*22,j)},13,.14,.14,Math.hypot(22,Math.hypot(a.x-b.x,a.y-b.y)),'#f9e6c3');
+      }
+    }
+  }
+  for(const b of bends){
+    for(let s=b.start+8;s<b.end;s+=32){
+      const x=-b.side*(edge+.32);
+      place('box',at(s,x),1.8,2,.98,.12,'#192335');
+      for(const sign of [-1,1])place('glow',at(s-.1,x),1.8+sign*.19,1,.16,.13,'#ffb637',-sign*b.side*.45);
+    }
+  }
+  for(const pad of pads)for(let j=-2;j<=2;j++){
+    const s=pad.s+j*1.7;
+    for(const side of [-1,1])for(let k=0;k<9;k++){
+      place('glow',at(s-.12*k,pad.lane+side*.19*k),.242,.24,.042,.47,'#24ffe1');
+    }
+  }
+  for(const side of [-1,1])place('box',at(def.metres,side*(edge+.6)),4,.55,8,.6,'#152440');
+  for(let i=0;i<22;i++)for(let j=0;j<3;j++)
+    place('glow',at(def.metres,(i-10.5)*(def.width+1.6)/22),7+j*.56,(def.width+1.6)/22,.56,.5,(i+j)%2?'#0c1330':'#ffffff');
+  for(const s of [15,def.metres]){
     for(let i=0;i<18;i++)for(let j=0;j<2;j++)
       place('glow',at(s+j*.7,(i-8.5)*.65),.235,.65,.04,.7,(i+j)%2?'#0d1622':'#ffffff');
   }
@@ -88,6 +123,6 @@ export function decorateRace(view,{route,def}){
     const mat=type==='glow'?new T.MeshBasicMaterial({toneMapped:false}):new T.MeshStandardMaterial();
     const mesh=new T.InstancedMesh(geo,mat,entries.length);
     entries.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(c))});
-    group.add(mesh);
+    mesh.name=type;group.add(mesh);
   }
 }

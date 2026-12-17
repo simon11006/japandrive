@@ -229,7 +229,7 @@ function renderVehicles() {
       button.className = `vehicle-card${v.id === car.id ? " selected" : ""}`;
       button.setAttribute("aria-pressed", String(v.id === car.id));
       button.dataset.car=v.id;
-      button.innerHTML=`<span class="vehicle-number">${String(VEHICLES.indexOf(v)+1).padStart(2,'0')}</span><span class="vehicle-choice"><small>${v.brand||'TOYOTA'} ${v.english}</small><strong>${v.name.replace(/^(토요타|현대|마쓰다) /,'')}</strong><span>${v.choiceHint}</span></span><span class="selection-mark" aria-hidden="true">${v.id===car.id?'✓':'+'}</span>`;
+      button.innerHTML=`<span class="vehicle-number">${String(VEHICLES.indexOf(v)+1).padStart(2,'0')}</span><span class="vehicle-choice"><small>${v.brand||'KL'} ${v.english}</small><strong>${v.name.replace(/^(KL) /,'')}</strong><span>${v.choiceHint}</span></span><span class="selection-mark" aria-hidden="true">${v.id===car.id?'✓':'+'}</span>`;
       button.onclick = () => {
         car = v;
         renderVehicles();
@@ -882,7 +882,7 @@ function prepareCourseWorld(){
 let race=null,chosenTrack=tracks[0],practiceCar=null;
 const raceText=(ko,en)=>LANG==='en'?en:ko;
 const trackName=def=>def.name[LANG==='en'?1:0];
-const bestKey=def=>'keep-left-race-2-'+def.id;
+const bestKey=def=>'keep-left-sprint-1-'+def.id;
 function loadBest(def){
   try{
     const best=JSON.parse(localStorage.getItem(bestKey(def)));
@@ -890,6 +890,25 @@ function loadBest(def){
   }catch{}
   return null;
 }
+let showcase=null;
+function previewSprint(){
+  if(!driver||!regionReady||busy||active)return;
+  const world=makeRace(chosenTrack),model=VEHICLES.find(v=>v.id===$('#race-car').value)||car;
+  const {route,roads,elevation,def}=world;
+  driver.setup({base:route[0],roads,features:[],elevation,signals:[],bays:[],car:model,
+    course:{race:world,route,theme:'expressway',id:def.id,country:'JP',nodes:[],tolls:[]}});
+  showcase={world,t:0};
+}
+$('#race-select').onclose=()=>{
+  if(showcase&&!race&&!active&&courseBundle)prepareCourseWorld();
+  showcase=null;
+};
+$('#race-car').onchange=previewSprint;
+$('#race-select').onkeydown=e=>{
+  if(e.target.tagName==='SELECT'||!['ArrowRight','ArrowLeft'].includes(e.key))return;
+  e.preventDefault();
+  $('#race-tracks').children[(tracks.indexOf(chosenTrack)+(e.key==='ArrowRight'?1:2))%3].click();
+};
 function showRaces(){
   const list=$('#race-tracks');
   list.replaceChildren();
@@ -905,14 +924,20 @@ function showRaces(){
     button.setAttribute('aria-pressed',String(chosenTrack===def));
     button.append(picture,name,desc,time);
     button.onclick=()=>{
-      chosenTrack=def;
+      if(chosenTrack!==def){chosenTrack=def;previewSprint();}
+      $('#race-feature').textContent=trackName(def);
+      $('#race-spec').textContent=desc.textContent+'   /   '+time.textContent;
+      $('#race-select').style.setProperty('--accent',def.accent);
       for(const child of list.children)child.setAttribute('aria-pressed',String(child===button));
     };
     list.append(button);
   }
-  $('#race-intro').textContent=raceText('가상 폐쇄 코스 · 속도 제한 없음 · 고스트 9대와 비접촉 경기 · 이탈 시 +3초','Fictional closed track · No speed limit · 9 non-contact ghosts · +3s off track');
+  $('#race-intro').textContent=raceText('앞차 뒤에서 가속 · 청록색 화살표로 부스트 · 이탈 시 +3초','Draft behind rivals · Hit cyan boosts · +3s off track');
   $('#race-car').replaceChildren(...VEHICLES.map(v=>new Option(LANG==='en'?v.english:v.name,v.id,false,v===car)));
   $('#race-select').showModal();
+  list.children[tracks.indexOf(chosenTrack)].click();
+  previewSprint();
+  $('#race-launch').focus({preventScroll:true});
 }
 $('#race-play').onclick=showRaces;
 $('#race-world').onclick=()=>openRaceRanking(chosenTrack,loadBest(chosenTrack)?.time);
@@ -933,9 +958,9 @@ function prepareRace(def){
   race.countdown=3;
   document.body.classList.add('racing');
   route=world.route;routeInfo={distance:def.metres,duration:def.seconds};
-  parkingGoal=world.bay;bays=[parkingGoal];traffic=null;tollSession=null;
+  parkingGoal=null;bays=[];traffic=null;tollSession=null;
   laneAdvice='';currentLimit={value:null};signals=[];signalRecords=[];roadRules=[];features=[];buildings=null;
-  steps=[{point:route.at(-1),atDistance:def.metres,name:'P',maneuver:{type:'arrive'}}];
+  steps=[{point:route.at(-1),atDistance:def.metres,name:'FINISH',maneuver:{type:'arrive'}}];
   store={roads:world.roads,near:()=>world.roads,hasCoverage:()=>true};
   resetPosition();parkingBrake=false;gear=1;shiftHoldUntil=0;
   driver.setup({base:pos,roads:world.roads,features,elevation:world.elevation,signals,bays,car,
@@ -966,9 +991,10 @@ function finishRace(){
   const root=$('#result');
   root.hidden=false;root.classList.add('race-finish');root.replaceChildren();
   const put=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;root.append(n);return n};
-  put('small','LAST PARKING   /   '+trackName(race.world.def));
+  put('small','APEX SPRINT   /   '+trackName(race.world.def));
   put('h1','#'+race.rank+' / 10');
-  put('p',raceText('주차 완료','Parked')+'   ·   '+clock(race.elapsed)+'   ·   '+(stored?raceText('개인 신기록!','Personal best!'):record?raceText('저장 불가','Not saved'):'PB '+clock(race.best.time)));
+  put('p',raceText('결승 통과','Finish')+'   ·   '+clock(race.elapsed)+'   ·   '+(stored?raceText('개인 신기록!','Personal best!'):record?raceText('저장 불가','Not saved'):'PB '+clock(race.best.time)));
+  put('small',raceText('추월 '+race.passes+'회  ·  부스트 '+race.padsHit+'회',race.passes+' PASSES   /   '+race.padsHit+' BOOSTS'));
   const buttons=put('div','');buttons.className='race-bar';
   const back=document.createElement('button'),retry=document.createElement('button');
   back.textContent=raceText('코스 선택','Tracks');back.onclick=()=>{returnToTitle();showRaces()};
@@ -983,7 +1009,7 @@ function raceHud(){
   const {elapsed,world,metres,countdown,rank,best}=race;
   $('#course-drive-name').textContent=trackName(world.def)+'  ·  '+raceText(rank+'위','#'+rank);
   $('#course-drive-time').textContent=clock(elapsed)+(best?'  PB '+clock(best.time):'');
-  $('#course-drive-stage').textContent=race.parking?raceText('목표 주차','Park now'):Math.floor(metres/world.def.metres*100)+'%  ·  '+distanceText(world.def.metres-metres);
+  $('#course-drive-stage').textContent=Math.floor(metres/world.def.metres*100)+'%  ·  '+distanceText(world.def.metres-metres);
   $('#live-score').textContent=rank+'/10';
   $('#speed-limit-value').textContent='∞';
   $('#speed-limit-note').textContent=raceText('폐쇄 코스','Circuit');
@@ -997,10 +1023,20 @@ function raceHud(){
     race.popup=delta===null?Math.round(race.checkpoint*250)+' m  ·  '+raceText(rank+'위','#'+rank)
       :'PB   '+(delta>0?'+':'')+delta+' m';
   }
+  const bend=race.bend,limit=bend?Math.round(bend.limit*3.6):0;
+  const turn=bend?(bend.side>0?'↱':'↰')+(bend.start>race.along?' '+Math.ceil(bend.start-race.along)+' m  ·  ':' ')+limit+' km/h':'';
+  const pad=world.pads[race.padIndex],gap=pad?pad.s-race.along:Infinity;
+  call.classList.toggle('braking',!!bend&&speed>bend.limit+1&&countdown===0);
   const label=countdown>0?Math.ceil(countdown):elapsed<1.15?'GO!':race.recovery>elapsed?raceText('트랙 복귀 · +3초','Back on track · +3s'):
-    world.def.metres-metres<100?raceText('감속 · 초록색 P 안에 정차','Slow down · Stop inside P'):race.popupUntil>elapsed?race.popup:'';
+    world.def.metres-metres<100?'FINISH  '+Math.ceil(world.def.metres-metres)+' m':
+    bend&&speed>bend.limit+1?raceText('감속 ','BRAKE ')+turn:
+    race.boost>0?'BOOST  »  '+race.boost.toFixed(1):
+    gap<60?(pad.lane<0?'◀ BOOST':'BOOST ▶')+'  '+Math.ceil(gap)+' m':
+    race.passUntil>elapsed?raceText('추월!  ','PASS!  ')+'#'+rank:
+    race.draft>.45?raceText('슬립스트림  »','SLIPSTREAM  »'):
+    bend?(bend.side>0?'↱ ':'↰ ')+limit+' km/h':race.popupUntil>elapsed?race.popup:'';
   call.hidden=paused||done||!label;call.textContent=label;
-  $('#hint').textContent=raceText('고스트 9대와 기록 경쟁 · 초록색 P 안에 정차하세요.','Race 9 ghosts · Stop in the green P bay.');
+  $('#hint').textContent=raceText('청록색 화살표를 밟아 가속 · 앞차 뒤에서 슬립스트림','Hit cyan arrows for boost · Draft behind rivals');
 }
 async function startCourse(track=null){
 
@@ -1012,7 +1048,7 @@ async function startCourse(track=null){
     else{prepareCourseWorld();traffic.events=new DriveEvents(traffic,route);}
     trainingMode='drive';roadError='';done=false;paused=false;rear=false;active=true;intro=false;navZoom=false;parkedSeconds=0;simulationTime=0;lastCollision=-10;lastSignalViolation=-10;feedbackUntil=0;keys.clear();scoreCard=new DrivingScore();drivenDistance=0;stopHistory.clear();passedCameras.clear();checkedTurns.clear();warningUntil=0;tollAction=false;
     rewardUntil=0;$('#reward-toast').hidden=true;
-    $('#violation-warning').hidden=true;$('#driving-car').textContent=`${car.name} · 우핸들`;$('#destination').textContent=selected.name;
+    $('#violation-warning').hidden=true;$('#driving-car').textContent=`${car.name} · 우핸들`;$('#destination').textContent=track?trackName(track):selected.name;
     for(const id of ['#nav','#hud','#hint','#menu'])$(id).hidden=false;
     for(const id of ['#select','#result','#splash'])$(id).hidden=true;
     setTitle(false);document.body.classList.remove('in-menu');document.body.classList.add('driving');window.scrollTo(0,0);
@@ -1109,12 +1145,14 @@ function updateWizard() {
   ];
   $("#step-selection").textContent = labels[wizardStep - 1] || "선택해 주세요";
   $("#step-back").textContent = wizardStep === 1 ? "← 타이틀" : "← 이전";
+  $('#drive-now').disabled=!regionReady||busy||!selectedCourse||!courseBundle;
+  $('#drive-now').hidden=wizardStep===4;
   $("#step-next").hidden = wizardStep === 4;
   $('#step-next-label').textContent = `${wizardLabels[wizardStep] || "출발"} →`;
   $("#step-next").disabled =
     !regionReady || busy || !selectedCourse || !courseBundle;
   $('#garage-name').textContent=car.english;
-  $('#garage-brand').textContent=`${car.brand||'TOYOTA'} / RIGHT-HAND DRIVE`;
+  $('#garage-brand').textContent=`${car.brand||'KL'} / RIGHT-HAND DRIVE`;
   $('#garage-description').textContent=car.description;
   $('#garage-specs').innerHTML=[['차폭',car.width.toFixed(3).replace(/0$/,'')+' m'],['회전 반경',car.turningRadius.toFixed(1)+' m'],['시점',car.bodyType]].map(([label,value])=>`<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
   $("#departure-name").textContent = departure?.name || "출발지를 선택하세요";
@@ -1123,6 +1161,7 @@ function updateWizard() {
   $("#review-course-meta").textContent=selectedCourse?`${courseLocation(selectedCourse)} · ${stars(selectedCourse)} · 예상 ${courseTime(selectedCourse)} · 주차 포함`:'';
 }
 $("#step-back").onclick = () => (wizardStep === 1 ? returnToTitle() : showWizardStep(wizardStep - 1));
+$('#drive-now').onclick=()=>startCourse();
 $("#step-next").onclick = () => {
   if (!$("#step-next").disabled) {
     maxReachedStep = Math.max(maxReachedStep, wizardStep + 1);
@@ -1877,11 +1916,12 @@ function hud() {
     distanceToTurn: toTurn,
     parkingDistance: toPark,
   };
-  if(race&&!parkingNearby){
+  if(race){
+    $('#instruction').textContent=navInfo.instruction='FINISH  ·  '+distanceText(progress.remaining);
     navInfo.action=raceText('트랙 주행','Follow track');
     navInfo.maneuver={type:'continue'};
     navInfo.destination=trackName(race.world.def);
-    navInfo.lesson='';navInfo.street='LAST PARKING';
+    navInfo.lesson='';navInfo.street='APEX SPRINT';
   }
   $("#road-status").textContent = roadError || (roadBusy ? "주변 길을 불러오는 중" : "안전거리를 유지하세요");
   const touchUI=document.body.dataset.driveLayout!=='desktop';
@@ -1905,6 +1945,7 @@ function hud() {
               ? releaseParkingHint()
               : "왼쪽 차선으로 달리고, 교차로에서는 신호와 주변 차량을 확인하세요.";
   $("#telemetry").textContent =
+    race ? trackName(race.world.def)+' · '+Math.round(speed*3.6)+' km/h · '+Math.floor(race.metres)+' m' :
     `${car.name} · ${trainingMode === "parking" ? "주차 연습" : "드라이브"} · ${Math.round(speed * 3.6)}km/h · ${gear > 0 ? "D" : "R"} · ${status.inside ? "주차면 안" : "주차면 밖"} · ${parkingBrake ? "주차 브레이크 작동" : "주차 브레이크 해제"}`;
   Object.assign($("#telemetry").dataset, {
     x: pos.x,
@@ -2095,7 +2136,7 @@ function completeParking() {
   speed = 0;
   parkingBrake = true;
   clearDriveInput();
-  if(race){finishRace();return;}
+
   const summary=scoreCard.finish(simulationTime);
   $('#reward-toast').hidden=true;
   renderDriveResult($('#result'),{summary,courseName:courseBundle?selectedCourse?.name:null,
@@ -2674,7 +2715,7 @@ function frameBody(t) {
           gas: parkingBrake || simulationTime < shiftHoldUntil ? 0 : gasLevel,
           brake: parkingBrake || simulationTime < shiftHoldUntil ? 1 : brakeLevel,
           creep: !parkingBrake && simulationTime >= shiftHoldUntil,
-          steer: steeringInput,
+          steer: steeringInput, racing:!!race,
         },
         car,
         dt,
@@ -2685,11 +2726,13 @@ function frameBody(t) {
       heading = state.heading;
       steer = state.steer;
       if(race&&race.countdown===0){
-        race.update(dt,pos);
-        if(race.offRoad&&!insidePolygon(pos,parkingGoal.lotPoints)){
+        if(gas && !brake && !parkingBrake && gear>0)
+          speed=Math.min(44,speed+dt*(race.boost>0?5:race.draft*2.3));
+        race.update(dt,pos,speed);
+        if(race.offRoad){
           const back=trackPose(route,race.along);
-          heading=back.heading;pos={x:back.x,y:back.y};speed=0;steer=0;
-          race.elapsed+=3;race.recovery=race.elapsed+1.6;
+          heading=back.heading;pos={x:back.x,y:back.y};speed=Math.min(speed*.56,12);steer=0;
+          race.penalty+=3;race.recovery=race.elapsed+1.4;
         }
       }
       if(tollSession){
@@ -2816,7 +2859,8 @@ function frameBody(t) {
       }
       const status = parkingStatus({ ...pos, heading, speed, parkingBrake }, car, parkingGoal, parkedSeconds);
       parkedSeconds = status.ready ? parkedSeconds + dt : 0;
-      if (status.complete && (!race||race.parking) && (!tollSession||tollSession.complete)) completeParking();
+      if(race?.finished){done=true;clearDriveInput();finishRace();}
+      else if (!race && status.complete && (!tollSession||tollSession.complete)) completeParking();
       else if(status.complete)coach('입구와 출구 요금소 절차를 완료한 뒤 주차해 주세요.');
     } else if (!store.hasCoverage(pos, 80)) speed = 0;
     if (t - lastRoadCheck > 1500) {
@@ -2857,6 +2901,16 @@ function frameBody(t) {
       drawMap(mc, miniCanvas.width, miniCanvas.height, 0.17);
       hud();
     }
+  } else if (showcase && $('#race-select').open && !busy) {
+    sound.update(dt,{running:false});
+    const {route,def}=showcase.world;
+    showcase.t+=dt;
+    const s=({neon:760,blue:1040,pine:290})[def.id]+(showcase.t*19)%1200;
+    const pose=trackPose(route,s),look=trackPose(route,s+14);
+    driver.render({intro:true,menuStep:1,preview:true,position:pose,heading:headingBetween(pose,look),
+      speed:19,gear:1,steer:0,dt,time:showcase.t,traffic:[13,23,32,50].map((delta,i)=>({
+        ...trackPose(route,s+delta+3*Math.sin(showcase.t*.5+i),i%2?2.6:-2.6),
+        id:i,model:'sedan',width:1.8,length:4.6,color:['#ff7347','#3fe8ec','#eee','#fcc543'][i]}))});
   } else if (driver && features.length) {
     sound.update(dt, { running: false });
     simulationTime += dt;

@@ -51,7 +51,7 @@ export function openRaceRanking(def,seconds,preview=false){
 }
 export function openRanking(course,traffic,score,preview=false){
   const timed=traffic===null;
-  const path=timed?'raceV1/'+course.id:'keepLeftV1/'+course.id+'/'+traffic.id;
+  const path=timed?'sprintV1/'+course.id:'keepLeftV1/'+course.id+'/'+traffic.id;
   const display=value=>timed?formatTime(value):String(value);
   const tr=(ko,en)=>document.documentElement.lang==='en'?en:ko;
   const node=(tag,text,cls)=>{
@@ -72,7 +72,7 @@ export function openRanking(course,traffic,score,preview=false){
   const panel=node('section',null,'rank-driver'),board=node('section',null,'rank-board');
   const stage=node('div',null,'rank-grid'),head=node('div',null,'rank-head');
   head.append(node('b','KEEP LEFT'),close);
-  panel.append(node('h2',timed?tr('세계 기록','World times'):tr('코스 랭킹','Leaderboard')),node('p',course.name+'  /  '+(timed?'LAST PARKING':traffic.name),'rank-course'));
+  panel.append(node('h2',timed?tr('세계 기록','World times'):tr('코스 랭킹','Leaderboard')),node('p',course.name+'  /  '+(timed?'APEX SPRINT':traffic.name),'rank-course'));
   const title=node('h3','TOP 10');
   board.append(title);
   stage.append(panel,board);

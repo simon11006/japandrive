@@ -380,20 +380,7 @@ function makeWheel(root, car, cfg, mats) {
   const logo = new T.Group();
   logo.position.set(0, 0.003, 0.042);
   wheel.add(logo);
-  for (const [rx, ry, dy] of (car.id==='cx5'?[]:car.id==='i30'?[[.023,.015,0]]:[
-    [0.023, 0.015, 0],
-    [0.008, 0.015, 0],
-    [0.017, 0.006, 0.005],
-  ])) {
-    const pts = [];
-    for (let i = 0; i <= 64; i++) {
-      const a = (i / 64) * Math.PI * 2;
-      pts.push([Math.cos(a) * rx, dy + Math.sin(a) * ry, 0]);
-    }
-    tube(logo, pts, 0.0012, mats.silver);
-  }
-  if(car.id==='i30')for(const pts of [[[-.013,-.009,0],[-.005,.01,0]],[[.005,-.01,0],[.013,.009,0]],[[-.008,0,0],[.008,0,0]]])tube(logo,pts,.0014,mats.silver);
-  if(car.id==='cx5')face(wheel,.064,.015,[0,0,.05],texture(320,75,c=>{c.fillStyle='#191b1e';c.fillRect(0,0,320,75);c.fillStyle='#dedddd';c.font='bold 49px Arial';c.textAlign='center';c.fillText('M A Z D A',160,56);}));
+  for(const x of [-.009,.006])tube(logo,[[x+.006,.012,0],[x-.007,0,0],[x+.006,-.012,0]],.002,mats.silver);
   face(
     wheel,
     0.05,
@@ -445,7 +432,7 @@ function makeWheel(root, car, cfg, mats) {
 }
 
 function tabletStack(root,car,cfg,mats,navTexture) {
-  const group=new T.Group(),suv=car.id==='cx5';group.name=car.id+'-center-stack';
+  const group=new T.Group(),suv=car.id==='trail';group.name=car.id+'-center-stack';
   group.position.set(cfg.screenX,car.eyeHeight-cfg.screenDrop,cfg.screenZ);root.add(group);
   const w=cfg.screenWidth,h=cfg.screenHeight;
   rounded(group,[w+.027,h+.025,.027],[0,0,-.012],mats.black,.012);
@@ -454,7 +441,7 @@ function tabletStack(root,car,cfg,mats,navTexture) {
   navigation.name='live-navigation-display';navigation.position.z=.008;group.add(navigation);
   // Separate tablet, centre air vents and physical climate panel; no Prius shifter fascia.
   const vy=-h/2-.043,cz=suv?.098:.055;
-  const strip=material(suv?'#bd9171':car.id==='prius'?'#357baf':'#9e2634',.42);
+  const strip=material(suv?'#5598ad':car.id==='prius'?'#357baf':'#9e2634',.42);
   rounded(group,[.50,suv?.039:.005,.013],[-.122,vy-.03,cz],strip,.002);
   if(suv){
     face(group,.30,.018,[0,-h/2-.009,.005],texture(768,46,c=>{

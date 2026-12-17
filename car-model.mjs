@@ -1,7 +1,7 @@
 import * as T from "./vendor/three.module.js";
 import { VEHICLES } from "./vehicles.mjs";
 
-// Original, photo-informed geometry: Prius XW60, Alphard 40, i30 PD, CX-5 third generation.
+// Original, photo-informed geometry: Prius XW60, Alphard 40, i30 PD, compact European SUV.
 // Dimensions follow vehicles.mjs; surface curves and details are estimates.
 // See references/exterior-model-sources.json. Photographs are not used as skins.
 const PROFILES = {
@@ -64,19 +64,19 @@ const PROFILES = {
   },
   i30: {
     tyre: .3186, tyreWidth: .225, rim: .2286, paint: "#52799a",
-    body: [[-2.17,.77,.70],[-2.05,.84,.78],[-1.65,.885,.88],[-1.1,.8975,.97],[0,.88,1.02],[.9,.8975,1.07],[1.8,.865,1.09],[2.17,.77,1.035]],
+    body: [[-2.17,.778,.781],[-2.05,.838,.804],[-1.65,.885,.879],[-1.1,.8975,.97],[0,.88,1.02],[.9,.8975,1.07],[1.8,.865,1.09],[2.17,.77,1.035]],
     roof: [[-.43,1.395,.665],[-.05,1.453,.69],[.75,1.45,.68],[1.53,1.414,.669]],
     windshield: {bottom:[-1.05,.98,.81],top:[-.43,1.395,.665]},
     rearWindow: {bottom:[2.06,1.12,.73],top:[1.53,1.414,.669]},
-    windows: [ [[-1.0,.985],[-.4,1.365],[.23,1.395],[.24,1.037]], [[.31,1.045],[.31,1.395],[1.13,1.36],[1.28,1.12],[1.19,1.08]], [[1.35,1.09],[1.22,1.34],[1.49,1.357],[1.69,1.17],[1.61,1.126]] ],
+    windows: [ [[-.936,1.015],[-.371,1.342],[.23,1.395],[.24,1.037]], [[.31,1.045],[.31,1.395],[1.13,1.36],[1.28,1.12],[1.19,1.08]], [[1.35,1.09],[1.22,1.34],[1.485,1.329],[1.74,1.166],[1.61,1.126]] ],
   },
-  cx5: {
-    tyre: .36505, tyreWidth: .225, rim: .2413, paint: "#9f2635",
-    body: [[-2.345,.81,.992],[-2.22,.867,1.036],[-1.7,.93,1.084],[-1.25,.927,1.10],[-.4,.915,1.12],[.7,.923,1.145],[1.6,.93,1.19],[2.345,.826,1.17]],
-    roof: [[-.43,1.60,.71],[.02,1.68,.734],[.72,1.695,.736],[1.81,1.619,.716]],
-    windshield: {bottom:[-1.15,1.13,.82],top:[-.43,1.60,.71]},
-    rearWindow: {bottom:[2.254,1.24,.772],top:[1.81,1.619,.716]},
-    windows: [ [[-1.09,1.13],[-.44,1.568],[.21,1.608],[.21,1.17]], [[.29,1.18],[.29,1.61],[1.14,1.59],[1.31,1.23],[1.20,1.204]], [[1.405,1.222],[1.24,1.55],[1.72,1.55],[1.98,1.305],[1.91,1.26]] ],
+  trail: {
+    tyre:.35565,tyreWidth:.215,rim:.2159,paint:"#699884",
+    body:[[-2.27,.803,.941],[-2.12,.874,.995],[-1.64,.92,1.064],[-1.11,.919,1.093],[0,.904,1.113],[1.21,.92,1.159],[1.84,.904,1.166],[2.27,.822,1.14]],
+    roof:[[-.47,1.58,.706],[-.06,1.651,.74],[.79,1.66,.751],[1.63,1.609,.724]],
+    windshield:{bottom:[-1.19,1.10,.825],top:[-.47,1.58,.706]},
+    rearWindow:{bottom:[2.157,1.19,.762],top:[1.63,1.609,.724]},
+    windows:[[[-1.056,1.122],[-.429,1.539],[-.15,1.59],[.226,1.602],[.226,1.152]],[[.29,1.156],[.29,1.601],[1.14,1.595],[1.26,1.207]],[[1.33,1.218],[1.218,1.585],[1.51,1.55],[1.81,1.309],[1.677,1.24]]],
   },
 
 };
@@ -146,7 +146,7 @@ function tube(parent, name, points, r, mat, closed = false) {
       curve,
       Math.max(16, points.length, Math.ceil(curve.getLength() / 0.035)),
       r,
-      6,
+      r<.015?4:6,
       closed,
     ),
     mat,
@@ -218,57 +218,9 @@ function ellipse(parent, name, x, y, z, rx, ry, r, mat) {
     true,
   );
 }
-function emblem(parent, x, y, z, m, rear = false) {
-  const sign = rear ? 1 : -1,
-    base = mesh(
-      parent,
-      "toyota-emblem-base",
-      new T.SphereGeometry(1, 24, 12),
-      m.badge,
-    );
-  base.scale.set(0.098, 0.064, 0.012);
-  base.position.set(x, y, z);
-  ellipse(
-    parent,
-    "toyota-emblem",
-    x,
-    y,
-    z + sign * 0.014,
-    0.087,
-    0.055,
-    0.006,
-    m.chrome,
-  );
-  ellipse(
-    parent,
-    "toyota-emblem-inner",
-    x,
-    y + 0.005,
-    z + sign * 0.017,
-    0.029,
-    0.049,
-    0.0045,
-    m.chrome,
-  );
-  ellipse(
-    parent,
-    "toyota-emblem-cross",
-    x,
-    y + 0.018,
-    z + sign * 0.017,
-    0.07,
-    0.019,
-    0.0045,
-    m.chrome,
-  );
-}
-function rentalEmblem(parent,id,x,y,z,m,rear=false) {
-  const zz=z+(rear?.008:-.008);
-  ellipse(parent,id+'-badge',x,y,zz,.066,.043,.004,m.chrome);
-  const strokes=id==='i30'
-    ? [[[-.036,-.026],[-.015,.027]],[[.015,-.027],[.036,.026]],[[-.025,0],[.025,0]]]
-    : [[[-.058,.018],[-.029,.009],[0,-.025],[.029,.009],[.058,.018]]];
-  for(const a of strokes)tube(parent,id+'-badge-mark',a.map(([dx,dy])=>[x+dx,y+dy,zz]),.004,m.chrome);
+function emblem(parent,x,y,z,m,rear=false){
+  for(const dx of [-.024,.018])
+    tube(parent,'kl-chevron',[[x+dx+.018,y+.032,z],[x+dx-.017,y,z],[x+dx+.018,y-.032,z]],.007,m.chrome);
 }
 function plateTexture(id) {
   if (typeof document === "undefined") return null;
@@ -281,7 +233,7 @@ function plateTexture(id) {
   x.fillStyle = "#444e50";
   x.textAlign = "center";
   x.font = "600 48px Arial";
-  x.fillText(id.toUpperCase(), 256, 155);
+  x.fillText(VEHICLES.find(v=>v.id===id).english, 256, 155);
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   return t;
@@ -449,7 +401,7 @@ function makeWheel(p, m, id, faceSide) {
     spokes.name = id === "alphard" ? "multi-spoke-alloy" : "aero-wheel-spokes";
     spokes.castShadow = true;
     for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2 + (k % 2 ? ({i30:.37,prius:.26,cx5:.18,alphard:.045})[id] : 0);
+      const a = (k / n) * Math.PI * 2 + (k % 2 ? ({i30:.37,prius:.26,trail:.18,alphard:.045})[id] : 0);
       dummy.position.set(
         face + s * 0.012,
         Math.cos(a) * p.rim * 0.52,
@@ -773,13 +725,13 @@ function addCabin(group, p, m, id, sideX) {
     group,
     "interior-dash",
     [1.5, 0.13, 0.42],
-    [0, id === "alphard" ? 1.12 : id==='cx5'?1.02:0.84, id === "alphard" ? -1.3 : -0.86],
+    [0, id === "alphard" ? 1.12 : id==='trail'?1.02:0.84, id === "alphard" ? -1.3 : -0.86],
     m.black,
     0.055,
   );
   for (const side of [-1, 1])
     for (const row of [0, 1]) {
-      const y = id === "alphard" ? 1.14 : id==='cx5'?1.02:0.84,
+      const y = id === "alphard" ? 1.14 : id==='trail'?1.02:0.84,
         z =
           (id === "alphard" ? -0.35 : -0.12) +
           row * (id === "alphard" ? 0.92 : 0.83);
@@ -808,7 +760,7 @@ function addCabin(group, p, m, id, sideX) {
   );
   wheel.position.set(
     0.41,
-    id === "alphard" ? 1.19 : id==='cx5'?1.14:0.96,
+    id === "alphard" ? 1.19 : id==='trail'?1.14:0.96,
     id === "alphard" ? -0.99 : -0.65,
   );
   wheel.rotation.x = -0.3;
@@ -882,38 +834,30 @@ function addFront(group, m, id, noseZ) {
       closed,
     );
   };
-  if (id === 'i30' || id === 'cx5') {
-    const suv=id==='cx5',top=suv?1.005:.80,bottom=suv?.58:.452;
-    const outline=!suv?[[-.46,.798],[.46,.798],[.638,.648],[.395,.452],[-.395,.452],[-.638,.648]]:[[-.62,top],[.62,top],[.65,top-.1],[.46,bottom],[-.46,bottom],[-.65,top-.1]];
+  if (id === 'i30' || id === 'trail') {
+    const suv=id==='trail',top=suv?.714:.66,bottom=suv?.361:.322;
+    const outline=[[-.57,top],[.57,top],[.635,top-.08],[.58,bottom+.06],[.45,bottom],[-.45,bottom],[-.58,bottom+.06],[-.635,top-.08]];
     patch(id+'-grille-recess',outline,m.piano,.002);
-    line(id+'-grille-surround',outline,suv?.013:.008,suv?m.chrome:m.darkChrome,true);
-    if(suv)line('signature-wing',[[-.84,1.01],[-.64,.95],[-.47,.58],[0,.548],[.47,.58],[.64,.95],[.84,1.01]],.014,m.chrome);
-    for(let row=0;row<(suv?7:5);row++){
-      const y=lerp(bottom+.035,top-.03,row/(suv?6:4)),w=suv?lerp(.44,.59,(y-bottom)/(top-bottom)):.554-.98*Math.abs(y-.635);
-      if(!suv)line('i30-grille-ribbon',[[-w,y],[0,y+.018],[w,y]],.009,m.darkChrome);
-      for(let col=-5;col<=5;col++){
-        const x=col*w/5;
-        line(id+'-grille-mesh',[[x-.019,y-.012],[x+.019,y+.012]],.005,m.darkChrome);
-      }
+    line(id+'-grille-surround',outline,.007,m.darkChrome,true);
+    for(let j=1;j<=5;j++){
+      const y=lerp(bottom,top,j/6),w=.50+Math.sin(Math.PI*j/6)*.10;
+      line('intake-rib',[[-w,y],[0,y-.014],[w,y]],j%2?.008:.005,j%2?m.darkChrome:m.black);
     }
-    patch(id+'-lower-intake',[[-.59,.31],[.59,.31],[.51,.235],[-.51,.235]],m.black,.004);
+    patch(id+'-lower-intake',[[-.63,.286],[.63,.286],[.51,.22],[-.51,.22]],m.black,.004);
+    const h=suv?.86:.73;
+    patch('visor',[[-.54,h+.046],[.54,h+.046],[.48,h-.032],[-.48,h-.032]],m.piano,.004);
     for(const side of [-1,1]){
-      const shape=(suv?[[.45,1.015],[.83,1.09],[.883,1.06],[.82,.995],[.5,.98]]:
-        [[.40,.805],[.75,.91],[.865,.93],[.84,.825],[.66,.775],[.48,.775]]).map(([x,y])=>[side*x,y]);
-      patch(id+'-headlamp',shape,m.piano,.003);
-      line(id+'-lamp-seal',shape,.003,m.piano,true);
-      for(const xx of (suv?[.64,.75]:[.65])){
-        const yy=suv?1.025:.832;
-        patch('projector-black-inset',[[xx-.045,yy-.025],[xx+.045,yy-.025],[xx+.045,yy+.025],[xx-.045,yy+.025]].map(([x,y])=>[side*x,y]),m.piano,.007);
-        line('LED-projector-edge',[[side*(xx-.032),yy+.018],[side*(xx-.032),yy-.015],[side*(xx+.032),yy-.015]],.004,m.led);
-      }
-      line(id+'-daytime-light',(suv?[[.48,.99],[.82,1.00]]:[[.45,.79],[.65,.787],[.81,.83]]).map(([x,y])=>[side*x,y]),.004,m.led);
-      if(!suv){
-        patch('i30-corner-vent',[[.69,.536],[.84,.486],[.82,.30],[.51,.341]].map(([x,y])=>[side*x,y]),m.piano,.002);
-        line('N-line-blade',[[side*.82,.44],[side*.803,.33],[side*.61,.374]],.012,m.darkChrome);
-      }
+      const mirror=pts=>pts.map(([x,y])=>[side*x,y]);
+      const shape=mirror([[.33,h+.039],[.61,h+.054],[.754,h+.081],[.781,h+.018],[.723,h-.044],[.42,h-.046]]);
+      patch(id+'-headlamp',shape,m.piano,.006);
+      line(id+'-lamp-seal',shape,.004,m.darkChrome,true);
+      line('visor-strip',mirror([[.096,h+.022],[.445,h+.022],[.678,h+.036],[.746,h+.052]]),.007,m.led);
+      for(const x of [.52,.62])line('projector',mirror([[x-.025,h-.012],[x+.023,h-.012]]),.013,m.lens);
+      line('edge',mirror([[.732,h+.012],[.693,h-.017],[.651,h-.017]]),.006,m.led);
+      patch('vent',mirror([[.673,.58],[.769,.526],[.729,.312],[.639,.356]]),m.piano,.003);
+      line('vent-edge',mirror([[.715,.49],[.696,.375],[.655,.387]]),.009,m.darkChrome);
     }
-    rentalEmblem(group,id,0,suv?.905:.68,zAt(0,suv?.905:.68)-.015,m);
+    emblem(group,0,h,zAt(0,h)-.017,m);
   } else if (id === "alphard") {
     const grille = [
       [-0.68, 1.035],
@@ -925,25 +869,10 @@ function addFront(group, m, id, noseZ) {
     ];
     patch("alphard-grille-recess", grille, m.piano);
     line("grille-chrome-outline", grille, 0.007, m.darkChrome, true);
-    const tiles = new T.InstancedMesh(
-        roundBox(0.133, 0.072, 0.021, 0.009, 2),
-        m.darkChrome,
-        54,
-      ),
-      d = new T.Object3D();
-    tiles.name = "alphard-grille-chrome-blocks";
-    tiles.castShadow = false;
-    for (let row = 0; row < 6; row++)
-      for (let col = 0; col < 9; col++) {
-        const y = 0.36 + row * 0.112,
-          x = (col - 4) * (0.142 + row * 0.003),
-          slope = (zAt(x + 0.001, y) - zAt(x - 0.001, y)) / 0.002;
-        d.position.set(x, y, zAt(x, y) - 0.008);
-        d.rotation.set(.32, -Math.atan(slope), -.09*Math.sign(x));
-        d.updateMatrix();
-        tiles.setMatrixAt(row * 9 + col, d.matrix);
-      }
-    group.add(tiles);
+    for(let j=0;j<8;j++){
+      const y=.34+j*.08,w=.565+j*.016;
+      line('van-floating-rib',[[-w,y],[-.25,y+.02],[0,y],[.25,y+.02],[w,y]],.012,m.darkChrome);
+    }
     for (const side of [-1, 1]) {
       const lamp = [
         [0.4, 1.075],
@@ -1010,10 +939,10 @@ function addFront(group, m, id, noseZ) {
     }
     for(const side of [-1,1]){
       const mirror=pts=>pts.map(([x,y])=>[side*x,y]);
-      const lamp=mirror([[.35,.603],[.683,.676],[.794,.793],[.804,.729],[.731,.612],[.52,.576]]);
+      const lamp=mirror([[.35,.603],[.683,.676],[.779,.712],[.794,.68],[.731,.612],[.52,.576]]);
       patch("prius-angular-headlight",lamp,m.piano,.004);
-      line("prius-LED-signature",mirror([[.414,.603],[.68,.635],[.753,.686],[.79,.778]]),.008,m.led);
-      line("prius-headlamp-hook",mirror([[.79,.778],[.705,.713],[.62,.674]]),.006,m.led);
+      line("prius-LED-signature",mirror([[.414,.616],[.68,.638],[.753,.666],[.784,.68]]),.008,m.led);
+      line("prius-headlamp-hook",mirror([[.74,.686],[.68,.669],[.63,.664]]),.006,m.led);
       line("projector",mirror([[.55,.618],[.644,.642]]),.012,m.lens);
       patch("air-curtain",mirror([[.785,.48],[.817,.44],[.785,.245],[.747,.245]]),m.piano,.003);
     }
@@ -1043,18 +972,8 @@ function addRear(group, p, m, id, rear, rearZ) {
       r,
       mat,
     );
-  // Stroke lettering follows the hatch curvature, including under angled views.
-  const letters=(word,y,pitch)=>{
-    const glyphs={M:"60428",A:"618|35",Z:"0268",D:"6015876",P:"60253",R:"6025348",I:"17",U:"0682",S:"203586",L:"068",H:"06|35|28"};
-    [...word].forEach((ch,i)=>{
-      for(const stroke of glyphs[ch].split('|')){
-        const points=[...stroke].map(n=>[(i-(word.length-1)/2)*pitch+(n%3-1)*.019,y+(1-Math.floor(n/3))*.022]);
-        line(word+"-letter",points,.004,m.chrome);
-      }
-    });
-  };
-  if (id === 'i30' || id === 'cx5') {
-    const suv=id==='cx5', y=suv?1.16:1.015;
+  if (id === 'i30' || id === 'trail') {
+    const suv=id==='trail', y=suv?1.16:1.015;
     for(const side of [-1,1]) {
       const shape=(suv?[[.42,y+.043],[.839,y+.053],[.85,y-.063],[.57,y-.073],[.48,y-.025]]:[[.35,y+.045],[.83,y+.08],[.80,y-.063],[.59,y-.08],[.43,y-.017]]).map(([x,y])=>[side*x,y]);
       patch(id+'-tail-lamp',shape,m.piano,.004);
@@ -1066,7 +985,7 @@ function addRear(group, p, m, id, rear, rearZ) {
       patch("i30-diffuser",[[-.8,.51],[-.54,.49],[-.29,.62],[.29,.62],[.54,.49],[.8,.51],[.72,.22],[-.72,.22]],m.piano,.004);
       for(const side of [-1,1])line("i30-reflector",[[side*.56,.514],[side*.76,.54]],.016,m.red);
     }else{
-      patch("cx5-valance",[[-.84,.467],[0,.397],[.84,.467],[.74,.217],[-.74,.217]],m.black,.003);
+      patch("trail-valance",[[-.84,.467],[0,.397],[.84,.467],[.74,.217],[-.74,.217]],m.black,.003);
     }
     const z=p.roof.at(-1)[0],ry=sample(p.roof,z,1);
     box(group,id+'-roof-spoiler',[1.34,.035,.17],[0,ry-.02,z+.045],m.paint,.016);
@@ -1076,8 +995,7 @@ function addRear(group, p, m, id, rear, rearZ) {
       outlet.position.set(x,.248,rearZ(x,.248)+.015);
       group.add(outlet);
     }
-    if(suv)letters("MAZDA",1.131,.105);
-    else rentalEmblem(group,id,0,y+.02,rearZ(0,y+.02)+.017,m,true);
+    emblem(group,0,y+.02,rearZ(0,y+.02)+.017,m,true);
   } else if (id === "alphard") {
     patch(
       "rear-black-garnish",
@@ -1136,12 +1054,12 @@ function addRear(group, p, m, id, rear, rearZ) {
       m.red,
       0.008,
     );
-    letters("ALPHARD",1.103,.092);
+
   } else {
     patch("prius-rear-band",[[-.803,1.105],[.803,1.105],[.736,.982],[-.736,.982]],m.piano,.004);
     line("prius-light-bar",[[-.795,1.074],[-.69,1.052],[0,1.052],[.69,1.052],[.795,1.074]],.012,m.red);
     for(const side of [-1,1])line("outer-lamp",[[side*.56,1.02],[side*.748,1.02]],.007,m.lens);
-    letters("PRIUS",.865,.113);
+
     emblem(group,0,.977,rearZ(0,.977)+.017,m,true);
   }
   const y = id === "alphard" ? 0.94 : 0.68;
@@ -1210,7 +1128,7 @@ export function makeCarModel(id = "prius", paint) {
     group = new T.Group(),
     half = car.length / 2,
     // Approximate front overhang from manufacturer profile images, in metres.
-    frontZ = -half + ({prius:.975,alphard:.965,i30:.905,cx5:.913})[id],
+    frontZ = -half + ({prius:.975,alphard:.965,i30:.905,trail:.90})[id],
     axles = [frontZ,frontZ+car.wheelbase];
   group.name = `${id}-exterior`;
   group.userData.body = m.paint;
@@ -1236,7 +1154,7 @@ export function makeCarModel(id = "prius", paint) {
     let h = sill;
     for (const a of axles) {
       const dz = z - a,
-        r = p.tyre + 0.047;
+        r = p.tyre + 0.034;
       if (Math.abs(dz) < r)
         h = Math.max(h, p.tyre + Math.sqrt(r * r - dz * dz));
     }
@@ -1262,19 +1180,19 @@ export function makeCarModel(id = "prius", paint) {
       );
     return (
       h -
-      0.11 * (1 - t) ** 3 -
-      0.042 * (1 - fender) * Math.sin(t * Math.PI) ** 2
+      0.079 * (1 - t) ** 3 -
+      0.021 * (1 - fender) * Math.sin(t * Math.PI) ** 2
     );
   };
   for (const side of [-1, 1]) {
     const o = surface(
       group,
       "body-side-" + side,
-      150,
-      16,
+      154,
+      20,
       (u, v) => {
         const z = lerp(-half, half, u),
-          y = lerp(archBottom(z), belt(z), v);
+          y = lerp(archBottom(z), belt(z), 1-(1-v)**1.6);
         return [side * sideX(z, y), y, roundEnd(z, 1, y)];
       },
       m.paint,
@@ -1282,7 +1200,7 @@ export function makeCarModel(id = "prius", paint) {
     );
     o.userData.exteriorShell = true;
     for (const axle of axles) {
-      const r = p.tyre + 0.047,
+      const r = p.tyre + 0.034,
         pts = Array.from({ length: 33 }, (_, i) => {
           const a = lerp(-0.35, Math.PI + 0.35, i / 32),
             z = axle + Math.cos(a) * r,
@@ -1296,12 +1214,12 @@ export function makeCarModel(id = "prius", paint) {
         4,
         (u, v) => {
           const a = lerp(-0.3, Math.PI + 0.3, u),
-            rr = r + v * 0.045,
+            rr = r + v * 0.039,
             z = axle + Math.cos(a) * rr,
             y = p.tyre + Math.sin(a) * rr;
-          return [side * (sideX(z, y) + 0.004 * Math.sin(v * Math.PI)), y, z];
+          return [side * (sideX(z, y) + .004 + 0.004 * Math.sin(v * Math.PI)), y, roundEnd(z,1,y)];
         },
-        m.paint,
+        id==="trail"?m.black:m.paint,
         [side, 0, 0],
       );
       tube(
@@ -1312,6 +1230,7 @@ export function makeCarModel(id = "prius", paint) {
         m.black,
       );
     }
+    if(id==="trail")tube(group,"roof-rail",[-.41,-.28,.37,1.26,1.53].map((z,i)=>[side*.61,sample(p.roof,z,1)+(i===0||i===4?-.029:.01),z]),.018,m.darkChrome);
     tube(
       group,
       "rocker-chrome",
@@ -1330,8 +1249,8 @@ export function makeCarModel(id = "prius", paint) {
             [0.1, 1.42],
           ]
         : [
-            [-1.0, 0.28],
-            [0.3, 1.35],
+            [Math.max(-1,axles[0]+p.tyre+.05), .253],
+            [.265, axles[1]-p.tyre-.05],
           ];
     for (const [a, b] of doors) {
       const corners = [
@@ -1402,7 +1321,7 @@ export function makeCarModel(id = "prius", paint) {
   const deck = surface(
     group,
     "body-deck",
-    90,
+    154,
     20,
     (u, v) => {
       const z = lerp(-half, half, u),
@@ -1424,8 +1343,8 @@ export function makeCarModel(id = "prius", paint) {
     const o = surface(
       group,
       normal < 0 ? "front-bumper" : "rear-bumper",
-      24,
-      16,
+      40,
+      20,
       (u, v) => {
         const t = u * 2 - 1,
           y = lerp(sill, belt(end) + 0.065 * (1 - t * t), v);
@@ -1556,8 +1475,8 @@ export function makeCarModel(id = "prius", paint) {
     map: plateTexture(id),
   });
   for (const rear of [false,true]) {
-    const y = rear ? {prius:.63,alphard:.93,cx5:.66,i30:.49}[id]
-                   : {prius:.366,alphard:.54,cx5:.49,i30:.55}[id];
+    const y = rear ? {prius:.63,alphard:.93,trail:.66,i30:.49}[id]
+                   : {prius:.366,alphard:.54,trail:.49,i30:.55}[id];
     const surface = rear ? endSkin(half,half-.85,0,y) : endSkin(-half,p.windshield.bottom[0],0,y);
     const z = surface+(rear?.012:id==="alphard"?-.032:-.018);
     box(

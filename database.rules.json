@@ -29,7 +29,7 @@
         }
       }
     },
-    "raceV1": {
+    "sprintV1": {
       "$track": {
         ".indexOn": [
           "cs"

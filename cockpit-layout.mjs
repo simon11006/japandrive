@@ -1,4 +1,4 @@
-// Metre-scale reconstruction from Toyota, Hyundai and Mazda photographs.
+// Metre-scale reconstruction from Toyota, Hyundai and Volkswagen photographs.
 // Overall car dimensions are published; eye point and component depths remain
 // photo-calibrated estimates rather than OEM CAD or a physical survey.
 // eyeZ puts the eye about 0.57 m behind the wheel hub, a normal seating
@@ -13,13 +13,13 @@ export const COCKPITS = {
     mirrorWidth:.24,mirrorHeight:.135,mirrorZ:-1.01,mirrorDrop:.20,
     eyeX:.38,eyeZ:.14,viewPitch:-.065,reference:'https://www.hyundai.com/worldwide/en/cars/i30/design',
   },
-  cx5: {
+  trail: {
     wheelRadius:.184,wheelDrop:.415,wheelZ:-.43,
-    screenWidth:.352,screenHeight:.182,screenX:-.035,screenDrop:.225,screenZ:-.89,
+    screenWidth:.304,screenHeight:.164,screenX:-.035,screenDrop:.225,screenZ:-.89,
     meterX:.38,meterWidth:.28,meterHeight:.104,meterDrop:.25,meterZ:-.88,
     glassBottom:-1.22,glassTop:-.53,pillarBaseWidth:.098,pillarTopWidth:.068,
     mirrorWidth:.255,mirrorHeight:.148,mirrorZ:-1.0,mirrorDrop:.20,
-    eyeX:.38,eyeZ:.14,viewPitch:-.052,reference:'https://www.mazda.co.nz/cars/cx-5',
+    eyeX:.38,eyeZ:.14,viewPitch:-.052,reference:'https://www.volkswagen.com.au/en/models/tiguan.html',
   },
   prius: {
     wheelRadius: 0.182,

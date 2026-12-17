@@ -4,7 +4,7 @@ const profiles = {
   prius:   {idle:980, peak:4750, body:0.92, wheelbase:2.75},
   alphard: {idle:900, peak:4150, body:1.16, wheelbase:3},
   i30: {idle:820, body:1, wheelbase:2.65, ratios:[455,277,189,143,115,94]},
-  cx5: {idle:730, body:1.18, wheelbase:2.7, ratios:[414,248,177,130,102,83]}
+  trail: {idle:770, body:1.08, wheelbase:2.68, ratios:[449,266,187,141,113,94,76]}
 };
 const unit = x => Math.min(1,Math.max(0,x));
 export function cabinState(prev, dt, {vehicle='prius', speed=0, gas=0, brake=0, steer=0, gear=1, parkingBrake=false}) {

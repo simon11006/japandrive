@@ -15,7 +15,7 @@ test('hybrids stand silent and blend traction motor and combustion',()=>{
  }
 });
 test('automatic shifts drop revs and reverse starts in low gear',()=>{
- for(const vehicle of ['cx5','i30']){
+ for(const vehicle of ['trail','i30']){
    const drive=speed=>({vehicle,speed,gas:1});
    const first=cabinState(null,2,drive(11));
    const second=cabinState(first,.6,drive(13));

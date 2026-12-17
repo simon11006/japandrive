@@ -66,7 +66,7 @@ if (!pagesOnly) {
     const meta = seoHead({
       lang: "ko",
       title: "KEEP LEFT · 운전 연습과 레이싱 게임",
-      description: "일본·호주·뉴질랜드에서 좌측통행과 주차를 연습하고, 라스트 파킹에서 레이싱을 즐기세요.",
+      description: "일본·호주·뉴질랜드에서 좌측통행과 주차를 연습하고, 에이펙스 스프린트에서 레이싱을 즐기세요.",
       siteUrl,
       verification,
       preview,
