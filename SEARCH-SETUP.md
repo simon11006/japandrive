@@ -1,6 +1,16 @@
 # 검색 노출 준비
 
-현재 공식 주소는 미정입니다. Google Search Console 등록이나 색인 요청은 실행하지 않았습니다. 검색 노출·순위는 보장되지 않습니다.
+현재 GitHub Pages 배포 주소를 임시 기준으로 사용합니다. 별도 도메인을 정하면 아래 설정으로 변경할 수 있습니다. 검색 등록과 색인 요청은 소유자가 진행합니다.
+
+## Google Search Console 등록 순서
+
+1. [Search Console](https://search.google.com/search-console/)에서 URL 접두어 속성을 선택하고 `https://simon11006.github.io/japandrive/`를 입력합니다.
+2. HTML 태그 방식으로 발급된 메타 태그의 content 값만 [GitHub Actions 저장소 변수](https://github.com/simon11006/japandrive/settings/variables/actions)에 `GOOGLE_SITE_VERIFICATION` 이름으로 저장합니다.
+3. [Publish game](https://github.com/simon11006/japandrive/actions/workflows/pages.yml)에서 main을 다시 배포합니다. 완료 후 Search Console에서 소유권 확인을 누릅니다. 배포가 끝난 뒤에도 변수를 유지합니다.
+4. 사이트맵에 `sitemap.xml`을 제출합니다. 전체 주소는 https://simon11006.github.io/japandrive/sitemap.xml 입니다.
+5. URL 검사에서 게임 기본 주소, `ko/`, `en/` 각각의 공개 URL을 검사하고 색인 생성을 요청합니다. 검색 등재와 순위는 보장되지 않습니다.
+
+GitHub 프로젝트 경로의 robots.txt는 도메인 최상위 robots.txt를 대신할 수 없으므로 사이트맵을 직접 제출합니다. Google Play 스토어 등록과는 별개입니다.
 
 ## 준비한 것
 
@@ -8,8 +18,6 @@
 - 모바일 레이아웃, 실제 게임 스크린샷, 공유용 Open Graph 메타데이터, 사실에 근거한 `VideoGame` JSON-LD. 별점은 코스 난이도이며 리뷰 평점으로 등록하지 않습니다.
 - `robots.txt`, 대표 주소(canonical), 상호 `hreflang`, XML 사이트맵 생성기.
 - Netlify deploy preview는 `noindex` 처리. 개발 테스트와 지도 원자료는 정적 배포에서 제외.
-
-공식 주소가 비어 있는 동안에는 **canonical·hreflang·sitemap.xml에 임의 주소를 넣지 않습니다**. 소개 페이지와 내부 언어 링크는 정상 작동합니다. 라이브 HTML은 기본적으로 색인을 허용하지만 현재 공개 주소를 공식 대표 주소로 지정한 것은 아닙니다.
 
 ## 공식 주소를 정한 뒤
 

@@ -567,6 +567,20 @@ export class TrafficSimulation {
         car.previous=car.edge;car.edge = next;car.next=this.chooseNext(car,car.edge);
       }
       this.place(car);
+      // A change in lane count must not teleport a car sideways. Ease out
+      // the map offset as it drives, before checking the resulting body.
+      if(this.events){
+        const travel=car.speed*dt;
+        const dx=car.x-previousState.x,dy=car.y-previousState.y;
+        const jump=Math.hypot(dx,dy);
+        if(jump>travel*1.35+.001){
+          const fraction=travel*1.35/jump;
+          car.x=previousState.x+dx*fraction;
+          car.y=previousState.y+dy*fraction;
+        }
+        const turn=wrapAngle(car.heading-previousState.heading);
+        car.heading=previousState.heading+Math.sign(turn)*Math.min(Math.abs(turn),travel*.4);
+      }
       // Switching to a differently sized/angled lane can move the centre
       // sideways. Check the actual result as well as the forward probe.
       const entered=bodies.some(other=>other!==car&&other.length&&rectanglesOverlap(car,car,other,other)&&

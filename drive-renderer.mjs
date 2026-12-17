@@ -1,3 +1,4 @@
+import {decorateRace} from './race-scene.mjs';
 import { WindshieldGuide } from "./ar-guidance.mjs";
 import { t } from "./i18n.mjs";
 import {countryProfile,signalLensPositions,signalAppearance} from './country-profiles.mjs';
@@ -422,7 +423,9 @@ export class DriveRenderer {
     return new THREE.Vector3(p.x - this.base.x, this.elevation(p) + y, p.y - this.base.y);
   }
   setup({ base, roads, features, coast, elevation, signals, bays, car, projection, course }) {
-    if(this.course?.country!==course?.country){
+    this.sky.visible=true;this.scene.background.copy(HAZE);
+    this.sun.intensity=3.1;this.scene.environmentIntensity=.55;
+    if(this.course?.country!==course?.country||!!this.course?.race!==!!course?.race){
       disposeGroup(this.trafficGroup,this.shared);this.trafficBatches.clear();
     }
     this.course = course;
@@ -471,12 +474,16 @@ export class DriveRenderer {
       land.receiveShadow = true;
       this.world.add(land);
     }
+    if(course?.race?.def.id==='pine'){
+      this.ocean.position.y=-16;
+      for(const o of this.world.children)if(o.geometry?.type==='PlaneGeometry')o.position.y=-15;
+    }else this.ocean.position.y=-.45;
     this.terrainCenter = null;
     this.setTerrain(base);
     this.lastRoads = "";
     this.setRoads(roads);
     this.setBuildings(features || []);
-    const neighbours=course&&bays?.[0]?.target?parkingNeighbours(bays[0],roads,features||[],course.route,this.waterAt):[];
+    const neighbours=course&&!course.race&&bays?.[0]?.target?parkingNeighbours(bays[0],roads,features||[],course.route,this.waterAt):[];
     this.parkedCars=neighbours.flatMap(b=>b.car?[b.car]:[]);
     this.setParking([...this.bays,...neighbours]);
     const goal=this.bays[0];
@@ -488,7 +495,7 @@ export class DriveRenderer {
       pavement.receiveShadow=true;this.parkingGroup.add(pavement);
     }
     this.setSignals(this.signals, roads);
-    this.encounters=course?new StreetEncounters({...course,roads,signals:this.signals,features}):null;
+    this.encounters=course&&!course.race?new StreetEncounters({...course,roads,signals:this.signals,features}):null;
     this.peopleModels??=new PeopleModels(this.scene);
     if(this.encounters){
       const paint=[];
@@ -503,7 +510,8 @@ export class DriveRenderer {
     if(course?.maneuvers)this.setManeuvers(course.route,course.maneuvers,roads);
     this.setCar(car);
     if (projection) this.addAerial(projection, course?.aerial);
-    if (course) {
+    if(course?.race)decorateRace(this,course.race);
+    else if (course) {
       const paths=buildCourseEnvironment(this, {...course, roads, features, coast});
       this.encounters.connectSidewalks(paths,this.pedestrianObstacles);
     }
@@ -1242,6 +1250,9 @@ export class DriveRenderer {
           if (!part.isMesh) return;
           const brake = template.userData.lamps.includes(part.material),
             material = brake ? new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped:false }) : part.material.clone();
+          if(this.course?.race){
+            material.transparent=true;material.opacity=.52;material.depthWrite=false;
+          }
           const mesh = new THREE.InstancedMesh(part.geometry, material, 128);
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
           mesh.castShadow = part!==shade;

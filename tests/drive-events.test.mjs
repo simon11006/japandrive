@@ -86,3 +86,16 @@ test('a no-change restriction removes merging opportunities',()=>{
   const sim=new TrafficSimulation([road('main',route,{lanes:'2',oneway:'yes',change:'no'})],[],route[0],8);
   assert.ok(!eventSites(sim,route).some(s=>s.kind==='merge'));
 });
+
+test('lead and adjacent drivers do not sit parked until the player approaches',()=>{
+ for(const kind of ['brake','merge']){
+   const {sim,player,car}=setup(kind);const y=car.y;
+   for(let i=0;i<100;i++)sim.tick(.05,i*.05,player);
+   assert.ok(car.y<y-5);
+ }
+});
+test('side street can be assembled from short mapped segments',()=>{
+ const roads=[road('main',route,{lanes:'2'}),road('side',[-48,-22,-12,-6,0].map(x=>point(x,-90)),{width:'5'})];
+ const sites=eventSites(new TrafficSimulation(roads,[],route[0],8),route);
+ assert.ok(sites.some(s=>s.kind==='side'&&s.approach.length>1));
+});

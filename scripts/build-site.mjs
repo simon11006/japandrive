@@ -13,7 +13,10 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const config = JSON.parse(
   await readFile(join(root, "site.config.json"), "utf8"),
 );
-const siteUrl = normalizeSiteUrl(process.env.SITE_URL || config.siteUrl);
+// Until the owner chooses a domain, use the real Pages URL only on Pages.
+const pagesBase=process.env.GITHUB_REPOSITORY==="simon11006/japandrive"
+  ? "https://simon11006.github.io/japandrive/" : "";
+const siteUrl = normalizeSiteUrl(process.env.SITE_URL || config.siteUrl || pagesBase);
 const verification =
   process.env.GOOGLE_SITE_VERIFICATION ||
   config.searchConsoleVerification ||
@@ -62,8 +65,8 @@ if (!pagesOnly) {
   if (siteUrl) {
     const meta = seoHead({
       lang: "ko",
-      title: "KEEP LEFT · Left-side driving game",
-      description: "Short driving courses in Japan, Australia and New Zealand.",
+      title: "KEEP LEFT · 운전 연습과 레이싱 게임",
+      description: "일본·호주·뉴질랜드에서 좌측통행과 주차를 연습하고, 라스트 파킹에서 레이싱을 즐기세요.",
       siteUrl,
       verification,
       preview,

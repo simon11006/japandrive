@@ -7,16 +7,17 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="icon" type="image/svg+xml" href="app-icon.svg" />
     <link rel="manifest" href="manifest.json" />
-    <title>KEEP LEFT · 좌측통행 운전 게임</title>
-    <meta name="description" content="일본·호주·뉴질랜드의 짧은 코스로 좌측통행을 경험하는 브라우저 운전 게임. 내비게이션을 따라 교차로와 보행자를 지나 목적지에 주차하세요. 한국어·영어 지원." />
+    <title>KEEP LEFT · 좌측통행 운전 연습과 레이싱 게임</title>
+    <meta name="description" content="일본·호주·뉴질랜드 좌측통행과 주차를 연습하거나 라스트 파킹에서 AI 고스트 9대와 경주하세요. 한국어와 영어로 즐기는 무료 브라우저 게임." />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="responsive-drive.css" />
     <link rel="stylesheet" href="score-ui.css" />
     <link rel="stylesheet" href="menu-ui.css" />
     <link rel="stylesheet" href="menu-actions.css" />
     <link rel="stylesheet" href="result-compact.css" />
-    <link rel="stylesheet" href="drive-stage.css?v=22" />
+    <link rel="stylesheet" href="drive-stage.css?v=23" />
   </head>
   <body>
     <canvas id="scene" aria-label="좌측통행 3D 운전 화면"></canvas><canvas id="world" hidden></canvas>
@@ -26,7 +27,7 @@
     <header>
       <a class="brand" href="./">KL <span>KEEP LEFT</span></a>
       <div class="header-right">
-        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.22</span><button id="fullscreen" data-fullscreen>전체 화면</button
+        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.23</span><button id="fullscreen" data-fullscreen>전체 화면</button
         ><button id="view-open">시야 설정</button><button id="help-open">설명서 <kbd>H</kbd></button><button id="menu" hidden>코스 변경</button>
       </div>
     </header>
@@ -38,12 +39,13 @@
       <div class="title-logo">
         <small class="title-eyebrow"><i></i> LEFT-SIDE DRIVING</small>
         <h1>KEEP<span>LEFT<span class="title-arrow" aria-hidden="true">↖</span></span></h1>
-        <p class="title-tagline">좌측통행 운전 연습</p>
+        <p class="title-tagline">좌측통행 운전 연습 · 레이싱 게임</p>
       </div>
       <button hidden id="press-start" class="press-start"><span>드라이브를 시작하세요 <b>→</b></span><small>아무 키나 누르거나 터치하세요</small></button>
       <nav id="title-menu" class="title-menu" aria-label="메인 메뉴" hidden>
-        <button id="play" class="menu-item" data-hint="코스와 차량을 고르고, 나만의 드라이브를 시작하세요."><i>01</i><span>코스 선택</span><em>→</em></button>
-        <button id="quick-play" class="menu-item" data-hint="모토부 · 첫 드라이브 / 6–8분 / 바로 출발"><i>02</i><span>빠른 출발</span><em>↗</em></button>
+        <button id="play" class="menu-item" data-hint="코스와 차량을 고르고, 나만의 드라이브를 시작하세요."><i>01</i><span>운전 연습</span><em>→</em></button>
+        <button id="race-play" class="menu-item" data-hint="10대 출전 · 주차까지 끝내야 결승!"><i>02</i><span>레이싱 게임</span><em>»</em></button>
+        <button id="quick-play" class="menu-item secondary" data-hint="모토부 · 첫 드라이브 / 6–8분 / 바로 출발"><span>빠른 출발</span></button>
         <button id="title-view" class="menu-item secondary" data-hint="운전석 시야와 좌석 위치를 조절합니다."><span>시야 설정</span></button>
         <button id="splash-help" class="menu-item secondary" data-hint="조작 방법과 도로 규칙, 점수 안내"><span>플레이 가이드</span></button>
         <button id="title-sources" class="menu-item secondary" data-hint="지도·차량 자료와 재현 범위"><span>크레딧</span></button>
@@ -56,7 +58,7 @@
           <div class="load-bar" aria-hidden="true"><i></i></div>
         </div>
         <span class="title-keys"><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 결정 <kbd>Esc</kbd> 뒤로</span>
-        <span class="title-version">TEST 0.22</span>
+        <span class="title-version">TEST 0.23</span>
       </footer>
     </section>
     <main id="select" class="game-ui" hidden>
@@ -269,6 +271,16 @@
         W / ↑ 가속 · S / ↓ 제동 · A D / ← → 조향 · Z / X 방향지시등<br />C 전·후진 전환 · V 파킹 · Q / E 미러 · F 후방 · P 일시정지 · M 지도
       </div>
     </footer>
+    <dialog id="race-select" aria-label="레이싱 게임">
+      <div class="race-inner"><button id="race-back">← 돌아가기</button>
+      <small>KEEP LEFT　 /　 TIME ATTACK</small>
+      <h1>LAST <i>PARKING</i></h1>
+      <p>10대 출전 · 주차까지 끝내야 결승!</p>
+      <div id="race-tracks"></div>
+      <div class="race-bar"><label><span>차량</span> <select id="race-car"></select></label><button id="race-launch">레이스 시작 →</button></div>
+      <p id="race-intro">가상 폐쇄 코스 · 속도 제한 없음 · AI 고스트 9대와 비접촉 경기</p></div>
+    </dialog>
+    <div id="race-call" hidden></div>
     <div id="result" hidden></div>
     <a class="attribution" href="https://github.com/simon11006/japandrive/blob/main/WORLD-SCENERY.md" target="_blank" rel="noopener"
       >© OpenStreetMap · GSI · Mapzen 지형</a

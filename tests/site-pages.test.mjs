@@ -93,3 +93,15 @@ test("local preview serves both introduction directories as HTML", async () => {
     assert.ok(result.body.includes("KEEP LEFT"));
   }
 });
+
+test('search pages expose both game modes and the sitemap includes the game',()=>{
+  const siteUrl='https://owner.github.io/game/';
+  for(const lang of ['ko','en']){
+    const html=renderLanding({lang,courses,siteUrl});
+    assert.ok(html.includes('href="../?lang='+lang+'&amp;mode=race"'));
+    assert.ok(html.includes('LAST PARKING'));
+    assert.ok(html.includes('Driving simulation'));
+    assert.ok(html.includes('Racing'));
+  }
+  assert.ok(renderSitemap(siteUrl).includes('<loc>'+siteUrl+'</loc>'));
+});

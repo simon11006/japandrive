@@ -20,9 +20,9 @@ export function normalizeSiteUrl(value = "") {
 }
 const COPY = {
   ko: {
-    title: "KEEP LEFT · 일본·호주·뉴질랜드 좌측통행 운전 게임",
+    title: "KEEP LEFT | 좌측통행 운전 연습과 무료 레이싱 게임",
     description:
-      "일본, 호주, 뉴질랜드의 실제 도로 형태를 바탕으로 만든 짧은 운전 연습 게임. 프리우스·알파드·현대 i30·마쓰다 CX-5로 내비게이션을 따라 달리고 주차하세요. 설치 없이 즐기는 한국어·영어 웹게임.",
+      "일본·호주·뉴질랜드 19개 코스에서 좌측통행과 주차를 연습하세요. 라스트 파킹에서는 도심 야경, 해안, 숲길을 달리며 AI 고스트 9대와 경쟁합니다. 설치 없이 즐기는 무료 웹게임.",
     eyebrow: "좌측통행 운전 연습",
     headline: "낯선 길도,<br><em>왼쪽으로.</em>",
     lede: "복잡한 도시부터 조용한 해안 마을까지.<br>한 번에 10분 이내, 새로운 길에 익숙해지는 드라이브.",
@@ -58,9 +58,12 @@ const COPY = {
         "한산·보통·혼잡 중 교통량을 고르세요. 안전운전 점수를 쌓고 완료 후 잘한 점과 개선할 점을 확인합니다.",
       ],
     ],
+    raceTitle:"주차까지 끝내야 결승!",
+    raceCopy:"네온 시티의 빌딩 사이, 블루 코스트의 해안 고속도로, 파인 리지의 산길에서 약 5분간 펼쳐지는 라스트 파킹. 가상 폐쇄 코스에서 AI 고스트 9대와 기록을 겨루세요. 초록색 P 안에 차 전체를 넣고 1초간 멈추면 순위가 확정됩니다.",
+    racePlay:"레이싱 게임 시작",
     devices: "키보드로도. 터치로도.",
     deviceText:
-      "PC는 방향키로 가속·제동·조향. 정차 중 브레이크를 누른 채 R로 전후진을 전환하고 B로 파킹을 조작하세요. 스마트폰·태블릿은 화면 버튼과 가로 전체화면을 이용할 수 있습니다.",
+      "PC는 방향키로 가속·제동·조향. 정차 중 브레이크를 누른 채 C로 전후진을 전환하고 V로 파킹을 조작하세요. 스마트폰·태블릿은 화면 버튼과 가로 전체화면을 이용할 수 있습니다.",
     scopeTitle: "짧은 코스, 분명한 재현 범위.",
     scopeText:
       "도로·건물·해안선은 OpenStreetMap, 지형은 공개 표고 자료를 참고했습니다. 지역별 거리 사진에서 건축·수목의 특징을 반영했습니다. 개별 건물의 실사 복제는 아니며 교통·신호 주기·주차면은 연습용입니다. 실제 플레이 시간은 교통량과 운전 방식에 따라 달라집니다.",
@@ -69,6 +72,10 @@ const COPY = {
     ready: "다음 모퉁이에서 만나요.",
     faqTitle: "플레이 전에 궁금한 점",
     faqs: [
+      [
+        "기록은 어디에 저장되나요?",
+        "레이싱 최고 기록은 이 브라우저에 저장됩니다. 운전 연습에서 랭킹에 등록하면 Firebase에 익명 사용자 ID와 코스, 교통량, 세 글자 이니셜, 점수, 시각이 저장됩니다. 상위 기록은 공개 조회되며 응답에 익명 ID와 시각도 포함됩니다. 개인 정보가 들어간 이니셜은 피하세요.",
+      ],
       [
         "설치하거나 가입해야 하나요?",
         "아니요. 브라우저에서 무료로 플레이할 수 있으며 회원가입은 필요하지 않습니다.",
@@ -91,9 +98,9 @@ const COPY = {
   },
   en: {
     title:
-      "KEEP LEFT · Left-side driving game in Japan, Australia & New Zealand",
+      "KEEP LEFT | Free left-side driving simulator and racing game",
     description:
-      "Practise driving on the left in Japan, Australia and New Zealand. Choose a Prius, Alphard, Hyundai i30 or Mazda CX-5, follow navigation and park. A free browser game in English and Korean.",
+      "Practise driving on the left and parking on 19 routes in Japan, Australia and New Zealand. Race nine ghosts on three closed tracks. Play free in your browser.",
     eyebrow: "LEFT-SIDE DRIVING PRACTICE",
     headline: "New roads.<br><em>Keep left.</em>",
     lede: "From busy city blocks to quiet coastal towns.<br>Get familiar with the left side, one short drive at a time.",
@@ -130,9 +137,12 @@ const COPY = {
         "Choose light, normal or busy traffic. Earn points for safe driving and review your strengths and areas to improve.",
       ],
     ],
+    raceTitle:"Park to finish!",
+    raceCopy:"Race nine AI ghosts through Neon City, along Blue Coast or around Pine Ridge. Each fictional closed track takes about five minutes. Stop fully inside the green parking bay for one second to lock in your time.",
+    racePlay:"Start racing",
     devices: "Keys or touch. Your choice.",
     deviceText:
-      "On a computer, use the arrow keys to accelerate, brake and steer. Hold the brake while stopped, then press R to switch drive/reverse or B for parking hold. Phones and tablets have touch controls and a landscape fullscreen option.",
+      "On a computer, use the arrow keys to accelerate, brake and steer. Hold the brake while stopped, then press C to switch drive/reverse or V for parking hold. Phones and tablets have touch controls and a landscape fullscreen option.",
     scopeTitle: "Short courses. An honest view of the world.",
     scopeText:
       "Roads, building footprints and coastlines use OpenStreetMap; terrain uses public elevation data. Local street photos inform architecture and vegetation. Individual buildings are interpretations, while traffic, signal timing and parking bays are practice arrangements. Actual play time varies with traffic and driving style.",
@@ -141,6 +151,10 @@ const COPY = {
     ready: "See you at the next corner.",
     faqTitle: "Before you set off",
     faqs: [
+      [
+        "Where are my records stored?",
+        "Race bests are saved in this browser. Submitting a practice score to Firebase records an anonymous user ID, course, traffic level, three-character tag, score and time. Top records are public, including the anonymous ID and time in the response. Avoid personal information in your tag.",
+      ],
       [
         "Do I need to install anything or sign up?",
         "No. Play for free in your browser, with no account required.",
@@ -231,7 +245,7 @@ export function renderLanding({
     name: "KEEP LEFT",
     description: c.description,
     inLanguage: ["ko", "en"],
-    genre: "Driving simulation",
+    genre: ["Driving simulation", "Racing"],
     gamePlatform: "Web browser",
     isAccessibleForFree: true,
     playMode: "SinglePlayer",
@@ -258,16 +272,17 @@ export function renderLanding({
 <a class="skip-link" href="#courses">${c.browse}</a><header class="site-header"><a class="wordmark" href="./">KEEP LEFT<span>DRIVING EXPERIENCE</span></a><nav aria-label="${c.lang}"><a href="../ko/" lang="ko" ${lang === "ko" ? 'aria-current="page"' : ""}>한국어</a><a href="../en/" lang="en" ${lang === "en" ? 'aria-current="page"' : ""}>English</a><a class="nav-play" href="${play}">${c.back} ↗</a></nav></header>
 <main><section class="landing-hero"><img class="hero-shot" src="../screenshots/drive-world-014.jpg" width="1440" height="900" alt="${e(c.image)}" fetchpriority="high"><div class="hero-shade"></div><div class="hero-copy"><p class="eyebrow">${c.eyebrow}</p><h1>${c.headline}</h1><p class="lede">${c.lede}</p><div class="hero-actions"><a class="cta" href="${play}">${c.play} <span>→</span></a><a class="quiet-link" href="#courses">${c.browse} ↓</a></div><small class="beta"><i></i>${c.beta}</small></div><div class="hero-caption">IN-GAME FOOTAGE / KEEP LEFT</div></section>
 <div class="quick-facts"><div><strong>03</strong><span>${c.countries}</span></div><div><strong>${courses.length}</strong><span>${c.courses}</span></div><div><strong>10</strong><span>${c.minutes}</span></div><div class="fact-note">JAPAN / AUSTRALIA / NEW ZEALAND</div></div>
+<section class="section racing-intro"><p class="eyebrow">LAST PARKING　/　TIME ATTACK</p><h2>${c.raceTitle}</h2><p>${c.raceCopy}</p><a class="cta" href="${play}&amp;mode=race">${c.racePlay} →</a></section>
 <section id="courses" class="section courses-section"><div class="section-heading"><div><p class="eyebrow">CHOOSE YOUR DRIVE</p><h2>${c.choose}</h2><p>${c.chooseText}</p></div><span class="course-count">${c.courseCount(courses.length)}</span></div><div class="road-grid">${cards}</div></section>
 <section class="section experience"><p class="eyebrow">THE DRIVE</p><h2>${c.featuresTitle}</h2><div class="feature-grid">${c.features.map(([n, title, body]) => `<article><span class="feature-number">${n}</span><h3>${title}</h3><p>${body}</p></article>`).join("")}</div></section>
-<section class="section details-section"><div><p class="eyebrow">PLAY YOUR WAY</p><h2>${c.devices}</h2><p>${c.deviceText}</p><div class="key-art" aria-hidden="true"><span>←</span><span>↑<br>↓</span><span>→</span><b>R</b><b>B</b></div></div><div class="scope"><h3>${c.scopeTitle}</h3><p>${c.scopeText}</p><p>${c.scopeNote}</p></div></section>
+<section class="section details-section"><div><p class="eyebrow">PLAY YOUR WAY</p><h2>${c.devices}</h2><p>${c.deviceText}</p><div class="key-art" aria-hidden="true"><span>←</span><span>↑<br>↓</span><span>→</span><b>C</b><b>V</b></div></div><div class="scope"><h3>${c.scopeTitle}</h3><p>${c.scopeText}</p><p>${c.scopeNote}</p></div></section>
 <section class="section faq"><h2>${c.faqTitle}</h2>${c.faqs.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</section><section class="final-invite"><h2>${c.ready}</h2><a class="cta" href="${play}">${c.play} <span>→</span></a></section></main>
 <footer class="site-footer"><strong>KEEP LEFT</strong><p>${c.credit}</p><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a><a href="https://github.com/simon11006/japandrive">${c.source} ↗</a></footer></body></html>`;
 }
 export function renderSitemap(siteUrl) {
   const base = normalizeSiteUrl(siteUrl);
   if (!base) return null;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${["ko/", "en/"].map((path) => `<url><loc>${escapeHtml(new URL(path, base).href)}</loc>${["ko", "en", "x-default"].map((lang) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${escapeHtml(new URL((lang === "ko" ? "ko" : "en") + "/", base).href)}"/>`).join("")}</url>`).join("")}</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>${escapeHtml(base)}</loc></url>${["ko/", "en/"].map((path) => `<url><loc>${escapeHtml(new URL(path, base).href)}</loc>${["ko", "en", "x-default"].map((lang) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${escapeHtml(new URL((lang === "ko" ? "ko" : "en") + "/", base).href)}"/>`).join("")}</url>`).join("")}</urlset>\n`;
 }
 export function renderRobots(siteUrl = "", preview = false) {
   const base = normalizeSiteUrl(siteUrl),
