@@ -12,21 +12,22 @@ const icons={
 };
 export const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>';
 const pad=n=>String(n).padStart(2,'0');
-const city=c=>t(c.name).split(' · ')[0];
+const city=c=>Array.isArray(c.name)?c.name[en?1:0]:t(c.name).split(' · ')[0];
 const names=[tr('코스','Course'),tr('차량','Car'),tr('교통량','Traffic')];
 function lineMap(canvas,bundle){
  const ctx=canvas.getContext('2d');
  canvas.width=440;canvas.height=260;
- const coords=bundle?.route.geometry.coordinates;
+ // Sprint routes are metre coordinates. Turn them across the landscape inset.
+ const coords=bundle?.def?bundle.route.map(p=>[-p.y,p.x]):bundle?.route.geometry.coordinates;
  if(!coords?.length)return;
- const cos=Math.cos(coords[0][1]*Math.PI/180);
+ const cos=bundle?.def?1:Math.cos(coords[0][1]*Math.PI/180);
  const xs=coords.map(p=>p[0]*cos),ys=coords.map(p=>-p[1]);
  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
  const k=Math.min(390/(x1-x0||1e-8),212/(y1-y0||1e-8));
  const pts=xs.map((x,i)=>[220+k*(x-(x1+x0)/2),130+k*(ys[i]-(y1+y0)/2)]);
  ctx.lineJoin=ctx.lineCap='round';ctx.beginPath();
  for(const pt of pts)ctx.lineTo(...pt);
- for(const [w,color] of [[19,'#081326bb'],[9,'#ebff87']]){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke()}
+ for(const [w,color] of [[19,'#081326bb'],[9,bundle.def?.accent||'#ebff87']]){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke()}
  for(const [pt,fill] of [[pts[0],'#fff'],[pts.at(-1),'#ff714d']]){
    ctx.beginPath();ctx.arc(...pt,13,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=5;ctx.strokeStyle='#0b1624';ctx.stroke();
  }
@@ -56,13 +57,14 @@ export function createRoom(root,state,actions){
  $('#room-next').onclick=()=>move(1);
  let drag;
  const zone=$('.room-gesture');
- zone.onpointerdown=e=>{zone.setPointerCapture(e.pointerId);drag={x:e.clientX,last:e.clientX}};
+ zone.onpointerdown=e=>{if(!e.isPrimary)return;zone.setPointerCapture(e.pointerId);drag={x:e.clientX,last:e.clientX}};
  zone.onpointermove=e=>{
-   if(!drag)return;
+   if(!drag||!e.isPrimary)return;
    if(state().step===2)actions.rotate((e.clientX-drag.last)*.012);
    drag.last=e.clientX;
  };
  zone.onpointerup=e=>{
+   if(!e.isPrimary)return;
    if(drag&&state().step!==2&&Math.abs(e.clientX-drag.x)>40)move(e.clientX<drag.x?1:-1);
    drag=null;
  };
@@ -73,7 +75,17 @@ export function createRoom(root,state,actions){
    const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-pressed',String(pressed));b.onclick=fn;return b;
  };
  function render(){
-   const {step,items,current,course,car,level,bundle,ready,view,filter,busy,error}=state();
+   const {step,items,current,course,car,level,bundle,ready,view,filter,busy,error,sprint,best}=state();
+   const mode=sprint?'sprint':'practice';
+   if(root.dataset.mode!==mode){
+     root.dataset.mode=mode;
+     root.setAttribute('aria-label',sprint?tr('레이스 준비','Race setup'):tr('드라이브 준비','Drive setup'));
+     $('.room-head span').textContent=' / '+(sprint?'APEX SPRINT':tr('운전 연습','Driving practice'));
+     const rank=$('#room-rank'),label=sprint?tr('세계 랭킹','World rankings'):'TOP 10';
+     rank.innerHTML=icon('cup')+label;rank.setAttribute('aria-label',label);
+     tabs[2].hidden=sprint;
+     $('#room-go').setAttribute('aria-label',sprint?tr('레이스 시작','Start race'):tr('출발','Drive'));
+   }
    if(!course){
      $('#room-go').disabled=true;
      $('#room-rank').disabled=true;
@@ -83,20 +95,44 @@ export function createRoom(root,state,actions){
    root.dataset.view=step===2?view:step===1?'course':'traffic';
    const index=items.indexOf(current);
    $("#room-next").disabled=$("#room-prev").disabled=items.length<2;
-   const country=COUNTRIES[course.country];
-   const loc=en?country.english:country.name;
+   if(sprint)root.style.setProperty('--acid',course.accent);
+   else root.style.removeProperty('--acid');
    const main=step===1?city(course):step===2?car.english:t(level.name);
    const key=step+':'+current.id;
    if(key!==oldTitle){
      oldTitle=key;
      if(!matchMedia('(prefers-reduced-motion:reduce)').matches)hero.animate([{opacity:.1,transform:'translateX(-28px)'},{opacity:1,transform:'translateX(0)'}],{duration:280,easing:'ease-out'});
    }
-   $('.room-index').textContent=pad(index+1)+'   /   '+pad(items.length)+'     '+(step===1?loc+'  ·  '+t(course.region.split(' · ')[0]):step===2?'KL   /   '+t(car.bodyType):'TRAFFIC');
+   let category,description,stats,note;
+   if(step===1&&sprint){
+     category='APEX SPRINT';
+     description=course.label[en?1:0];
+     const mins=Math.floor(course.seconds/60),seconds=course.seconds%60;
+     const eta=tr('약 '+mins+'분'+(seconds?' '+seconds+'초':''),'≈ '+mins+'m'+(seconds?' '+seconds+'s':''));
+     stats=[(course.metres/1000).toFixed(1)+' km',eta,tr('10대 출전','10 racers')];
+     note=tr('앞차 뒤에서 가속 · 청록색 화살표로 부스트 · 이탈 시 +3초','Draft behind rivals · Hit cyan boosts · +3s off track');
+   }else if(step===1){
+     const country=COUNTRIES[course.country];
+     category=(en?country.english:country.name)+'  ·  '+t(course.region.split(' · ')[0]);
+     description=t(course.name).split(' · ').slice(1).join(' ');
+     stats=['★'.repeat(course.stars)+'☆'.repeat(5-course.stars),(course.distance/1000).toFixed(1)+' km',course.minutes.join('–')+tr('분',' min')];
+     note=course.features.slice(0,3).map(f=>t(f)).join('   ·   ');
+   }else if(step===2){
+     category='KL   /   '+t(car.bodyType);
+     description=t(car.choiceHint);
+     stats=[tr('차폭 ','Width ')+car.width+' m',tr('회전 반경 ','Turn radius ')+car.turningRadius+' m'];
+     note=view==='exterior'?tr('↔  드래그해서 차량 회전','↔  Drag to rotate'):t(car.description);
+   }else{
+     category='TRAFFIC';
+     description=t(level.description);
+     stats=[level.cars+tr('대',' cars'),t(car.name),city(course)];
+     note=t(course.subtitle);
+   }
+   $('.room-index').textContent=pad(index+1)+'   /   '+pad(items.length)+'     '+category;
    $('.room-hero strong').textContent=main;
-   $('.room-name').textContent=step===1?t(course.name).split(' · ').slice(1).join(' '):step===2?t(car.choiceHint):t(level.description);
-   const stats=step===1?['★'.repeat(course.stars)+'☆'.repeat(5-course.stars),(course.distance/1000).toFixed(1)+' km',course.minutes.join('–')+tr('분',' min')]:step===2?[tr('차폭 ','Width ')+car.width+' m',tr('회전 반경 ','Turn radius ')+car.turningRadius+' m']:[level.cars+tr('대',' cars'),t(car.name),city(course)];
+   $('.room-name').textContent=description;
    $('.room-stats').replaceChildren(...stats.map(value=>{const el=document.createElement('b');el.textContent=value;return el}));
-   $('.room-note').textContent=error||(!bundle?tr('코스 불러오는 중…','Loading course…'):step===1?course.features.slice(0,3).map(f=>t(f)).join('   ·   '):step===2&&view==='exterior'?tr('↔  드래그해서 차량 회전','↔  Drag to rotate'):step===2?t(car.description):t(course.subtitle));
+   $('.room-note').textContent=error||(!bundle?tr('코스 불러오는 중…','Loading course…'):note);
    if(oldBundle!==bundle){lineMap($('.room-trace'),bundle);oldBundle=bundle}
    tabs.forEach((b,i)=>{
      b.setAttribute('aria-pressed',String(i+1===step));
@@ -104,7 +140,7 @@ export function createRoom(root,state,actions){
    });
    const go=$('#room-go');
    go.disabled=!ready||busy;
-   go.innerHTML=(!ready||busy?tr('준비 중','Loading'):tr('출발','Drive'))+icon('go');
+   go.innerHTML=(!ready||busy?tr('준비 중','Loading'):sprint?tr('레이스 시작','Start race'):tr('출발','Drive'))+icon('go');
    $('#room-rank').disabled=!ready;
    const id=step+':'+filter;
    if(cache!==id){
@@ -112,9 +148,9 @@ export function createRoom(root,state,actions){
      choices.replaceChildren(...items.map((item,i)=>{
        const b=option('',item===current,()=>actions.pick(item));
        const n=document.createElement('small'),name=document.createElement('b');
-       n.textContent=step===1?item.country+'  /  '+pad(i+1):step===2?'KL  /  '+pad(i+1):'▰ '.repeat(i+1);
+       n.textContent=step===1?(sprint?'SPRINT':item.country)+'  /  '+pad(i+1):step===2?'KL  /  '+pad(i+1):'▰ '.repeat(i+1);
        name.textContent=step===1?city(item):step===2?item.english:t(item.name);
-       if(step===1){
+       if(step===1&&!sprint){
          b.title=t(item.name);
          if(items.filter(x=>city(x)===city(item)).length>1)name.textContent=city(item)+' · '+t(item.name).split(' · ').at(-1);
        }
@@ -124,10 +160,22 @@ export function createRoom(root,state,actions){
    [...choices.children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
    const target=choices.children[index];
    if(target)requestAnimationFrame(()=>choices.scrollTo({left:target.offsetLeft-(choices.clientWidth-target.offsetWidth)/2,behavior:'smooth'}));
-   if(step===1){
+   if(step===1&&sprint){
+     const record=document.createElement('strong');
+     record.className='room-best';
+     record.textContent=tr('개인 최고 기록','Personal best')+'   '+(best||'—');
+     switcher.replaceChildren(record);
+   }else if(step===1){
      switcher.replaceChildren(...[...document.querySelectorAll('#course-filters button')].map(b=>option(t(b.textContent),b.dataset.filter===filter,()=>actions.filter(b))));
    }else if(step===2){
      switcher.replaceChildren(...['exterior','interior'].map((v,i)=>option(i?tr('운전석','Cockpit'):tr('외관','Exterior'),view===v,()=>actions.view(v))));
+     if(view==='exterior'){
+       const spin=option('360°',false,()=>actions.rotate(Math.PI/4));
+       spin.removeAttribute('aria-pressed');
+       spin.setAttribute('aria-label',tr('차량 45도 회전','Rotate car 45 degrees'));
+       spin.innerHTML=icon('rotate')+' 360°';
+       switcher.append(spin);
+     }
    }else if(course.theme==='expressway'){
      switcher.replaceChildren(...[...document.querySelectorAll('[name=toll-mode]')].map(b=>option(b.value==='etc'?'ETC':tr('일반 요금소','Manual toll'),b.checked,()=>{b.checked=true;render()})));
    }else switcher.replaceChildren();

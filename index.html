@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="menu-actions.css" />
     <link rel="stylesheet" href="result-compact.css" />
     <link rel="stylesheet" href="drive-stage.css?v=25" />
-    <link rel="stylesheet" href="drive-room.css?v=26" />
+    <link rel="stylesheet" href="drive-room.css?v=27" />
   </head>
   <body>
     <canvas id="scene" aria-label="좌측통행 3D 운전 화면"></canvas><canvas id="world" hidden></canvas>
@@ -28,7 +28,7 @@
     <header>
       <a class="brand" href="./">KL <span>KEEP LEFT</span></a>
       <div class="header-right">
-        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.26</span><button id="fullscreen" data-fullscreen>전체 화면</button
+        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.27</span><button id="fullscreen" data-fullscreen>전체 화면</button
         ><button id="view-open">시야 설정</button><button id="help-open">설명서 <kbd>H</kbd></button><button id="menu" hidden>코스 변경</button>
       </div>
     </header>
@@ -60,7 +60,7 @@
           <div class="load-bar" aria-hidden="true"><i></i></div>
         </div>
         <span class="title-keys"><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 결정 <kbd>Esc</kbd> 뒤로</span>
-        <span class="title-version">TEST 0.26</span>
+        <span class="title-version">TEST 0.27</span>
       </footer>
     </section>
     <main id="drive-room" aria-label="드라이브 준비" hidden></main>
@@ -244,15 +244,6 @@
         W / ↑ 가속 · S / ↓ 제동 · A D / ← → 조향 · Z / X 방향지시등<br />C 전·후진 전환 · V 파킹 · Q / E 미러 · F 후방 · P 일시정지 · M 지도
       </div>
     </footer>
-    <dialog id="race-select" aria-label="레이싱 게임">
-      <div class="race-inner"><button id="race-back">← 돌아가기</button>
-      <small>KEEP LEFT　 /　 TIME ATTACK</small>
-      <h1>APEX <i>SPRINT</i></h1>
-      <div class="sprint-info"><strong id="race-feature"></strong><span id="race-spec"></span></div>
-      <div id="race-tracks"></div>
-      <div class="race-bar"><label><span>차량</span> <select id="race-car"></select></label><button id="race-world">세계 랭킹</button><button id="race-launch">레이스 시작 →</button></div>
-      <p id="race-intro">가상 폐쇄 코스 · 속도 제한 없음 · AI 고스트 9대와 비접촉 경기</p></div>
-    </dialog>
     <div id="race-call" hidden></div>
     <div id="result" hidden></div>
     <a class="attribution" href="https://github.com/simon11006/japandrive/blob/main/WORLD-SCENERY.md" target="_blank" rel="noopener"

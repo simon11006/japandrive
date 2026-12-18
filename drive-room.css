@@ -184,3 +184,22 @@ body.on-title #splash .title-menu{top:auto!important;height:auto!important;min-h
 body.on-title #splash .title-logo h1 .title-arrow{position:static;display:inline-block;vertical-align:middle;font:900 .58em/1 Arial;transform:rotate(-45deg);margin:0 0 0 .22em}
 #drive-room .room-strip button:disabled{opacity:.3}
 #drive-room .room-dock #room-go:disabled{background:#afbdc7;opacity:1}
+
+#drive-room .room-dock button[hidden]{display:none}
+#drive-room[data-mode=sprint] .room-hero strong{font-size:clamp(34px,min(5.75vw,9.6vh),100px)}
+#drive-room[data-mode=sprint] .room-stats b:first-child{color:var(--acid)}
+#drive-room[data-mode=sprint] .room-best{font:800 14px/1.2 system-ui;white-space:pre;color:var(--acid);background:#051128ce;padding:10px 16px;font-variant-numeric:tabular-nums}
+#drive-room .room-switch svg{width:1.1em;vertical-align:middle}
+#drive-room[data-mode=sprint] .room-dock #room-go{flex:1.15}
+@media(orientation:portrait){
+ #drive-room[data-mode=sprint] .room-dock #room-go{flex:1 0 100%}
+ #drive-room[data-mode=sprint] .room-hero strong{font-size:clamp(24px,8vw,60px)}
+ #drive-room[data-mode=sprint] .room-head b{display:none}
+ #drive-room[data-mode=sprint][data-view=course] .room-choices button{flex-basis:32%;padding:0 4px;text-align:center;align-items:center}
+ #drive-room[data-mode=sprint][data-view=course] .room-choices b{font-size:clamp(11px,3vw,16px)}
+ #drive-room[data-mode=sprint] .room-best{font-size:12px;padding:8px 12px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ #drive-room[data-mode=sprint] .room-hero strong{font-size:8vh}
+ #drive-room[data-mode=sprint] .room-best{padding:6px 12px;font-size:12px}
+}

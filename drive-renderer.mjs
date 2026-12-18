@@ -1442,7 +1442,7 @@ export class DriveRenderer {
         eye.y+=2.3+Math.cos(state.time*.28)*.36;
       }
       this.introCamera.clearViewOffset();
-      if(roomView)this.introCamera.setViewOffset(w,h,w>h?-w*.15:0,h*(w>h?.14:.15),w,h);
+      if(roomView||state.preview)this.introCamera.setViewOffset(w,h,w>h?-w*.15:0,h*(state.preview?.19:.14),w,h);
       this.introCamera.position.copy(eye);
       this.introCamera.lookAt(center.clone().addScaledVector(ahead,roomView?7:state.preview?13:26));
       this.sun.target.position.copy(center);

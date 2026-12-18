@@ -197,58 +197,20 @@ body.on-title #race-play::after{content:'';position:absolute;inset:0 0 0 62%;bac
 @media(orientation:landscape) and (max-height:560px){
  body.on-title .title-menu .menu-item:not(.secondary){grid-column:span 2}
 }
-#race-select{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0;overflow:auto;color:white;background:radial-gradient(ellipse at 70% 120%,#164461,transparent 70%),linear-gradient(115deg,#172b46,#0c1425 54%,#101d32 54%)}
-.race-inner{width:min(1080px,88vw);margin:auto;padding:5vh 0}
-#race-select button,#race-select select,#result.race-finish button{border:0;border-radius:2px}
-#race-back{float:right}
-#race-select small{letter-spacing:.18em;color:#a9c1dc;font-weight:700}
-#race-select h1,#result.race-finish h1{margin:15px 0 0;font:italic 1000 clamp(32px,6vw,84px)/1 'Arial Black',Arial;letter-spacing:-.075em}
-#race-select h1 i,#result.race-finish h1{color:var(--boost)}
-#race-select p{margin:12px 0 24px;font-size:clamp(14px,1.4vw,20px);font-weight:700}
-#race-tracks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-#race-tracks button{position:relative;display:flex;flex-direction:column;gap:8px;align-items:flex-start;padding:0 0 16px;overflow:hidden;background:#0c172a;text-align:left;transition:transform .2s}
-#race-tracks canvas{width:100%;height:clamp(120px,26vh,250px);object-fit:cover}
-#race-tracks strong,#race-tracks span,#race-tracks b{margin:0 14px;line-height:1.3}
-#race-tracks strong{font-size:clamp(18px,2vw,28px);font-style:italic}
-#race-tracks span{font-size:clamp(11px,1vw,15px);color:#bad1e8}
-#race-tracks b{font-size:14px;color:var(--accent)}
-#race-tracks button[aria-pressed=true]{background:var(--accent);color:#0b1830;transform:translateY(-6px)}
-#race-tracks button[aria-pressed=true] :is(b,span){color:inherit}
-#race-tracks button[aria-pressed=true]::before{content:'✓';position:absolute;top:0;right:0;background:var(--accent);font-size:20px;padding:8px 14px}
+#result.race-finish button{border:0;border-radius:2px}
+#result.race-finish h1{margin:15px 0 0;font:italic 1000 clamp(32px,6vw,84px)/1 'Arial Black',Arial;letter-spacing:-.075em}
+#result.race-finish h1{color:var(--boost)}
 .race-bar{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:24px 0 0}
-#race-car{width:auto;background:#07162a;padding:12px;min-height:46px;color:white}
-#race-launch,#result.race-finish .primary{background:var(--boost);color:#0b1725;font-size:18px;font-weight:850;min-height:52px;width:min(360px,45%);transform:skew(-7deg)}
-#race-select #race-intro{color:#b7c9df;font-size:13px}
+#result.race-finish .primary{background:var(--boost);color:#0b1725;font-size:18px;font-weight:850;min-height:52px;width:min(360px,45%);transform:skew(-7deg)}
 #race-call:not([hidden]){position:fixed;z-index:24;left:50%;top:24%;transform:translateX(-50%) skew(-7deg);background:#061429e6;color:var(--boost);font-weight:900;padding:9px 22px;white-space:nowrap;pointer-events:none}
 #race-call.count{font:italic 1000 72px/1 Arial}
 .race-finish .race-bar button{flex:1;width:auto}
 .race-finish p{color:white}
 @media(max-width:700px) and (orientation:portrait){
- .race-inner{padding:3vh 0}
- #race-tracks{grid-template-columns:1fr;gap:10px}
- #race-tracks button{display:grid;grid-template-columns:32% 1fr;gap:4px;padding:0;align-items:center}
- #race-tracks canvas{grid-column:1;grid-row:1/4;height:100%;min-height:105px}
- #race-tracks strong{margin-top:9px}
- #race-tracks b{margin-bottom:9px;font-size:11px}
- #race-tracks button[aria-pressed=true]{transform:none}
- #race-tracks button[aria-pressed=true]::before{left:0;right:auto;padding:3px 7px}
  .race-bar{gap:8px;margin-top:14px}
- #race-car{padding:8px;max-width:43vw}
- #race-launch{font-size:14px}
- .race-bar label span{display:none}
- #race-select small{font-size:9px}
- #race-back{min-height:32px;font-size:11px}
 }
 @media(max-height:560px) and (orientation:landscape){
- .race-inner{padding:2vh 0;width:92vw}
- #race-select h1{font-size:28px;margin:4px 0}
- #race-select p{font-size:12px;margin:5px 0 10px}
- #race-tracks canvas{height:20vh}
- #race-tracks button{gap:3px;padding-bottom:6px}
- #race-tracks strong{font-size:16px}
- #race-tracks b,#race-tracks span{font-size:10px;margin:0 7px}
  .race-bar{margin-top:8px}
- #race-launch,#race-car{min-height:36px;padding:7px;font-size:14px}
 }
 
 body.racing #speed-limit{opacity:.78}
@@ -264,45 +226,17 @@ body.on-title .title-tagline{white-space:nowrap;letter-spacing:.06em}
 #ranking.timed .rank-score b{font-size:clamp(41px,6vw,86px);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
 #ranking .refresh{float:right;background:#20344a;color:#d4f1ff;padding:7px 13px}
 #ranking .mine strong:after{content:' ◀';font-size:12px}
-#race-world,#result .world-record{background:#36476a;color:white;font-size:16px;min-height:48px;font-weight:800;padding:10px 18px}
+#result .world-record{background:#36476a;color:white;font-size:16px;min-height:48px;font-weight:800;padding:10px 18px}
 #result .world-record{background:var(--boost);color:#0f1a2a;width:100%;margin-top:8px}
 #result.race-finish .race-bar{margin-top:6px}
-#race-world:hover{background:#6076a0}
-@media(max-width:700px){
- #race-select .race-bar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
- #race-select .race-bar label{grid-column:1/-1}
- #race-select #race-car{width:100%;max-width:none}
- #race-world,#race-select #race-launch{font-size:13px;width:100%;min-height:40px;padding:6px}
-}
 @media(max-height:510px) and (orientation:landscape){
- #race-select .race-bar{display:flex}
- #race-world,#race-select #race-launch{width:auto;flex:1;font-size:13px;min-height:36px;padding:6px}
  #result.race-finish h1{font-size:36px}
  #result.race-finish p{margin:4px 0}
  #ranking.timed .rank-score{flex-direction:row;gap:10px}
  #ranking.timed .rank-score b{font-size:28px}
 }
 
-/* Live chase camera above the starting grid. */
-body:has(#race-select[open]) #splash{visibility:hidden}
-#race-select::backdrop{background:transparent}
-#race-select{background:linear-gradient(90deg,#03091ad9,transparent 73%),linear-gradient(0deg,#030819ee,transparent 38%)}
-#race-select .race-inner{width:100%;min-height:100%;padding:clamp(14px,5vh,54px) 5vw 3vh;display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box}
-#race-back{position:absolute;right:5vw;top:4vh;background:#050c23aa;padding:10px 18px}
-#race-select h1{font-size:clamp(28px,6.8vw,100px);margin:2vh 0 0}
-#race-select h1 i{color:var(--accent)}
-.sprint-info{margin:3vh 0 auto;display:grid;gap:7px;text-shadow:0 3px 14px black}
-#race-feature{font-size:clamp(24px,3.4vw,60px);font-weight:950;letter-spacing:-.055em}
-#race-spec{font-size:clamp(12px,1.1vw,18px);font-weight:bold}
-#race-select #race-tracks{display:flex;gap:6px;margin-top:14px;width:min(630px,95%);transform:skew(-7deg)}
-#race-select #race-tracks button{display:block;flex:1;padding:12px 3px;text-align:center;background:#071123d9;color:white;min-height:46px}
-#race-select #race-tracks button[aria-pressed=true]{background:var(--accent);color:#061129;transform:translateY(-4px)}
-#race-select #race-tracks :is(canvas,b,span),#race-select #race-tracks button::before{display:none}
-#race-select #race-tracks strong{display:block;margin:0;font-size:clamp(13px,1.35vw,21px)}
-#race-select .race-bar{width:100%;margin-top:14px}
-#race-select #race-intro{margin:12px 0 0;color:#e6efff;text-shadow:0 1px 3px black}
 #race-call.braking{color:white;background:#c83b20eb}
-#race-select #race-launch{box-shadow:0 0 32px #ccff4433}
 #select.game-ui .wizard-controls{border:none;border-radius:0;box-shadow:none;background:linear-gradient(0deg,#061123e8,transparent)}
 #select.game-ui #drive-now{border:none;background:#eaffff18;color:#dbff7b;white-space:nowrap;font-weight:850;padding:10px 14px;min-height:42px}
 #select.game-ui #drive-now:hover{background:#eaffff30}
@@ -315,15 +249,7 @@ body.on-title #race-play:not(.active,:hover,:focus-visible){background:linear-gr
  #select.game-ui .selection-summary{display:none}
  #select.game-ui #drive-now{font-size:12px;padding:5px 9px}
  #select.game-ui .wizard-controls #step-next{flex:1;min-width:0}
- #race-select #race-tracks{width:100%}
- #race-select #race-intro{font-size:11px}
 }
 @media(max-height:540px) and (orientation:landscape){
- #race-select h1{margin:0;font-size:26px}
- #race-select .sprint-info{margin-top:6px;gap:0}
- #race-select #race-tracks{width:55%}
- #race-select #race-tracks button{padding:4px;min-height:34px}
- #race-select .race-bar{margin-top:6px}
- #race-select #race-intro{margin:4px 0}
  body.on-title .title-menu .menu-item:not(.secondary){min-height:34px}
 }
