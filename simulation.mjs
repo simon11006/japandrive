@@ -1,3 +1,4 @@
+import {trafficBody} from './traffic-fleet.mjs';
 import {eventTarget,advanceMerge,cornerPose} from './drive-events.mjs';
 export const TAU = Math.PI * 2;
 export const DIFFICULTIES = [
@@ -274,6 +275,7 @@ export class TrafficSimulation {
     for (let j = 0; j < slots.length && this.cars.length < count; j++) {
       const { edge, along } = slots[j],
         i = this.cars.length;
+      const body=trafficBody(i);
       const car = {
         id: i,
         edge,
@@ -283,10 +285,8 @@ export class TrafficSimulation {
         heading: edge.heading,
         x: 0,
         y: 0,
-        length: i % 5 === 0 ? 4.9 : 4.3,
-        width: i % 5 === 0 ? 1.85 : 1.72,
-        kind: i % 5 === 0 ? "van" : "sedan",
-        model: i%5===0 ? (i%15===0?'truck':'van') : ['sedan','suv','kei','sedan'][i%4],
+        ...body,
+        kind: body.length>=4.9?'van':'sedan',
         color: ["#f6f6ef","#aeb9bf","#314963","#9e3234","#e4e9ed","#252b34","#668987"][i % 7],
         braking: false,
       };
@@ -308,6 +308,8 @@ export class TrafficSimulation {
     const fresh = new TrafficSimulation(roads, this.signals, start, this.targetCount,105),
       kept = this.cars.filter((c) => distance(c, start) < 160 || (c.event&&distance(c,start)<270));
     this.cars = kept;
+    this.spawnPool=null;
+    this.spawnIndex=0;
     this.pendingSpawn=0;
     for (const candidate of fresh.cars) {
       if (this.cars.length >= this.targetCount) break;
@@ -600,13 +602,18 @@ export class TrafficSimulation {
     });
     this.pendingSpawn=(this.pendingSpawn||0)+this.cars.length-active.length;
     this.cars=active;
-    if(this.pendingSpawn>0&&time>=(this.nextReplenish??0)){
-      this.nextReplenish=time+3;
-      const fresh=new TrafficSimulation(this.roads||[],this.signals,this.origin,this.targetCount,105);
-      for(const candidate of fresh.cars){
+    if(this.pendingSpawn>0&&this.cars.length<this.targetCount){
+      // Reuse distant slots until the district changes. Replace departures
+      // promptly and rotate through slots so the first model is not repeated.
+      this.spawnPool??=new TrafficSimulation(this.roads||[],this.signals,this.origin,this.targetCount,105).cars;
+      const pool=this.spawnPool;
+      for(let i=0;i<pool.length;i++){
         if(this.pendingSpawn<=0||this.cars.length>=this.targetCount)break;
+        const candidate={...pool[this.spawnIndex??0],id:'r'+this.serial};
+        this.spawnIndex=((this.spawnIndex??0)+1)%pool.length;
+        this.place(candidate);
         if(distance(candidate,player)<100||this.cars.some(c=>rectanglesOverlap(candidate,{...candidate,length:candidate.length+8,width:candidate.width+.5},c,c)))continue;
-        candidate.id='r'+this.serial++;this.cars.push(candidate);this.pendingSpawn--;
+        this.serial++;this.cars.push(candidate);this.pendingSpawn--;
       }
     }
     this.serial++;

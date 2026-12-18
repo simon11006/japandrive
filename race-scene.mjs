@@ -1,3 +1,4 @@
+import {sceneryAsset} from './race-forest.mjs';
 import * as T from './vendor/three.module.js';
 import {trackPose} from './race.mjs';
 
@@ -18,9 +19,9 @@ export function decorateRace(view,{route,def,bends,pads}){
   };
   let seed=147;
   const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
-  const at=(s,x)=>trackPose(route,s,x),edge=def.width/2;
-  view.scene.fog.color.set(night?'#172246':sea?'#bae4ec':'#aecab9');
-  view.scene.fog.density=night?.003:sea?.0013:.0025;
+  const at=(s,x)=>trackPose(route,s,x+def.width/4),edge=def.width/2;
+  view.scene.fog.color.set(night?'#172246':sea?'#bae4ec':'#c1d2df');
+  view.scene.fog.density=night?.003:sea?.0013:.0021;
   if(night){
     view.sky.visible=false;view.scene.background.set('#101738');
     view.sun.intensity=.45;view.scene.environmentIntensity=.17;
@@ -63,18 +64,31 @@ export function decorateRace(view,{route,def,bends,pads}){
           place('box',boat,.6,4,1.2,13,'#fcf3db');place('sail',boat,6,3,11,1,'#fffaf3');
         }
       }else{
-        const palm=sea;
-        for(let k=0;k<(palm?1:5);k++){
-          const tree=at(s+random()*9,side*(edge+4+random()*(palm?7:35))),h=6+random()*8;
-          place('box',tree,h*.4,.38,h*.8,.38,'#6c4e39');
-          if(palm){
-            for(let i=0;i<6;i++)place('leaf',{...tree,heading:i*Math.PI/3},h*.8,5,.55,1,'#39863b',i%2?.4:-.4);
+        for(let k=0;k<(sea?1:6);k++){
+          const tree=at(s+random()*10,side*(edge+4+random()*(sea?8:46)));
+          tree.heading=random()*Math.PI;
+          const h=sea?6+random()*6:6+random()*13;
+          const trunk=sea?h:h*.86;
+          place('bark',tree,trunk/2-.2,.38,trunk+.4,.38,sea?'#987c59':'#624839');
+          if(sea){
+            for(let i=0;i<12;i++){
+              const r=2.4+random()*1.9;
+              place('frond',{...tree,heading:tree.heading+i*2.4},h-.15,r,r*.86,1.3,
+                i%2?'#add39d':'#ffffff',i/14-.29);
+            }
           }else{
-            place('pine',tree,h*.62,2.6,h,2.6,random()>.5?'#244d35':'#42754b');
-            place('pine',tree,h*.93,1.9,h*.74,1.9,'#326745');
+            const species=random()<.4?'spruce':'fir';
+            const width=h*(.32+random()*.23);
+            place(species,tree,0,width,h,width,random()<.45?'#cad9cb':'#fff6d9');
           }
         }
-        if(s%80===0)place('hill',{...at(s,0),x:clearX[side<0?0:1]+side*(185+random()*100)},0,130,50+random()*145,185,sea?'#59905a':'#355941');
+        for(let k=0;k<6;k++){
+          const p=at(s+random()*10,side*(edge+1.9+random()*9));
+          p.heading=random()*Math.PI;
+          const w=1.5+random()*2.4;
+          place('brush',p,-.16,w,.7+random()*1.9,w,random()<.5?'#afbba9':'#f7ebbf');
+        }
+        if(s%80===0)place('hill',{...at(s,0),x:clearX[side<0?0:1]+side*(185+random()*100)},0,165,65+random()*145,185,sea?'#c5e6bb':'#d4e5eb');
       }
     }
   }
@@ -84,8 +98,8 @@ export function decorateRace(view,{route,def,bends,pads}){
   }
   // Landmark structures break up the skyline and mark the faster sections.
   if(night)for(let s=805;s<=1015;s+=10){
-    place('box',at(s,0),8.65,18,.6,10.4,'#1a2148');
-    place('glow',at(s,0),8.27,16,.14,.8,s%20?'#fd48bd':'#83eaff');
+    place('box',at(s,0),8.65,def.width+4,.6,10.4,'#1a2148');
+    place('glow',at(s,0),8.27,def.width+2,.14,.8,s%20?'#fd48bd':'#83eaff');
     for(const side of [-1,1])place('box',at(s,side*(edge+1)),4,1,8,10.3,'#253156');
   }
   if(sea)for(let s=1100;s<=1400;s+=100){
@@ -93,8 +107,15 @@ export function decorateRace(view,{route,def,bends,pads}){
     for(const side of [-1,1]){
       place('box',at(s,side*(edge+2)),13,1.6,28,2,'#db513b');
       for(const sign of [-1,1])for(let j=12;j<=42;j+=10){
-        const a=at(s,side*(edge+2)),b=at(s+sign*j,side*(edge+2));
-        place('box',{...at(s+sign*j/2,side*(edge+2)),grade:Math.atan2(-sign*22,j)},13,.14,.14,Math.hypot(22,Math.hypot(a.x-b.x,a.y-b.y)),'#f9e6c3');
+        const a=at(s,side*(edge+2)),b=at(s+sign*j,side*(edge+.55));
+        place('box',b,.53,.46,1.06,.74,'#737e84');
+        // Attach the cable to the actual tower and parapet even in a bend.
+        const top=view.local(a,25),foot=view.local(b,.8),span=foot.clone().sub(top);
+        dummy.position.lerpVectors(top,foot,.5);
+        dummy.scale.set(.14,.14,span.length());
+        dummy.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),span.normalize());
+        dummy.updateMatrix();
+        batches.get('box').push([dummy.matrix.clone(),'#f9e6c3']);
       }
     }
   }
@@ -108,21 +129,31 @@ export function decorateRace(view,{route,def,bends,pads}){
   for(const pad of pads)for(let j=-2;j<=2;j++){
     const s=pad.s+j*1.7;
     for(const side of [-1,1])for(let k=0;k<9;k++){
-      place('glow',at(s-.12*k,pad.lane+side*.19*k),.242,.24,.042,.47,'#24ffe1');
+      place('glow',trackPose(route,s-.12*k,pad.lane+side*.19*k),.242,.24,.042,.47,'#24ffe1');
     }
   }
   for(const side of [-1,1])place('box',at(def.metres,side*(edge+.6)),4,.55,8,.6,'#152440');
   for(let i=0;i<22;i++)for(let j=0;j<3;j++)
     place('glow',at(def.metres,(i-10.5)*(def.width+1.6)/22),7+j*.56,(def.width+1.6)/22,.56,.5,(i+j)%2?'#0c1330':'#ffffff');
   for(const s of [15,def.metres]){
-    for(let i=0;i<18;i++)for(let j=0;j<2;j++)
-      place('glow',at(s+j*.7,(i-8.5)*.65),.235,.65,.04,.7,(i+j)%2?'#0d1622':'#ffffff');
+    for(let i=0;i<14;i++)for(let j=0;j<2;j++)
+      place('glow',trackPose(route,s+j*.7,(i-6.5)*def.width/28),.235,def.width/28,.04,.7,(i+j)%2?'#0d1622':'#ffffff');
   }
   for(const [type,entries] of batches){
-    const geo=type==='pine'||type==='sail'?new T.ConeGeometry(1,1,8):type==='hill'||type==='leaf'?new T.SphereGeometry(1,10,6):new T.BoxGeometry();
-    const mat=type==='glow'?new T.MeshBasicMaterial({toneMapped:false}):new T.MeshStandardMaterial();
-    const mesh=new T.InstancedMesh(geo,mat,entries.length);
-    entries.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,new T.Color(c))});
-    mesh.name=type;group.add(mesh);
+    const [geo,mat]=sceneryAsset(type)??[
+      type==='sail'?new T.ConeGeometry(1,1,8):new T.BoxGeometry(),
+      type==='glow'?new T.MeshBasicMaterial({toneMapped:false}):new T.MeshStandardMaterial()
+    ];
+    // Cull foliage in short stretches, including in the mirror passes.
+    const size=['fir','spruce','brush','frond','bark'].includes(type)?160:entries.length;
+    for(let start=0;start<entries.length;start+=size){
+      const mesh=new T.InstancedMesh(geo,mat,Math.min(size,entries.length-start));
+      for(let i=0;i<mesh.count;i++){
+        const [matrix,color]=entries[start+i];
+        mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(color));
+      }
+      mesh.castShadow=['fir','spruce','frond','bark'].includes(type);
+      mesh.name=type;group.add(mesh);
+    }
   }
 }

@@ -7,29 +7,34 @@ const profiles = {
   trail: {idle:770, body:1.08, wheelbase:2.68, ratios:[449,266,187,141,113,94,76]}
 };
 const unit = x => Math.min(1,Math.max(0,x));
-export function cabinState(prev, dt, {vehicle='prius', speed=0, gas=0, brake=0, steer=0, gear=1, parkingBrake=false}) {
+export function cabinState(prev, dt, {vehicle='prius', boost=0, speed=0, gas=0, brake=0, steer=0, gear=1, parkingBrake=false}) {
   const p=profiles[vehicle] || profiles.prius;
   if(prev?.vehicle!==vehicle || prev.gear!==gear) prev=null;
   const load=parkingBrake ? 0 : unit(gas)*(1-unit(brake));
   let index=prev?.index ?? 0, target, firing=1, motor=0;
-  if(p.ratios){
-    // Separate upshift and downshift thresholds avoid hunting at cruise.
-    if(gear>0){
-      while(index<5 && speed*p.ratios[index]>2420+2830*load) index++;
-      while(index>0 && speed*p.ratios[index]<1120+1160*load) index--;
-    }
-    target=Math.min(6200,Math.max(p.idle+load*770,speed*p.ratios[index]));
-  }else{
-    // Hybrid e-CVT: road speed controls the motor, demand drives combustion.
-    firing=unit((speed-11)/6+2.5*load)*unit(speed/10+2*load);
-    target=p.idle+Math.min(speed*34,1100)+load*(p.peak-p.idle);
-    motor=unit(speed/2)*(1-unit((speed-7)/14))*(.008+.015*load+.008*brake);
+  // Virtual stepped drive under acceleration, retaining quiet hybrid coasting.
+  const ratios=p.ratios||(vehicle==='alphard'?[406,254,178,137,110,89]:[438,263,185,141,113,93]);
+  const lock=Math.max(0,(prev?.lock||0)-dt);
+  if(gear>0&&!lock){
+    while(index<ratios.length-1&&speed*ratios[index]>2320+2820*load)index++;
+    while(index>0&&speed*ratios[index]<1050+1210*load)index--;
   }
+  const changed=prev&&prev.index!==index;
+  const shift=changed?.19:Math.max(0,(prev?.shift||0)-dt);
+  target=Math.min(6200,Math.max(p.idle+load*860,speed*ratios[index]));
+  if(!p.ratios){
+    firing=unit((speed-11)/6+2.5*load)*unit(speed/10+2*load);
+    motor=unit(speed/2)*(1-unit((speed-7)/14))*(.008+.015*load+.008*brake);
+    target*=firing;
+  }
+  // Let road speed drive revs. A short pressure swell follows the boost pad.
+  const rush=unit((2.6-boost)/.26)*unit(boost/.65);
+  target=Math.min(6400,target+rush*230*load);
   const before=prev?.rpm ?? p.idle;
   const rpm=target+(before-target)*Math.exp(-dt/(target>before ? .19 : .13));
   const corner=speed*speed*Math.abs(Math.tan(steer))/p.wheelbase;
   const scrub=unit(speed/6)*unit((corner-2.1)*.7+Math.max(0,brake-.6)*3);
-  return {vehicle,gear,index,rpm,firing,motor,load,scrub,body:p.body};
+  return {vehicle,gear,index,stepped:true,lock:changed?.34:lock,shift,rush,rpm,firing,motor,load,scrub,body:p.body};
 }
 
 export class DriveAudio {
@@ -73,6 +78,9 @@ export class DriveAudio {
       return {pitch:source.frequency,cut:filter.frequency,level:volume.gain};
     };
     this.engine=layer(engine,'lowpass',-2);
+    const exhaust=c.createOscillator();
+    exhaust.setPeriodicWave(c.createPeriodicWave(new Float32Array(7),new Float32Array([0,.72,.42,.27,.19,.09,.04])));
+    this.exhaust=layer(exhaust,'lowpass',-.5);
     this.motor=layer(c.createOscillator(),'lowpass',-3);
     // Independent offsets and loop lengths keep wind and road uncorrelated.
     const buffer=c.createBuffer(2,c.sampleRate*5,c.sampleRate);
@@ -84,6 +92,7 @@ export class DriveAudio {
         data[i]=seed/2147483648-1;
       }
     }
+    this.noiseBuffer=buffer;
     const noise=(start,end,q)=>{
       const source=c.createBufferSource();
       source.buffer=buffer;
@@ -93,6 +102,7 @@ export class DriveAudio {
       return layer(source,'bandpass',q);
     };
     this.road=noise(0,4.91,.75);
+    this.pressure=noise(.29,4.35,.65);
     this.wind=noise(.47,4.16,.58);
     this.intake=noise(1.23,4.51,1.4);
     this.scrub=noise(.76,3.51,2.3);
@@ -123,17 +133,42 @@ export class DriveAudio {
     this.tone(880, 0.35, "sine", 0.16);
     this.tone(660, 0.45, "sine", 0.14, 0.18);
   }
-  thud() {
-    this.tone(70, 0.35, "sine", 0.5);
-    this.tone(140, 0.15, "triangle", 0.2);
+  thud(force=.55,barrier=false){
+    if(!this.context||!this.enabled||!this.noiseBuffer)return;
+    const c=this.context,now=c.currentTime;
+    if(now<(this.nextImpact??0))return;
+    this.nextImpact=now+.12;
+    const power=.32+.68*unit(force);
+    // Body flex, panel knock and a short scatter of surface grit.
+    const burst=(delay,duration,from,to,gain,q)=>{
+      const src=c.createBufferSource(),filter=c.createBiquadFilter(),amp=c.createGain();
+      src.buffer=this.noiseBuffer;
+      const t=now+delay;
+      filter.type='bandpass';filter.Q.value=q;
+      filter.frequency.setValueAtTime(from,t);
+      filter.frequency.exponentialRampToValueAtTime(to,t+duration);
+      amp.gain.setValueAtTime(0,t);
+      amp.gain.linearRampToValueAtTime(gain*power,t+.004);
+      amp.gain.exponentialRampToValueAtTime(.0001,t+duration);
+      src.connect(filter).connect(amp).connect(this.master);
+      src.start(t,.1+Math.random()*3,duration);
+    };
+    burst(0,.38,185,54,3.8,1.15);
+    burst(.006,.16,1720,320,.88,.82);
+    burst(.054,.24,610,145,1.24,1.4);
+    if(barrier){
+      burst(.03,.56,2900,740,.52,.68);
+      burst(.116,.34,1280,420,.49,1.3);
+    }else burst(.09,.25,290,95,.94,1.7);
   }
   update(dt, input) {
+    if(input.running)this.state=cabinState(this.state,dt,input);
     if (!this.context) return;
     const {running=false,speed=0,gear=1,blinker=0}=input;
     const t=this.context.currentTime, on=running && this.enabled;
     if(!on && this.silent) return;
     this.silent=!on;
-    this.state=cabinState(this.state,dt,input);
+    if(!this.state)return;
     const {rpm,firing,load,body,motor,scrub}=this.state;
     const mix=(layer,level,cut,pitch)=>{
       layer.level.setTargetAtTime(on ? level : 0,t,on ? .085 : .025);
@@ -143,11 +178,15 @@ export class DriveAudio {
     };
     const rev=rpm/6000, roll=unit(speed/28);
     const flutter=1+(.0015+.004*(1-load))*Math.sin(t*33.7)+.002*Math.sin(t*57.4);
-    mix(this.engine,body*firing*(.06+.16*load+.075*rev),(225+rpm*.08+load*680)/body,rpm*flutter/120);
+    const cut=1-.8*unit(this.state.shift/.13);
+    mix(this.exhaust,cut*body*firing*(.02+.115*load+.035*rev)*(input.racing?1.3:1),95+rpm*.053+load*170,Math.max(20,rpm*flutter/30));
+    mix(this.engine,cut*body*firing*(.06+.16*load+.075*rev),(225+rpm*.08+load*680)/body,rpm*flutter/120);
     mix(this.motor,motor,1100,150+speed*38);
-    mix(this.intake,firing*(.022+.23*load)*body,240+rpm*.14);
+    mix(this.intake,cut*firing*(.022+.23*load)*body,240+rpm*.14);
     mix(this.road,.47*Math.sqrt(roll)*(1+.05*Math.sin(t*5.37)),110+speed*7);
     mix(this.wind,.24*unit(speed/40)**1.6,490+speed*11);
+    const rush=this.state.rush;
+    mix(this.pressure,rush*(.086+.19*unit((input.boost-1.85)/.55)),245+speed*6+rush*200);
     mix(this.scrub,.32*scrub,1250+speed*23);
     // Blinker relay: on/off every 0.35 s, a click on each edge.
     if (on && blinker) {

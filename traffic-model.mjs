@@ -1,16 +1,12 @@
 import * as T from './vendor/three.module.js';
 
-// Dimensions in metres followed by the windscreen and rear glass stations as length fractions.
-export const fleet = {
- sedan:[4.30,1.72,1.44,.93,-.17,.19,.34],
- van:[4.90,1.85,1.89,1.02,-.26,.41,.46],
- kei:[3.39,1.48,1.78,.99,-.24,.42,.47],
- suv:[4.30,1.72,1.66,1.02,-.17,.32,.44],
- truck:[4.90,1.85,2.12,1.04,-.43,-.20,-.17]
-};
+import {fleet} from './traffic-fleet.mjs';
+export {fleet};
 export function makeTrafficCar(kind='sedan',color='#ffffff',japan=true){
  const [l,w,h,belt,nose,roofEnd,tail]=fleet[kind],group=new T.Group();
  const tall=kind==='van'||kind==='kei',truck=kind==='truck',z=l/2;
+ const pickup=kind==='pickup',coupe=kind==='coupe',hatch=kind==='hatch';
+ const rails=kind==='wagon'||kind==='suv';
  const paint=new T.MeshStandardMaterial({color,metalness:.38,roughness:.28});
  const trim=new T.MeshStandardMaterial({vertexColors:true,roughness:.53});
  const glass=new T.MeshStandardMaterial({color:'#355164',metalness:.45,roughness:.18,side:T.DoubleSide});
@@ -53,6 +49,35 @@ export function makeTrafficCar(kind='sedan',color='#ffffff',japan=true){
  loft([[.18,W-.105,-z+.12,z-.12,.18],[.25,W-.03,-z+.025,z-.025,.16],[.45,W,-z,z,.15],[belt-.13,W,-z+.02,z-.01,.16],[belt-.04,W-.03,-z+.1,z-.045,.14],[belt,W-.065,-z+.17,z-.09,.13]],paint);
  loft([[belt-.01,W-.063,F*l,R*l,.09],[H,W-.155,nose*l,roofEnd*l,.115]],glass);
  loft([[H-.01,W-.145,nose*l-.015,roofEnd*l+.015,.115],[h-.025,W-.17,nose*l+.04,roofEnd*l-.04,.12],[h,W-.25,nose*l+.14,roofEnd*l-.14,.1]],paint);
+ if(pickup){
+  // Recessed bed liner, raised side rails, cab guard and stamped tailgate.
+  const start=R*l+.015,end=z-.07,mid=(start+end)/2;
+  box('#222830',0,belt+.006,mid,w-.18,.027,end-start);
+  for(let i=-5;i<=5;i++)box('#394049',i*.137,belt+.027,mid,.045,.018,end-start);
+  for(const side of [-1,1]){
+   box(paint,side*(W-.085),belt+.078,mid,.125,.21,end-start);
+   box(black,side*(W-.085),belt+.189,mid,.135,.027,end-start);
+   box(black,side*(W-.2),belt+.357,start+.075,.068,.62,.09);
+   box(black,side*(W+.025),.27,0,.13,.065,l*.45);
+  }
+  box(black,0,belt+.66,start+.075,w-.33,.065,.09);
+  box(paint,0,belt+.067,end,w-.07,.216,.132);
+  box(black,0,belt-.05,z,.33,.066,.028);
+  box(alloy,0,.302,z+.012,w-.1,.115,.14);
+ }
+ if(rails)for(const side of [-1,1]){
+  const x=side*(W-.26);
+  for(const d of [nose*l+.24,roofEnd*l-.24])box(black,x,h+.026,d,.068,.08,.16);
+  box(alloy,x,h+.071,(nose+roofEnd)*l/2,.058,.045,l*(roofEnd-nose)-.29);
+  box(black,side*(W-.087),(H+belt)/2,l*.225,.078,H-belt,.075);
+ }
+ if(coupe||hatch){
+   const level=coupe?belt+.14:h,depth=coupe?z-.18:roofEnd*l+.065;
+   if(coupe)for(const side of [-1,1])box(black,side*.55,level-.075,depth,.048,.163,.12);
+   box(paint,0,level,depth,w-.21,.062,.245);
+   box(black,0,level-.027,depth+.11,w-.19,.027,.042);
+   for(const side of [-1,1])part(new T.CylinderGeometry(.057,.057,.12,12).rotateX(Math.PI/2),alloy,side*.58,.245,z);
+ }
  if(truck){
   for(const side of [-1,1]){
    for(const y of [.83,1.49,2.15])box('#66717a',side*.797,y,z+.01,.115,.065,.035);
@@ -86,7 +111,7 @@ export function makeTrafficCar(kind='sedan',color='#ffffff',japan=true){
   box(alloy,s*(W-.044),belt-.04,(F+R)*l/2,.025,.028,(R-F)*l);
   box(black,s*W,belt+.055,F*l+.19,.22,.06,.07);
   box(paint,s*(W+.11),belt+.12,F*l+.19,.17,.115,.16);
-  for(const d of truck?[-1.1]:[0,l*.25])box(alloy,s*W,belt-.15,d,.025,.041,.16);
+  for(const d of truck?[-1.1]:coupe?[.26]:pickup?[-.53,.39]:[0,l*.25])box(alloy,s*W,belt-.15,d,.025,.041,.16);
   const lensWidth=tall?.31:.427,tilt=tall?0:s*.115;
   part(new T.BoxGeometry(lensWidth,.143,.056),black,s*w*.308,belt-.195,-z+.005,tilt);
   part(new T.BoxGeometry(lensWidth*.94,.027,.016),'#e3f2fa',s*w*.308,belt-.16,-z-.031,tilt);
@@ -94,10 +119,11 @@ export function makeTrafficCar(kind='sedan',color='#ffffff',japan=true){
   box(black,s*(W-.171),.38,-z+.004,.143,.13,.043);
   box(alloy,s*(W-.171),.354,-z-.021,.124,.019,.018);
   box('#ffd199',s*(W-.138),belt-.21,-z-.021,.047,.067,.02);
-  const x=s*(W-(tall?.143:.298)),y=tall?belt-.092:truck?.43:belt-.184;
-  box(red,x,y,z-.018,tall?.148:.48,tall?.46:.165,.07);
-  box(lamp,x,y+.029,z+.022,tall?.095:.42,tall?.32:.061,.018);
-  box('#dfddcc',x,y-(tall?.125:.042),z+.022,tall?.076:.19,.028,.02);
+  const vertical=tall||pickup;
+  const x=s*(W-(vertical?.143:.298)),y=vertical?belt-.092:truck?.43:belt-.184;
+  box(red,x,y,z-.018,vertical?.148:.48,vertical?.46:coupe?.09:.165,.07);
+  box(lamp,x,y+.029,z+.022,vertical?.095:.42,vertical?.32:.061,.018);
+  box('#dfddcc',x,y-(vertical?.125:.042),z+.022,vertical?.076:.19,.028,.02);
   box(red,s*w*.34,.32,z-.006,.14,.034,.032);
  }
  const grilleWidth=tall?.56:kind==='suv'?.82:.69;
@@ -115,10 +141,11 @@ export function makeTrafficCar(kind='sedan',color='#ffffff',japan=true){
  box(kind==='kei'&&japan?'#f3cb47':'#ecebdc',0,.55,z+.021,.355,.163,.018);
  for(let j=0;j<4;j++)box('#374642',(j-1.5)*.055,.546,z+.032,.026,.062,.003);
  if(!truck){
+  if(coupe||kind==='wagon')box(red,0,belt-.182,z+.019,w-.66,.046,.032);
   box(alloy,0,belt-.118,z,.59,.034,.025);
   box(alloy,0,belt-.138,z+.024,.092,.063,.022);
   box(lamp,0,H-.027,l*(roofEnd+(R-roofEnd)*.027/(H-belt))+.012,.38,.038,.035);
-  if(tall||kind==='suv')box(black,-.1,belt+.055,l*(R+(roofEnd-R)*.055/(H-belt))+.014,.49,.023,.032);
+  if(tall||rails||hatch)box(black,-.1,belt+.055,l*(R+(roofEnd-R)*.055/(H-belt))+.014,.49,.023,.032);
  }
  // One movable instanced lens pair per signalling vehicle.
  box(indicator,0,truck?.43:belt-.18,z+.044,.155,.074,.028);

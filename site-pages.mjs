@@ -22,7 +22,7 @@ const COPY = {
   ko: {
     title: "KEEP LEFT | 좌측통행 운전 연습과 무료 레이싱 게임",
     description:
-      "일본·호주·뉴질랜드 19개 코스에서 좌측통행과 주차를 연습하세요. 에이펙스 스프린트에서는 도심 야경, 해안, 숲길을 달리며 AI 고스트 9대와 경쟁합니다. 설치 없이 즐기는 무료 웹게임.",
+      "일본·호주·뉴질랜드 19개 코스에서 좌측통행과 주차를 연습하세요. 에이펙스 스프린트에서는 도심 야경, 해안, 숲길을 달리며 AI 차량 19대와 경쟁합니다. 설치 없이 즐기는 무료 웹게임.",
     eyebrow: "좌측통행 운전 연습",
     headline: "낯선 길도,<br><em>왼쪽으로.</em>",
     lede: "복잡한 도시부터 조용한 해안 마을까지.<br>한 번에 10분 이내, 새로운 길에 익숙해지는 드라이브.",
@@ -59,7 +59,7 @@ const COPY = {
       ],
     ],
     raceTitle:"결승선을 먼저 통과하세요!",
-    raceCopy:"네온 시티의 빌딩 사이, 블루 코스트의 해안 고속도로, 파인 리지의 산길에서 약 2분 30초~3분 30초간 펼쳐지는 에이펙스 스프린트. 가상 폐쇄 코스에서 AI 고스트 9대와 기록을 겨루세요. 앞차 뒤에서 속도를 높이고 청록색 부스트를 밟으세요. 결승선 통과 즉시 기록이 확정됩니다.",
+    raceCopy:"네온 시티의 빌딩 사이, 블루 코스트의 해안 고속도로, 파인 리지의 산길에서 약 2분 30초~3분 30초간 펼쳐지는 에이펙스 스프린트. 가상 폐쇄 코스에서 AI 차량 19대와 기록을 겨루세요. 앞차 뒤에서 속도를 높이고 청록색 부스트를 밟으세요. 결승선 통과 즉시 기록이 확정됩니다.",
     racePlay:"레이싱 게임 시작",
     devices: "키보드로도. 터치로도.",
     deviceText:
@@ -100,7 +100,7 @@ const COPY = {
     title:
       "KEEP LEFT | Free left-side driving simulator and racing game",
     description:
-      "Practise driving on the left and parking on 19 routes in Japan, Australia and New Zealand. Race nine ghosts on three closed tracks. Play free in your browser.",
+      "Practise driving on the left and parking on 19 routes in Japan, Australia and New Zealand. Race 19 rivals on three closed tracks. Play free in your browser.",
     eyebrow: "LEFT-SIDE DRIVING PRACTICE",
     headline: "New roads.<br><em>Keep left.</em>",
     lede: "From busy city blocks to quiet coastal towns.<br>Get familiar with the left side, one short drive at a time.",
@@ -138,7 +138,7 @@ const COPY = {
       ],
     ],
     raceTitle:"First across the line!",
-    raceCopy:"Race nine AI ghosts through Neon City, along Blue Coast or around Pine Ridge. Each fictional closed track takes about 2½ to 3½ minutes. Draft behind rivals and hit cyan boosts. Your time locks in as you cross the finish line.",
+    raceCopy:"Race 19 AI rivals through Neon City, along Blue Coast or around Pine Ridge. Each fictional closed track takes about 2½ to 3½ minutes. Draft behind rivals and hit cyan boosts. Your time locks in as you cross the finish line.",
     racePlay:"Start racing",
     devices: "Keys or touch. Your choice.",
     deviceText:

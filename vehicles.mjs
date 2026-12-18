@@ -46,13 +46,13 @@ export const VEHICLES = [
     description: "짧은 차체와 운전석 계기판. 호주의 도심 골목에서 좌측통행 감각을 익혀보세요.",
   },
   {
-    id: "trail", name: "KL 트레일 45", english: "TRAIL 45", brand: "KL",
+    id: "trail", name: "KL 카고 45", english: "CARGO 45", brand: "KL",
     trim: "터보 · 2WD · 17인치",
-    length: 4.54, width: 1.84, height: 1.66, wheelbase: 2.68,
-    frontTrack: 1.58, turningRadius: 5.85, eyeHeight: 1.32,
+    length: 4.54, width: 1.84, height: 1.875, wheelbase: 2.68,
+    frontTrack: 1.58, turningRadius: 5.85, eyeHeight: 1.42,
     acceleration: 2.68, braking: 7.3, dashboard: "driver-meter",
-    bodyType: "SUV", choiceHint: "중형 SUV · 높은 시점",
-    description: "높은 시점과 넓은 차폭. 굽은 산길에서 회전 반경을 익혀보세요.",
+    bodyType: "화물트럭", choiceHint: "소형 트럭 · 개방형 적재함",
+    description: "높은 운전석과 긴 적재함을 고려해 회전과 후진을 연습하세요.",
   },
 ];
 

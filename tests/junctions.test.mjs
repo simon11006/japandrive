@@ -64,6 +64,9 @@ test('dense Auckland traffic continues to circulate across multiple signal cycle
  const b=JSON.parse(await readFile(new URL('../data/courses/nz-auckland.json',import.meta.url),'utf8')),p=projection(b.origin),roads=courseRoadStore(b,p).roads;
  const signals=prepareSignalLayouts(b.signals.map(s=>({...s,country:b.country,...p.toLocal([s.lon,s.lat])})),roads);
  const sim=new TrafficSimulation(roads,signals,p.toLocal(b.route.geometry.coordinates[0]),80),lastMoved=new Map();
+ const models=new Set(sim.cars.map(c=>c.model));
+ assert.equal(models.size,9);
+ assert.ok(models.has('truck')&&models.has('pickup'));
  for(let tick=0;tick<1800;tick++){
   const before=new Map(sim.cars.map(c=>[c.id,{x:c.x,y:c.y}])),time=tick*.1;
   sim.tick(.1,time,{x:99999,y:99999});

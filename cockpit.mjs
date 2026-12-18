@@ -613,8 +613,15 @@ export function buildCockpit({ parent, car, navTexture, meterTexture }) {
     mats.wood.color.set("#966749");
     mats.headliner.color.set("#8e9192");
   }
+  const [leather,trim,thread]={
+    prius:['#183535','#7abbb3','#d2f6de'],alphard:['#322c47','#ceaf85','#e1c7ac'],
+    i30:['#282733','#e75c33','#f89561'],trail:['#293035','#d99837','#ffce7c']
+  }[car.id];
+  mats.leather.color.set(leather);
+  mats.silver.color.set(trim);
+  mats.thread.color.set(thread);
   const root = new T.Group();
-  root.name = car.id + "-photo-reconstructed-cockpit";
+  root.name = car.id + "-kl-cockpit";
   parent.add(root);
   // Enclosed footwell: the road must never show through below the wheel.
   rounded(root, [2 * half, 0.065, 2.32], [0, tall ? 0.33 : 0.13, 0.1], mats.rubber, 0.025);

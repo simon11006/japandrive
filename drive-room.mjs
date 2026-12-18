@@ -83,7 +83,7 @@ export function createRoom(root,state,actions){
      $('.room-head span').textContent=' / '+(sprint?'APEX SPRINT':tr('운전 연습','Driving practice'));
      const rank=$('#room-rank'),label=sprint?tr('세계 랭킹','World rankings'):'TOP 10';
      rank.innerHTML=icon('cup')+label;rank.setAttribute('aria-label',label);
-     tabs[2].hidden=sprint;
+     tabs[2].querySelector('small').textContent=sprint?tr('난이도','Difficulty'):names[2];
      $('#room-go').setAttribute('aria-label',sprint?tr('레이스 시작','Start race'):tr('출발','Drive'));
    }
    if(!course){
@@ -109,7 +109,7 @@ export function createRoom(root,state,actions){
      description=course.label[en?1:0];
      const mins=Math.floor(course.seconds/60),seconds=course.seconds%60;
      const eta=tr('약 '+mins+'분'+(seconds?' '+seconds+'초':''),'≈ '+mins+'m'+(seconds?' '+seconds+'s':''));
-     stats=[(course.metres/1000).toFixed(1)+' km',eta,tr('10대 출전','10 racers')];
+     stats=[(course.metres/1000).toFixed(1)+' km',eta,tr('20대 출전','20 racers')];
      note=tr('앞차 뒤에서 가속 · 청록색 화살표로 부스트 · 이탈 시 +3초','Draft behind rivals · Hit cyan boosts · +3s off track');
    }else if(step===1){
      const country=COUNTRIES[course.country];
@@ -123,10 +123,10 @@ export function createRoom(root,state,actions){
      stats=[tr('차폭 ','Width ')+car.width+' m',tr('회전 반경 ','Turn radius ')+car.turningRadius+' m'];
      note=view==='exterior'?tr('↔  드래그해서 차량 회전','↔  Drag to rotate'):t(car.description);
    }else{
-     category='TRAFFIC';
+     category=sprint?'DIFFICULTY':'TRAFFIC';
      description=t(level.description);
-     stats=[level.cars+tr('대',' cars'),t(car.name),city(course)];
-     note=t(course.subtitle);
+     stats=[sprint?'★'.repeat(level.stars)+'☆'.repeat(5-level.stars):level.cars+tr('대',' cars'),t(car.name),city(course)];
+     note=sprint?tr('오른쪽 두 차로는 맞은편 차량이 달립니다.','Oncoming traffic uses the two right lanes.'):t(course.subtitle);
    }
    $('.room-index').textContent=pad(index+1)+'   /   '+pad(items.length)+'     '+category;
    $('.room-hero strong').textContent=main;
@@ -136,7 +136,7 @@ export function createRoom(root,state,actions){
    if(oldBundle!==bundle){lineMap($('.room-trace'),bundle);oldBundle=bundle}
    tabs.forEach((b,i)=>{
      b.setAttribute('aria-pressed',String(i+1===step));
-     b.querySelector('b').textContent=[city(course),t(car.name).replace(/^KL /,''),t(level.name)][i];
+     b.querySelector('b').textContent=[city(course),t(car.name).replace(/^KL /,''),sprint?'★'.repeat(level.stars)+'☆'.repeat(5-level.stars):t(level.name)][i];
    });
    const go=$('#room-go');
    go.disabled=!ready||busy;
@@ -148,7 +148,7 @@ export function createRoom(root,state,actions){
      choices.replaceChildren(...items.map((item,i)=>{
        const b=option('',item===current,()=>actions.pick(item));
        const n=document.createElement('small'),name=document.createElement('b');
-       n.textContent=step===1?(sprint?'SPRINT':item.country)+'  /  '+pad(i+1):step===2?'KL  /  '+pad(i+1):'▰ '.repeat(i+1);
+       n.textContent=step===1?(sprint?'SPRINT':item.country)+'  /  '+pad(i+1):step===2?'KL  /  '+pad(i+1):sprint?'★'.repeat(i+1)+'☆'.repeat(4-i):'▰ '.repeat(i+1);
        name.textContent=step===1?city(item):step===2?item.english:t(item.name);
        if(step===1&&!sprint){
          b.title=t(item.name);

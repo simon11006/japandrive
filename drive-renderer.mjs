@@ -541,7 +541,9 @@ export class DriveRenderer {
           positions.push(pts[i].x - this.base.x, h, pts[i].y - this.base.y);
           // Lowland fields and settlements are paler; hills carry denser forest.
           const slope=Math.abs(this.elevation({x:pts[i].x+step,y:pts[i].y})-h)/step;
-          const c = new THREE.Color(regionalGroundColor(this.course?.style,h,slope));
+          const c = this.course?.race?.def.id==='pine'
+            ? new THREE.Color('#586348').lerp(new THREE.Color('#9c915e'),.5+.25*Math.sin(x*.12)+.25*Math.cos(y*.09))
+            : new THREE.Color(regionalGroundColor(this.course?.style,h,slope));
           colors.push(c.r, c.g, c.b);
         }
       }
@@ -1122,7 +1124,7 @@ export class DriveRenderer {
       this.renderer.render(this.mirrorOverlay,this.overlayCamera);
     }finally{this.renderer.autoClear=true;}
   }
-  updateDisplays({ speed, gear, steer, navInfo, drawNavigation, parkingBrake, signal, time, blinker, blinkerLit }) {
+  updateDisplays({ speed, gear, engine, raceStatus, steer, navInfo, drawNavigation, parkingBrake, signal, time, blinker, blinkerLit }) {
     this.steeringWheel.rotation.z = -steer * 12;
     const blinkState = blinker && blinkerLit ? blinker : 0;
     // Real time, so the screen still updates while the game waits for roads.
@@ -1139,7 +1141,17 @@ export class DriveRenderer {
     const mapScale=this.mapScale==null?targetScale:Math.min(targetScale,this.mapScale+(targetScale-this.mapScale)*.32);
     this.mapScale = mapScale;
     drawNavigation(c, w, h, mapScale);
-    drawNavOverlay(c, w, h, navInfo);
+    if(raceStatus){
+      c.fillStyle='#071b31';c.fillRect(0,0,w,h*.26);
+      c.fillStyle='#dcff65';c.font='bold '+h*.145+'px Arial';
+      c.textAlign='left';c.fillText('#'+raceStatus.rank+'/20',w*.04,h*.18);
+      c.textAlign='right';c.fillStyle='#fff';c.fillText(raceStatus.time,w*.96,h*.18);
+      if(raceStatus.boost>0||raceStatus.recovered){
+        c.fillStyle='#071b31';c.fillRect(0,h*.81,w,h*.19);
+        c.fillStyle='#50ecdf';c.font='bold '+h*.11+'px Arial';
+        c.fillText(raceStatus.recovered?'+3 s':'BOOST  '+raceStatus.boost.toFixed(1),w*.96,h*.95);
+      }
+    }else drawNavOverlay(c, w, h, navInfo);
     this.nav.texture.needsUpdate = true;
     const m = this.meter.context,
       mw = this.meter.canvas.width,
@@ -1162,6 +1174,8 @@ export class DriveRenderer {
       }
     };
 
+    const rpm=Math.round(engine?.rpm||0);
+    const shift=parkingBrake?'P':gear<0?'R':engine?.stepped?'D'+(engine.index+1):'D';
     if (!tall) {
       m.textAlign = "center";
       m.fillStyle="#f2faff";
@@ -1171,13 +1185,13 @@ export class DriveRenderer {
       m.fillText("km/h",mw/2,189);
       m.fillStyle="#94ebd7";
       m.font="bold 54px Segoe UI";
-      m.fillText(parkingBrake?"P":gear>0?"D":"R",84,143);
+      m.fillText(shift,84,143);
       m.font="24px Segoe UI";
-      m.fillText("READY",536,135);
+      m.fillText(rpm+" RPM",526,135);
       m.fillStyle="#214055";
       m.fillRect(78,211,484,9);
       m.fillStyle="#4cddcd";
-      m.fillRect(78,211,Math.min(484,100+speed*12),9);
+      m.fillRect(78,211,Math.min(484,rpm/6500*484),9);
       arrows();
       this.meter.texture.needsUpdate = true;
       return;
@@ -1209,7 +1223,11 @@ export class DriveRenderer {
       m.textAlign = "center";
       m.font = "16px Segoe UI";
       m.fillStyle = "#83aec5";
-      m.fillText(this.car.id==="alphard"?"CHG   ECO   PWR":"RPM × 1000", mw * 0.21, mh * 0.56);
+      m.fillText("RPM",mw*.21,mh*.49);
+      m.font="bold 32px Segoe UI";m.fillStyle="#ffffff";m.fillText(rpm,mw*.21,mh*.63);
+      m.strokeStyle=rpm>5000?"#ff6739":"#48eac8";m.lineWidth=8;
+      m.beginPath();m.arc(mw*.21,mh*.56,82,Math.PI*.75,Math.PI*(.75+1.5*rpm/6500));m.stroke();
+      m.font="16px Segoe UI";
       m.fillText("km/h", mw * 0.79, mh * 0.6);
     } else gauge(mw * 0.54, mh * 0.6, 91, "#6bb8a2");
     m.textAlign = "center";
@@ -1222,7 +1240,7 @@ export class DriveRenderer {
     m.fillStyle = "#a3dfbc";
     m.font = "32px Segoe UI";
     m.fillText(
-      parkingBrake ? "P" : gear > 0 ? "D" : "R",
+      shift,
       mw * (tall ? 0.5 : 0.18),
       mh * (tall ? 0.25 : 0.58),
     );
@@ -1258,9 +1276,6 @@ export class DriveRenderer {
           if (!part.isMesh) return;
           const brake = template.userData.lamps.includes(part.material),
             material = brake ? new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped:false }) : part.material.clone();
-          if(this.course?.race){
-            material.transparent=true;material.opacity=.86;material.depthWrite=false;
-          }
           const mesh = new THREE.InstancedMesh(part.geometry, material, 128);
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
           mesh.castShadow = part!==shade;
@@ -1430,8 +1445,9 @@ export class DriveRenderer {
       this.externalCar.rotation.y = -state.heading;
       // Keep the menu camera above the road; a free orbit cuts through dense
       // city buildings and leaves a wall behind the course picker.
-      const center = this.local(state.position, 0.9),
-        ahead = new THREE.Vector3(Math.sin(state.heading),0,-Math.cos(state.heading)),
+      const cameraHeading=state.cameraHeading??state.heading,
+        center = this.local(state.position, 0.9),
+        ahead = new THREE.Vector3(Math.sin(cameraHeading),0,-Math.cos(cameraHeading)),
         eye = center.clone().addScaledVector(ahead,state.preview?-7:-9).add(new THREE.Vector3(0,state.preview?2.1:5,0));
       const roomView=!state.preview&&[1,3].includes(state.menuStep);
       if(roomView){
@@ -1466,7 +1482,7 @@ export class DriveRenderer {
       pose.height + 0.125,
       state.position.y - this.base.y,
     );
-    this.rig.rotation.set(pose.pitch, -state.heading, pose.roll, "YXZ");
+    this.rig.rotation.set(pose.pitch, -state.heading, pose.roll+(state.roll||0)+(state.shake||0), "YXZ");
     this.sun.target.position.copy(this.rig.position);
     this.sun.position.copy(this.rig.position).addScaledVector(SUN_DIRECTION, 220);
     this.sky.position.copy(this.rig.position);
@@ -1498,7 +1514,9 @@ export class DriveRenderer {
       // unused roof/footwell space. Both mirrors have live portrait insets.
       if (portrait) this.camera.position.set(eye.x - 0.22, eye.y + 0.02, eye.z + 0.1);
       else this.camera.position.copy(eye);
-      this.camera.fov = verticalFov(view, this.camera.aspect);
+      const boost=state.raceStatus?.boost||0;
+      const rush=boost>0?Math.min(1,(2.6-boost)*5,boost*2.4):0;
+      this.camera.fov = verticalFov(view, this.camera.aspect)+rush*7;
     }
     this.camera.updateProjectionMatrix();
     this.updateDisplays({ ...state, navInfo: state.navInfo, drawNavigation: state.drawNavigation });
@@ -1565,7 +1583,7 @@ export class DriveRenderer {
     } else {
       this.renderer.setRenderTarget(null);
       // Only the driver's forward pass receives HUD graphics, never the mirrors.
-      if(view.arHud && Math.abs(this.headYaw)<.42)
+      if(!this.course?.race && view.arHud && Math.abs(this.headYaw)<.42)
         this.guidance.show(this.course?.route,state,(p,h)=>this.local(p,h),this.camera,this.turnGuides,this.signalHeads);
       this.renderer.render(this.scene, this.camera);
       this.guidance.hide();

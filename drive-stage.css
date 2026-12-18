@@ -253,3 +253,11 @@ body.on-title #race-play:not(.active,:hover,:focus-visible){background:linear-gr
 @media(max-height:540px) and (orientation:landscape){
  body.on-title .title-menu .menu-item:not(.secondary){min-height:34px}
 }
+#race-place:not([hidden]){position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);left:50%;transform:translateX(-50%) skew(-9deg);z-index:22;pointer-events:none;background:linear-gradient(100deg,#071528f5,#091d32e8);padding:3px 22px 6px;color:#e5edf5;font:bold clamp(15px,2.2vh,23px) Arial;white-space:nowrap}
+#race-place strong{font:italic 1000 clamp(32px,6.2vh,60px)/1 Arial;color:#dcff62}
+#race-place.leading strong{color:#ffce49}
+@media(max-width:1050px){#race-place:not([hidden]){left:40%;padding:2px 12px}}
+@media(orientation:portrait){#race-place:not([hidden]){top:52px;left:50%}}
+
+body.racing.boosting::after{content:'';position:fixed;inset:0;z-index:10;pointer-events:none;background:radial-gradient(ellipse at 50% 44%,transparent 50%,#31eff820 75%,#45daff77);animation:rush .24s ease-out}
+@keyframes rush{from{box-shadow:inset 0 0 12vw #66faff88}to{box-shadow:inset 0 0 0 transparent}}

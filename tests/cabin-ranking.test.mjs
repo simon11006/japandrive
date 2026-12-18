@@ -37,3 +37,14 @@ test('rankings retain only improvements, validate tags and cap at ten',()=>{
  }
  assert.equal(clock(119.999),'2:00.00');
 });
+
+test('KL engine speed drops on upshift and rises on boost, even when muted',()=>{
+ for(const vehicle of ['prius','alphard','i30','trail']){
+   const state={vehicle,speed:11,gas:1};
+   const first=cabinState(null,2,state);
+   const second=cabinState(first,.1,{...state,speed:13});
+   assert.ok(second.shift>0&&second.rpm<first.rpm);
+   const cruise=cabinState(second,1,{...state,speed:13});
+   assert.ok(cabinState(cruise,.3,{...state,speed:13,boost:2}).rpm>cruise.rpm);
+ }
+});
