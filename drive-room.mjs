@@ -126,7 +126,7 @@ export function createRoom(root,state,actions){
      category=sprint?'DIFFICULTY':'TRAFFIC';
      description=t(level.description);
      stats=[sprint?'★'.repeat(level.stars)+'☆'.repeat(5-level.stars):level.cars+tr('대',' cars'),t(car.name),city(course)];
-     note=sprint?tr('오른쪽 두 차로는 맞은편 차량이 달립니다.','Oncoming traffic uses the two right lanes.'):t(course.subtitle);
+     note=sprint?tr('오른쪽 두 차로 · 맞은편 교통량 ','Oncoming traffic · right lanes ')+(75+5*level.stars)+'%':t(course.subtitle);
    }
    $('.room-index').textContent=pad(index+1)+'   /   '+pad(items.length)+'     '+category;
    $('.room-hero strong').textContent=main;

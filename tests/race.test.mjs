@@ -299,3 +299,14 @@ test('strong vehicle collision rolls and recovers once, ordinary bump does not',
   }
  }
 });
+
+import {trafficSpacing,opposingTraffic} from '../race.mjs';
+test('oncoming density steps by 5% of expert and uses the same live stream as previews',()=>{
+ const w=makeRace(tracks[1]);
+ for(let stars=1;stars<=5;stars++){
+   const r=new RaceClock(w,null,stars);
+   assert.ok(Math.abs(trafficSpacing(5)/r.spacing-(.75+.05*stars))<1e-9);
+   r.along=2000;r.time=60;
+   assert.deepEqual(r.cars(w.route[200]).filter(c=>c.oncoming),opposingTraffic(w,2000,60,null,stars));
+ }
+});

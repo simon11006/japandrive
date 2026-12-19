@@ -1,6 +1,6 @@
 import {drawSprintMap} from './sprint-map.mjs';
 import {decorateRace} from './race-scene.mjs';
-import { WindshieldGuide } from "./ar-guidance.mjs";
+import { WindshieldGuide, laneOffsetFor } from "./ar-guidance.mjs";
 import { t } from "./i18n.mjs";
 import {countryProfile,signalLensPositions,signalAppearance} from './country-profiles.mjs';
 import {prepareSignalLayouts,roadsideSpace,roadJunctions,pedestrianSignalMounts} from "./junctions.mjs";
@@ -615,6 +615,7 @@ export class DriveRenderer {
     const signature = roads.map((r) => r.id).join("|");
     if (signature === this.lastRoads) return;
     this.lastRoads = signature;
+    this.guidance.offsetFor=laneOffsetFor(roads);
     disposeGroup(this.roadsGroup,this.shared);
     const junctions=roadJunctions(roads).map(j=>({...j,radius:Math.max(...j.arms.map(a=>a.width/2))+1}));
     const p = [],

@@ -83,13 +83,17 @@ export function sprintPreviewPose(route,s){
 }
 // Distances and records follow the midpoint of the two left lanes.
 // The two opposing streams are staggered. Both the AI and renderer use this clock.
-const opposingSpeed=16,spacing=440/1.2;
+const opposingSpeed=16;
+export function trafficSpacing(stars=3){
+  return (440/1.2)/(1-.05*(5-stars));
+}
 function stream(time,row){return 320-row*210-time*opposingSpeed}
-function clearance(along,time){
+function clearance(along,time,spacing){
   const distance=stream(time,0)-along;
   return ((distance%spacing)+spacing)%spacing;
 }
-export function opposingTraffic(world,along,time,detours){
+export function opposingTraffic(world,along,time,detours,stars=3){
+  const spacing=trafficSpacing(stars);
   const {route,def}=world,lane=def.width/4,cars=[];
   for(let row=0;row<2;row++){
     const velocity=opposingSpeed;
@@ -208,7 +212,7 @@ function racingLine(bot,world,curve,rivals,player,lead,wantsPass,now){
 export class RaceClock{
   constructor(world,best=null,stars=3){
     this.detours=new Map();
-    this.stars=stars;
+    this.stars=stars;this.spacing=trafficSpacing(stars);
     this.skill=(stars-1)/4;
     this.paceFactor=[.68,.78,.9,1.12,1.36][stars-1];
     this.cornerFactor=[.77,.88,1,1.11,1.21][stars-1];
@@ -333,7 +337,7 @@ export class RaceClock{
       const outside=bot.lane>4.4;
       const lane=outside?6.6:bot.lane>0?2.2:-2.2;
       const otherLane=outside?2.2:-lane;
-      const oncoming=clearance(bot.progress,now);
+      const oncoming=clearance(bot.progress,now,this.spacing);
       const secondsClear=oncoming/(bot.speed+opposingSpeed);
       let passingRoom=true;
       let lead=null,room=Infinity,clear=true;
@@ -359,7 +363,7 @@ export class RaceClock{
       // An occupied return gap can trap an overtaker. The staggered
       // oncoming car moves into its empty outer lane before they meet.
       if((outside||bot.swap===6.6)&&secondsClear<3.4){
-        const slot=Math.ceil((bot.progress-stream(now,0))/spacing);
+        const slot=Math.ceil((bot.progress-stream(now,0))/this.spacing);
         if(!this.detours.has(slot))this.detours.set(slot,now);
       }
       if(!bot.swap&&outside){
@@ -487,7 +491,7 @@ export class RaceClock{
       return impact;
     };
     if(relative> -1){
-      for(const other of opposingTraffic(this.world,this.along,this.time,this.detours)){
+      for(const other of opposingTraffic(this.world,this.along,this.time,this.detours,this.stars)){
         const dx=state.x-other.x,dy=state.y-other.y;
         if(Math.abs(dx*Math.cos(axis.heading)+dy*Math.sin(axis.heading))>radius+other.width/2 ||
           Math.abs(dx*Math.sin(axis.heading)-dy*Math.cos(axis.heading))>halfLength+other.length/2)continue;
@@ -555,6 +559,6 @@ export class RaceClock{
       pose.heading+=Math.atan2(bot.lateralSpeed,Math.max(9,bot.speed))*.62;
       if(distance(pose,position)<350&&d<def.metres)all.push({...bot,...pose});
     }
-    return all.concat(opposingTraffic(this.world,this.along??0,this.time,this.detours));
+    return all.concat(opposingTraffic(this.world,this.along??0,this.time,this.detours,this.stars));
   }
 }

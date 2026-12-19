@@ -32,7 +32,7 @@ export function maneuverGuides(route,steps,roads) {
       const hit=nearestOnSegment(p,road.points[i-1],road.points[i]);if(hit.distance<near.distance)near={...hit,road};
     }
     const oneway=['yes','1','-1'].includes(near.road?.tags.oneway);
-    const offset=oneway?0:Math.min(1.65,roadWidth(near.road?.tags)*.23);
+    const offset=oneway||Number(near.road?.tags.lanes)===1||roadWidth(near.road?.tags)<5.3?0:Math.min(1.65,roadWidth(near.road?.tags)*.23);
     return {...p,x:p.x-Math.cos(p.heading)*offset,y:p.y-Math.sin(p.heading)*offset};
   };
   return steps.filter(s=>s.maneuver.type!=='depart'&&s.maneuver.modifier&&s.maneuver.modifier!=='straight'&&s.atDistance>10).map(s=>{

@@ -41,3 +41,11 @@ test("the floating arrow yields to a traffic signal over the intersection",()=>{
   assert.ok(Math.abs(hudPlacement(anchor,1.8,18,lights).x)>.05);
   assert.equal(hudPlacement(anchor,.48,18,lights),null);
 });
+
+import {laneOffsetFor} from '../ar-guidance.mjs';
+test('ETC chevrons follow the centre of a one-lane ramp and move left after the merge',()=>{
+ const path=[{x:0,y:0},{x:0,y:-20},{x:0,y:-60}];
+ const resolve=laneOffsetFor([1,2].map((lanes,i)=>({points:path.slice(i,i+2),tags:{oneway:'yes',lanes:String(lanes)}})));
+ const samples=windshieldPath(path,{...state,position:path[0]},resolve);
+ assert.deepEqual(samples.map(p=>p.x),[0,0,0,-1.5,-1.5]);
+});

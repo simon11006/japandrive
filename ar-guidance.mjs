@@ -1,8 +1,35 @@
 import * as T from "./vendor/three.module.js";
 
+import {roadWidth,nearestOnSegment} from './simulation.mjs';
+
+// Resolve once per route segment rather than scanning the road network
+// on each frame. Midpoints avoid the ambiguous nodes at ramp joins.
+export function laneOffsetFor(roads){
+  const cache=new WeakMap();
+  return (a,b)=>{
+    if(cache.has(a))return cache.get(a);
+    const p={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    let tags,best=8;
+    for(const r of roads)for(let i=1;i<r.points.length;i++){
+      const u=r.points[i-1],v=r.points[i];
+      const hit=nearestOnSegment(p,u,v);
+      if(hit.distance>=best)continue;
+      const aligned=Math.abs((v.x-u.x)*(b.x-a.x)+(v.y-u.y)*(b.y-a.y));
+      const score=hit.distance+2*(1-aligned/(Math.hypot(v.x-u.x,v.y-u.y)*Math.hypot(b.x-a.x,b.y-a.y)||1));
+      if(score<best){tags=r.tags;best=score}
+    }
+    const lanes=parseInt(tags?.lanes,10);
+    const width=roadWidth(tags);
+    const single=lanes===1||width<5.3||(!lanes&&['1','yes','true','-1'].includes(tags?.oneway));
+    const offset=!tags?1.45:single?0:width/2-width/(2*(lanes||2));
+    cache.set(a,offset);
+    return offset;
+  };
+}
+
 // Route points are road centres in local east/south metres. Advance by
 // distance, never by vertex count (map geometry has uneven spacing).
-export function windshieldPath(route,state){
+export function windshieldPath(route,state,offsetFor){
   const {position:p,heading,navInfo:nav}=state;
   if(!route?.length || !nav || nav.parking || state.gear<0 || state.look ||
     state.navZoom || state.rear || state.intro || !p) return [];
@@ -20,8 +47,8 @@ export function windshieldPath(route,state){
       started=true;
     }
     while(spacing[points.length]<=along+len){
-      const d=spacing[points.length]-along;
-      points.push({ahead:spacing[points.length],x:a.x+u*d+v*1.45,y:a.y+v*d-u*1.45,heading:Math.atan2(u,-v)});
+      const d=spacing[points.length]-along,offset=offsetFor?.(a,b)??1.45;
+      points.push({ahead:spacing[points.length],x:a.x+u*d+v*offset,y:a.y+v*d-u*offset,heading:Math.atan2(u,-v)});
     }
     along+=len;
   }
@@ -134,7 +161,7 @@ export class WindshieldGuide {
   hide(){this.group.visible=this.label.visible=false;}
   show(route,state,local,camera,guides,signals=[]){
     this.hide();
-    const path=windshieldPath(route,state);
+    const path=windshieldPath(route,state,this.offsetFor);
     if(!path.length)return;
     const nav=state.navInfo,text=turnHint(nav);
     const guide=text && nav.turnPoint && nav.toTurn<=55 &&
