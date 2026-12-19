@@ -127,18 +127,23 @@ export class DriveAudio {
     o.stop(t + duration + 0.02);
   }
   click(high) {
-    this.tone(high ? 2600 : 1900, 0.025, "square", 0.05);
+    this.tone(high ? 2200 : 1650, 0.024, "triangle", 0.038);
   }
   chime() {
     this.tone(880, 0.35, "sine", 0.16);
     this.tone(660, 0.45, "sine", 0.14, 0.18);
   }
-  thud(force=.55,barrier=false){
+  // Practice contacts have a softer response than high-speed race impacts.
+  practiceContact(speed){
+    if(speed<.85)return;
+    this.thud(unit((speed-1)/12),false,.28+.46*unit(speed/12));
+  }
+  thud(force=.55,barrier=false,level=1){
     if(!this.context||!this.enabled||!this.noiseBuffer)return;
     const c=this.context,now=c.currentTime;
     if(now<(this.nextImpact??0))return;
     this.nextImpact=now+.12;
-    const power=.32+.68*unit(force);
+    const power=(.32+.68*unit(force))*level;
     // Body flex, panel knock and a short scatter of surface grit.
     const burst=(delay,duration,from,to,gain,q)=>{
       const src=c.createBufferSource(),filter=c.createBiquadFilter(),amp=c.createGain();
@@ -178,8 +183,8 @@ export class DriveAudio {
     };
     const rev=rpm/6000, roll=unit(speed/28);
     const flutter=1+(.0015+.004*(1-load))*Math.sin(t*33.7)+.002*Math.sin(t*57.4);
-    const cut=1-.8*unit(this.state.shift/.13);
-    mix(this.exhaust,cut*body*firing*(.02+.115*load+.035*rev)*(input.racing?1.3:1),95+rpm*.053+load*170,Math.max(20,rpm*flutter/30));
+    const cut=1-(input.racing?.8:.34)*unit(this.state.shift/.13);
+    mix(this.exhaust,cut*body*firing*(.02+.115*load+.035*rev)*(input.racing?1.3:.58),95+rpm*.053+load*170,Math.max(20,rpm*flutter/30));
     mix(this.engine,cut*body*firing*(.06+.16*load+.075*rev),(225+rpm*.08+load*680)/body,rpm*flutter/120);
     mix(this.motor,motor,1100,150+speed*38);
     mix(this.intake,cut*firing*(.022+.23*load)*body,240+rpm*.14);

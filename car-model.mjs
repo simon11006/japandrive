@@ -242,9 +242,9 @@ function makeMaterials(id, paint) {
       name: "multi-coat automotive paint",
       color: paint,
       metalness: id === "alphard" ? 0.52 : 0.28,
-      roughness: 0.24,
+      roughness: 0.31,
       clearcoat: 1,
-      clearcoatRoughness: 0.075,
+      clearcoatRoughness: 0.15,
       envMapIntensity: 1.1,
     }),
     glass: new T.MeshPhysicalMaterial({
@@ -255,13 +255,13 @@ function makeMaterials(id, paint) {
       clearcoat: 1,
       clearcoatRoughness: 0.05,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.38,
       depthWrite: false,
       envMapIntensity: 0.8,
       side: T.DoubleSide,
     }),
     sideGlass: new T.MeshPhysicalMaterial({
-      name: "tinted side glass",
+      name: "tinted side glass", transparent:true, depthWrite:false, opacity:.46,
       color: "#16282e",
       metalness: 0.08,
       roughness: 0.23,
@@ -271,7 +271,7 @@ function makeMaterials(id, paint) {
       side: T.DoubleSide,
     }),
     privacy: new T.MeshPhysicalMaterial({
-      name: "rear privacy glass",
+      name: "rear privacy glass", transparent:true, depthWrite:false, opacity:.68,
       color: "#0c151d",
       metalness: 0.08,
       roughness: 0.22,
@@ -301,7 +301,7 @@ function makeMaterials(id, paint) {
     rubber: new T.MeshStandardMaterial({ color: "#15171a", roughness: 0.91 }),
     seam: new T.MeshStandardMaterial({ color: "#24272a", roughness: 0.66 }),
     seat: new T.MeshStandardMaterial({
-      color: id === "alphard" ? "#382d27" : "#272c31",
+      color: id === "alphard" ? "#9c8972" : "#485058",
       roughness: 0.91,
     }),
     badge: new T.MeshPhysicalMaterial({
@@ -521,17 +521,17 @@ function addCabin(group, p, m, id, sideX) {
   // Previously the glass corners sat 34 mm above the curved roof edge.
   const glassPoint = (data, t, v) => {
     const a=data.bottom,b=data.top,baseY=sample(p.body,a[0],2),
-      baseWidth=Math.min(a[2],sideX(a[0],baseY)),
+      baseWidth=sideX(a[0],baseY),
       bottomY=baseY+.065*(1-(t*baseWidth/sideX(a[0],baseY))**2),
       topY=sample(p.roof,b[0],1)-.034*t*t;
-    return [t*lerp(baseWidth,b[2],v),lerp(bottomY,topY,v)+.001,
+    return [t*lerp(baseWidth,sample(p.roof,b[0],2),v),lerp(bottomY,topY,v),
       lerp(a[0],b[0],v)+(a[0]<0?-.018:.015)*(1-t*t)*Math.sin(v*Math.PI)];
   };
   const roof = surface(
     group,
     "painted-roof",
-    24,
-    12,
+    48,
+    40,
     (u, v) => {
       const z = lerp(p.roof[0][0], p.roof.at(-1)[0], u),
         t = v * 2 - 1;
@@ -552,8 +552,8 @@ function addCabin(group, p, m, id, sideX) {
     const pane = surface(
       group,
       name,
-      18,
-      12,
+      40,
+      24,
       (u, v) => glassPoint(data,u*2-1,v),
       mat,
       normal,
@@ -565,14 +565,14 @@ function addCabin(group, p, m, id, sideX) {
     tube(
       group,
       name + "-lower-seal",
-      Array.from({length:25},(_,i)=>glassPoint(data,i/12-1,0)),
+      Array.from({length:41},(_,i)=>glassPoint(data,i/20-1,0)),
       0.007,
       m.black,
     );
     tube(
       group,
       name + "-upper-seal",
-      Array.from({length:25},(_,i)=>glassPoint(data,i/12-1,1)),
+      Array.from({length:41},(_,i)=>glassPoint(data,i/20-1,1)),
       0.006,
       m.black,
     );
@@ -590,9 +590,10 @@ function addCabin(group, p, m, id, sideX) {
         3,
         (u, v) => {
           const [x,y,z] = glassPoint(data,side,u);
+          const edgeY=y+.009*u;
           return [
-            lerp(x,side*sideX(z,y),v),
-            y,
+            lerp(x,side*sideX(z,edgeY),v),
+            lerp(y,edgeY,v),
             z,
           ];
         },
@@ -719,20 +720,25 @@ function addCabin(group, p, m, id, sideX) {
       m.black,
     );
   }
-  box(
-    group,
-    "interior-dash",
-    [1.5, 0.13, 0.42],
-    [0, id === "alphard" ? 1.12 : id==='trail'?1.02:0.84, id === "alphard" ? -1.3 : -0.86],
-    m.black,
-    0.055,
-  );
+  // Keep the dash below the cowl and leave a real footwell beneath the glass.
+  const front=p.windshield.bottom[0],rear=p.rearWindow.bottom[0];
+  const height=sample(p.body,front,2),dashZ=front+.235;
+  box(group,'cabin-floor',[1.56,.06,rear-front],[0,.37,(front+rear)/2],m.black);
+  box(group,'interior-dash',[1.51,.16,.47],[0,height-.089,dashZ],m.black,.052);
+  box(group,'cabin-display',[.27,.134,.026],[0,height+.047,dashZ+.17],m.piano,.012);
+  box(group,'instrument-hood',[.34,.092,.19],[.4,height+.012,dashZ+.1],m.seat,.036);
+  box(group,'console',[.21,.24,.74],[0,height-.35,dashZ+.55],m.black,.045);
+  for(const sign of [-1,1]){
+    box(group,'door-liner',[.055,height-.38,rear-front],[sign*.764,(height+.32)/2,(front+rear)/2],m.black,.024);
+  }
   for (const side of [-1, 1])
     for (const row of (id==="trail"?[0]:[0,1])) {
-      const y = id === "alphard" ? 1.14 : id==='trail'?1.02:0.84,
+      const y = height-.052,
         z =
-          (id === "alphard" ? -0.35 : -0.12) +
+          (id === "alphard" ? -0.35 : id==="trail"?-.20:.05) +
           row * (id === "alphard" ? 0.92 : 0.83);
+      box(group,"seat-cushion",[.455,.123,.44],[side*.4,y-.23,z-.18],m.seat,.055);
+      for(const dx of [-.075,.075])box(group,"headrest-post",[.014,.115,.014],[side*.4+dx,y+.247,z],m.darkChrome,.006);
       box(
         group,
         "seat-back",
@@ -745,7 +751,7 @@ function addCabin(group, p, m, id, sideX) {
         group,
         "head-rest",
         [0.24, 0.18, 0.13],
-        [side * 0.4, y + 0.31, z],
+        [side * 0.4, Math.min(y+.36,sample(p.roof,z,1)-.159), z],
         m.seat,
         0.055,
       );
@@ -756,12 +762,11 @@ function addCabin(group, p, m, id, sideX) {
     new T.TorusGeometry(0.17, 0.018, 8, 28),
     m.black,
   );
-  wheel.position.set(
-    0.41,
-    id === "alphard" ? 1.19 : id==='trail'?1.14:0.96,
-    id === "alphard" ? -0.99 : -0.65,
-  );
-  wheel.rotation.x = -0.3;
+  wheel.position.set(.405,height+.019,front+.627);
+  wheel.rotation.x=-.32;
+  box(wheel,'wheel-hub',[.141,.109,.055],[0,0,0],m.black,.025);
+  box(wheel,'wheel-spoke',[.324,.035,.029],[0,0,0],m.black,.012);
+  box(wheel,'wheel-column',[.083,.082,.23],[0,0,-.112],m.black,.024);
   for (const side of [-1, 1]) {
     const a = p.windshield.bottom,
       z = a[0] - 0.006,
@@ -994,9 +999,13 @@ export function makeCarModel(id = "prius", paint) {
     const radius = z < 0 ? 0.24 : 0.19,
       vertical =
         0.055 * (2 * clamp((y - sill) / (belt(z) - sill), 0, 1) - 1) ** 2;
+    // Fade the corner radius to zero before the glazing starts. The deck,
+    // belt and glass then share a full-width seam including both corners.
+    const seal=z<0?-p.windshield.bottom[0]:p.rearWindow.bottom[0];
+    const taper=clamp((Math.abs(z)-seal)/.28,0,1);
     return (
       z +
-      Math.sign(-z) *
+      Math.sign(-z) * taper*taper*(3-2*taper) *
         (radius * Math.abs(lateral) ** 3.2 + vertical) *
         (Math.abs(z) / half) ** 6
     );
@@ -1039,8 +1048,8 @@ export function makeCarModel(id = "prius", paint) {
     const o = surface(
       group,
       "body-side-" + side,
-      154,
-      20,
+      178,
+      26,
       (u, v) => {
         const z = lerp(-half, half, u),
           y = lerp(archBottom(z), belt(z), 1-(1-v)**1.6);
@@ -1175,7 +1184,14 @@ export function makeCarModel(id = "prius", paint) {
       );
   }
   if(id==='trail'){
-    box(group,'kl-flatbed',[1.67,.07,1.909],[0,1.051,1.244],m.black);
+    // Continuous load-bearing plinth with an inset rubber bed liner.
+    box(group,'bed-subframe',[1.757,.223,1.94],[0,.921,1.215],m.paint,.032);
+    box(group,'bed-front',[1.72,.31,.072],[0,1.148,.292],m.paint,.018);
+    box(group,'kl-flatbed',[1.67,.074,1.909],[0,1.051,1.244],m.black);
+    for(const side of [-1,1]){
+      box(group,'bed-seal',[.065,.041,1.955],[side*.85,.968,1.24],m.black,.009);
+      box(group,'bed-end-post',[.087,.45,.084],[side*.844,1.077,2.192],m.paint,.014);
+    }
     for(let i=-6;i<=6;i++)box(group,'bed-rib',[.044,.025,1.81],[i*.119,1.094,1.24],m.darkChrome,.006);
     box(group,'kl-headboard',[1.53,.066,.067],[0,1.781,.324],m.black);
     box(group,'kl-tailgate',[1.75,.385,.092],[0,1.104,2.209],m.paint,.018);
@@ -1183,24 +1199,16 @@ export function makeCarModel(id = "prius", paint) {
     box(group,'latch',[.317,.081,.032],[0,1.204,2.26],m.piano);
     emblem(group,0,1.075,2.266,m,true);
   }
-  const deck = surface(
-    group,
-    "body-deck",
-    154,
-    20,
-    (u, v) => {
-      const z = lerp(-half, half, u),
-        t = v * 2 - 1;
-      return [
-        t * sideX(z, belt(z)),
-        belt(z) + 0.065 * (1 - t * t),
-        roundEnd(z, t, belt(z) + 0.065 * (1 - t * t)),
-      ];
-    },
-    m.paint,
-    [0, 1, 0],
-  );
-  deck.userData.exteriorShell = true;
+  // The bonnet and rear deck end at the respective glass seals. A single
+  // continuous painted deck would intersect the seats and steering column.
+  for(const [start,finish] of [[-half,p.windshield.bottom[0]],[p.rearWindow.bottom[0],half]]){
+    const deck=surface(group,'body-deck',60,40,(u,v)=>{
+      const z=lerp(start,finish,u),t=v*2-1;
+      return [t*sideX(z,belt(z)),belt(z)+.065*(1-t*t),
+        roundEnd(z,t,belt(z)+.065*(1-t*t))];
+    },m.paint,[0,1,0]);
+    deck.userData.exteriorShell=true;
+  }
   for (const [end, normal] of [
     [-half, -1],
     [half, 1],
@@ -1209,7 +1217,7 @@ export function makeCarModel(id = "prius", paint) {
       group,
       normal < 0 ? "front-bumper" : "rear-bumper",
       40,
-      20,
+      26,
       (u, v) => {
         const t = u * 2 - 1,
           y = lerp(sill, belt(end) + 0.065 * (1 - t * t), 1-(1-v)**1.6);

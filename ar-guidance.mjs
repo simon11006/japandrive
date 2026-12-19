@@ -39,10 +39,10 @@ export function turnHint(nav){
 // the road horizon, between mirror insets, even in a narrow portrait view.
 export function hudPlacement(ndc,aspect,distance,lights=[]){
   if(!ndc || ndc.z>1 || ndc.z< -1 || Math.abs(ndc.x)>1.3)return null;
-  const size=Math.min(aspect*.31,.165+.047*(1-Math.min(100,distance)/100));
+  const size=Math.min(aspect*.31,.113+.028*(1-Math.min(100,distance)/100));
   const limit=Math.max(0,(aspect<1.05?.16:.33)-size/(2*aspect));
   const x=T.MathUtils.clamp(ndc.x/2,-limit,limit);
-  const y=T.MathUtils.clamp(ndc.y/2+.138,.095,aspect<1.05?.158:.225);
+  const y=T.MathUtils.clamp(ndc.y/2+.095,.067,aspect<1.05?.12:.16);
   // The signal always takes precedence. Try a small side-step before
   // suppressing the floating glyph (the road ribbon remains visible).
   for(const shift of [0,-.11,.11,-.18,.18]){
@@ -62,9 +62,9 @@ export function turnRibbon(path,local){
   for(let i=0;i<path.length;i++){
     const a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)];
     const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
-    const width=i===path.length-1?0:i>=path.length-4?1.04*(path.length-1-i)/3:.44;
+    const width=i===path.length-1?0:i>=path.length-4?.82*(path.length-1-i)/3:.23;
     const edge=[-width,width].map(w=>local({x:path[i].x+dy*w/len,y:path[i].y-dx*w/len},
-      .38+.28*i/path.length).toArray());
+      .28).toArray());
     if(previous)for(const v of [previous[0],previous[1],edge[0],edge[0],previous[1],edge[1]])vertices.push(...v);
     previous=edge;
   }
@@ -96,8 +96,7 @@ function drawTurn(c,modifier,distance){
   c.lineWidth=12;c.strokeStyle="#082939db";c.lineJoin="round";
   c.fillStyle="#f2ffff";c.shadowColor="#00384d";c.shadowBlur=9;
   c.strokeText(distance,192,273);c.fillText(distance,192,273);
-  c.beginPath();c.moveTo(150,311);c.lineTo(192,341);c.lineTo(234,311);
-  c.stroke();c.strokeStyle="#65ffff";c.lineWidth=8;c.stroke();c.restore();
+  c.restore();
 }
 
 export class WindshieldGuide {
@@ -114,7 +113,7 @@ export class WindshieldGuide {
         opacity:.74-i*.07,depthWrite:false,side:T.DoubleSide,toneMapped:false}));
       // Lift the tip into view at the driver's shallow sight angle.
       const pivot=new T.Group();
-      arrow.rotation.x=.145;
+      arrow.rotation.x=.065;
       pivot.add(arrow);this.group.add(pivot);
       return pivot;
     });
@@ -148,15 +147,23 @@ export class WindshieldGuide {
       this.ribbon.geometry=new T.BufferGeometry();
       this.ribbon.geometry.setAttribute("position",new T.Float32BufferAttribute(turnRibbon(guide.path,local),3));
     }
+    camera.updateWorldMatrix(true,false);
+    let previous;
     this.arrows.forEach((arrow,i)=>{
       const p=path[i];
-      arrow.visible=!!p&&(!guide||p.ahead<nav.toTurn-7);
+      arrow.visible=!!p&&(!text||p.ahead<nav.toTurn-(guide?12:4));
       if(!arrow.visible)return;
-      arrow.position.copy(local(p,.44));
+      arrow.position.copy(local(p,.31));
+      // Cull crowded chevrons near the horizon.
+      const q=arrow.position.clone().project(camera);
+      if(q.z>1||q.z< -1||previous&&Math.abs(previous.y-q.y)<.052){
+        arrow.visible=false;
+        return;
+      }
+      previous=q;
       arrow.rotation.y=-p.heading;
     });
     if(!text||!nav.turnPoint)return;
-    camera.updateWorldMatrix(true,false);
     const anchor=local(nav.turnPoint,.52).project(camera);
     const lights=[];
     for(const {heads} of signals)for(const {position} of heads){

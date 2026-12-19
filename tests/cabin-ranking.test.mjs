@@ -48,3 +48,11 @@ test('KL engine speed drops on upshift and rises on boost, even when muted',()=>
    assert.ok(cabinState(cruise,.3,{...state,speed:13,boost:2}).rpm>cruise.rpm);
  }
 });
+
+test('idle contact is silent, practice impacts use reduced volume',async()=>{
+ const {DriveAudio}=await import('../audio.mjs');
+ const hits=[],sound={thud:(...args)=>hits.push(args)};
+ for(const speed of [0,.4,4])DriveAudio.prototype.practiceContact.call(sound,speed);
+ assert.equal(hits.length,1);
+ assert.ok(hits[0][2]<.5);
+});

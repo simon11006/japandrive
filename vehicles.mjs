@@ -2,8 +2,8 @@
 export const VEHICLES = [
   {
     id: "prius",
-    name: "KL 리프트 46",
-    english: "LIFT 46", brand:"KL",
+    name: "KL 에어리스 GT",
+    english: "AERIS GT", brand:"KL",
     trim: "HEV · 2WD · 19인치",
     length: 4.6,
     width: 1.78,
@@ -20,8 +20,8 @@ export const VEHICLES = [
   },
   {
     id: "alphard",
-    name: "KL 밴 50",
-    english: "VAN 50", brand:"KL",
+    name: "KL 벨로라",
+    english: "VELORA", brand:"KL",
     trim: "HEV 2WD · 18인치",
     length: 4.995,
     width: 1.85,
@@ -37,7 +37,7 @@ export const VEHICLES = [
     description: "높은 운전 자세, 넉넉한 실내. 큰 차체와 회전 반경을 익히세요.",
   },
   {
-    id: "i30", name: "KL 해치 43", english: "HATCH 43", brand: "KL",
+    id: "i30", name: "KL 엠버 R", english: "EMBER R", brand: "KL",
     trim: "터보 · 2WD · 18인치",
     length: 4.34, width: 1.795, height: 1.453, wheelbase: 2.65,
     frontTrack: 1.555, turningRadius: 5.3, eyeHeight: 1.12,
@@ -46,7 +46,7 @@ export const VEHICLES = [
     description: "짧은 차체와 운전석 계기판. 호주의 도심 골목에서 좌측통행 감각을 익혀보세요.",
   },
   {
-    id: "trail", name: "KL 카고 45", english: "CARGO 45", brand: "KL",
+    id: "trail", name: "KL 포지 X", english: "FORGE X", brand: "KL",
     trim: "터보 · 2WD · 17인치",
     length: 4.54, width: 1.84, height: 1.875, wheelbase: 2.68,
     frontTrack: 1.58, turningRadius: 5.85, eyeHeight: 1.42,
@@ -100,14 +100,14 @@ export function integrateVehicle(state, input, car, dt) {
   // Keyboard input is a steering request, not an instant wheel angle. The
   // low-speed limit follows each car's dimensions; the high-speed envelope is
   // a beginner driving aid, not a claim about measured steering feel.
-  const limit = Math.min(steeringLimit(car), Math.atan(((input.racing ? 7.6 : 3.3) * car.wheelbase) / (state.speed ** 2 + 1)));
+  const limit = Math.min(steeringLimit(car), Math.atan(((input.racing ? 9.4 : 3.3) * car.wheelbase) / (state.speed ** 2 + 1)));
   const target = input.steer ? input.steer * limit : state.speed < 0.2 ? state.steer : 0;
   // Limit the fraction of lock applied per second as well as the physical
   // steering rate. At speed a tap is a correction, a hold builds into a turn.
   const outward=input.steer&&state.steer*input.steer>=0&&Math.abs(target)>Math.abs(state.steer);
   const rate=outward
-    ? Math.min(input.racing ? .62 : .30, limit/(input.racing ? .56 : .72))
-    : Math.min(input.racing ? .84 : .43, Math.max(limit,Math.abs(state.steer))/.21);
+    ? Math.min(input.racing ? .62 : .30, limit/(input.racing ? .39 : .72))
+    : Math.min(input.racing ? .84 : .43, Math.max(limit,Math.abs(state.steer))/(input.racing ? .14 : .21));
   const steer = state.steer + Math.max(-dt * rate, Math.min(dt * rate, target - state.steer));
   const cap = state.gear < 0 ? REVERSE_LIMIT : TOP_SPEED;
   const speed = Math.max(0, Math.min(cap, state.speed + longitudinal(state.speed, state.gear, input, car) * dt));

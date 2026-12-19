@@ -178,3 +178,20 @@ test('each race field changes lanes and passes at different speeds without overl
   assert.ok(changed.size>=4&&passes>=12&&spread/1200>1.25,def.id);
  }
 });
+
+test('default pack returns from overtakes and runs about five minutes',()=>{
+ for(const def of tracks){
+   const world=makeRace(def),r=new RaceClock(world);
+   const outside=new Set(),returned=new Set();
+   for(let i=0;i<3600;i++){
+     r.update(.1,world.route[0],0);
+     for(const bot of r.rivals){
+       if(bot.lane>6.4)outside.add(bot.id);
+       if(bot.lane<2.4&&outside.has(bot.id))returned.add(bot.id);
+     }
+   }
+   assert.ok(returned.size>0&&r.detours.size>0,def.id);
+   const median=r.rivals.map(b=>b.finish).sort((a,b)=>a-b)[9];
+   assert.ok(median>260&&median<340,def.id+' '+median);
+ }
+});

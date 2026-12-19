@@ -72,7 +72,7 @@ export function openRanking(course,traffic,score,preview=false){
   const panel=node('section',null,'rank-driver'),board=node('section',null,'rank-board');
   const stage=node('div',null,'rank-grid'),head=node('div',null,'rank-head');
   head.append(node('b','KEEP LEFT'),close);
-  panel.append(node('h2',timed?tr('세계 기록','World times'):tr('코스 랭킹','Leaderboard')),node('p',course.name+'  /  '+(timed?'APEX SPRINT':traffic.name),'rank-course'));
+  panel.append(node('h2',timed?tr('세계 기록','World times'):tr('코스 랭킹','Leaderboard')),node('p',course.name+'  /  '+(timed?tr('1구간','Stage 1'):traffic.name),'rank-course'));
   const title=node('h3','TOP 10');
   board.append(title);
   stage.append(panel,board);

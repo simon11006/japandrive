@@ -2,11 +2,17 @@ import {trafficBody} from './traffic-fleet.mjs';
 import {distance,headingBetween} from './simulation.mjs';
 import {routeProgress} from './map-data.mjs';
 
-export const tracks=[
+const stages=[
  {id:'neon',name:['네온 시티','Neon City'],label:['네온 터널 · 더블 시케인','Light tunnel · Double chicane'],accent:'#c1a7ff',metres:3200,seconds:150,line:[[0,0],[120,0],[260,46],[340,46],[540,-43],[650,-43],[790,0],[1020,0],[1120,-35],[1300,40],[1470,-28],[1550,0],[1770,0],[1890,47],[2000,47],[2230,-55],[2460,20],[2650,20],[2790,-40],[2950,0],[3200,0]],width:17.6},
  {id:'blue',name:['블루 코스트','Blue Coast'],label:['해상 교량 · 연속 S자','Sea bridge · Sweeping bends'],accent:'#4de3fa',metres:3100,seconds:180,line:[[0,0],[100,0],[280,-52],[350,-52],[630,58],[910,-45],[1080,0],[1410,0],[1570,55],[1630,55],[1890,-58],[1950,-58],[2200,48],[2320,48],[2580,-49],[2730,-49],[2900,0],[3100,0]],width:17.6},
  {id:'pine',name:['파인 리지','Pine Ridge'],label:['산악 능선 · 연속 급커브','Ridge climb · Switchbacks'],accent:'#d5fc77',metres:2700,seconds:210,line:[[0,0],[90,0],[230,58],[470,-62],[510,-62],[760,65],[940,-25],[1020,-25],[1190,58],[1390,-50],[1450,-50],[1680,63],[1710,63],[1960,-64],[2000,-64],[2240,59],[2420,-33],[2540,0],[2700,0]],width:17.6}
 ];
+// Connect the timed sprint to a reversed sequence of bends, without a warp.
+export const tracks=stages.map(stage=>{
+  const split=stage.metres;
+  const second=stage.line.slice(0,-1).reverse().map(([s,h])=>[2*split-s,-h]);
+  return {...stage,split,metres:split*2,seconds:300,line:[...stage.line,...second]};
+});
 export function clock(seconds){
   if(!Number.isFinite(seconds))return '—';
   return formatTime(Math.round(seconds*100));
@@ -52,18 +58,28 @@ export function sprintPreviewPose(route,s){
   return {...pose,cameraHeading:headingBetween(trackPose(route,s-8),trackPose(route,s+20))};
 }
 // Distances and records follow the midpoint of the two left lanes.
-export function opposingTraffic(world,along,time){
+// The two opposing streams are staggered. Both the AI and renderer use this clock.
+const opposingSpeed=16,spacing=440;
+function stream(time,row){return 320-row*210-time*opposingSpeed}
+function clearance(along,time){
+  const distance=stream(time,0)-along;
+  return ((distance%spacing)+spacing)%spacing;
+}
+export function opposingTraffic(world,along,time,detours){
   const {route,def}=world,lane=def.width/4,cars=[];
   for(let row=0;row<2;row++){
-    const spacing=106+row*27,velocity=16+row*5;
-    const phase=70+row*52-time*velocity;
+    const velocity=opposingSpeed;
+    const phase=stream(time,row);
     const first=Math.ceil((Math.max(0,along-130)-phase)/spacing);
     for(let i=first;;i++){
       const d=phase+i*spacing;
       if(d>Math.min(def.metres,along+340))break;
-      const pose=trackPose(route,d,lane*(1.5+row));
-      cars.push({...trafficBody((i*7+row*3)%15),...pose,heading:pose.heading+Math.PI,
-        id:'opposite-'+row+'-'+i,oncoming:true,lane:lane*(1.5+row),speed:velocity,color:colors[(i+row*4)%colors.length]});
+      const move=row===0?detours?.get(i):null;
+      const t=move==null?0:Math.min(1,Math.max(0,(time-move)/1.5));
+      const offset=lane*(1.5+row+t*t*(3-2*t));
+      const pose=trackPose(route,d,offset);
+      cars.push({...trafficBody((i*7+row*3)%15),...pose,heading:pose.heading+Math.PI-Math.atan2(lane*4*t*(1-t),velocity),
+        id:'opposite-'+row+'-'+i,oncoming:true,progress:d,lane:offset,speed:velocity,color:colors[(i+row*4)%colors.length]});
     }
   }
   return cars;
@@ -78,6 +94,7 @@ export function makeRace(def){
   });
   const pads=({neon:[75,865,1610,2480,3020],blue:[60,960,1210,1980,2930],pine:[50,890,1440,1980,2570]})[def.id]
     .map((s,i)=>({s,lane:i%2?-2.2:2.2}));
+  pads.push(...pads.slice().reverse().map(p=>({s:def.metres-p.s,lane:-p.lane})));
   const centre=route.map((_,i)=>trackPose(route,i*10,def.width/4));
   const roads=[{id:'circuit',points:[{x:def.width/4,y:80},...centre,{x:end.x+def.width/4,y:end.y-18}],
     tags:{highway:'motorway',oneway:'no',lanes:'4',width:def.width,overtaking:'no'}}];
@@ -87,17 +104,19 @@ export function makeRace(def){
 const colors=['#ff7847','#18aac8','#9e9bee','#e3b947','#2975ab','#eeeae1','#cc3650','#a2d150','#8194be'];
 export class RaceClock{
   constructor(world,best=null,stars=3){
+    this.detours=new Map();
     this.stars=stars;
-    this.paceFactor=[.95,1.19,1.51,1.83,2.13][stars-1];
+    this.paceFactor=[.68,.78,.9,1.05,1.22][stars-1];
     this.cornerFactor=[.77,.88,1,1.075,1.15][stars-1];
     this.world=world;this.time=0;this.penalty=0;this.metres=0;this.checkpoint=0;
     // Independent straight-line, braking and corner profiles. Stagger the
     // rows so an opening can develop without waiting for the first turn.
     this.rivals=Array.from({length:19},(_,i)=>({
       id:i,color:colors[i%colors.length],...trafficBody(i,true),
-      pace:world.def.metres/world.def.seconds*this.paceFactor*(1.02+.36*((i*7)%19)/18),
+      pace:world.def.metres/world.def.seconds*this.paceFactor*(1.01+.29*((i*7)%19)/18),
       corner:.88+.23*((i*11+4)%19)/18,
-      launch:.86+.36*((i*5+2)%19)/18,
+      launch:.67+.54*((i*5+2)%19)/18,
+      reaction:.08+.66*((i*7+5)%19)/18,
       phase:i*2.4,finish:Infinity,progress:7+(18-i)*5.3,
       lane:(i%2?1:-1)*2.2,speed:0,lateralSpeed:0,nextPass:0
     }));
@@ -123,6 +142,7 @@ export class RaceClock{
       this.metres=Math.max(previous,progress.travelled);
     // Finish plane is perpendicular to the final straight, across the entire road.
     this.finished=this.metres>=def.metres-.001 && pos.y<=route.at(-1).y && !this.offRoad;
+    if(this.metres>=def.split&&this.splitTime==null)this.splitTime=this.elapsed;
     this.checkpoint=Math.floor(this.metres/250);
     if(this.elapsed<3600)while(this.trace.length<=Math.floor(this.elapsed*5))this.trace.push(Math.round(this.metres*10)/10);
     this.bend=this.world.bends.find(b=>b.end>this.along && b.start<this.along+Math.max(70,speed*3));
@@ -135,9 +155,9 @@ export class RaceClock{
       }
     }
     let drafting=false;
-    // Integrate rivals through off-track penalties as well as the player's driving time.
+    // Keep all traffic on the driving clock. Time penalties must not teleport cars.
     for(const bot of this.rivals)bot.lastProgress=bot.progress;
-    const lag=this.elapsed-(this.botClock||0);
+    const lag=this.time-(this.botClock||0);
     for(let left=lag;left>1e-7;left-=.1){
       const dt=Math.min(.1,left);
       this.botClock=(this.botClock||0)+dt;
@@ -145,6 +165,7 @@ export class RaceClock{
       if(Number.isFinite(bot.finish))continue;
       const gap=bot.progress-previous;
       const now=this.botClock;
+      if(now<bot.reaction)continue;
       const attack=Math.sin(now*(.38+.012*(bot.id%5))+bot.phase);
       const cruise=bot.pace*(1+.155*attack);
       const curve=this.world.bends.find(b=>b.end>bot.progress&&b.start<bot.progress+95);
@@ -153,10 +174,15 @@ export class RaceClock{
       const cornerSpeed=curve?curve.limit*this.cornerFactor*bot.corner*(1+.11*attack):cruise;
       const approach=curve?Math.max(0,curve.start-bot.progress-3):0;
       let target=Math.min(cruise,Math.sqrt(cornerSpeed**2+2*(5+bot.launch)*approach));
-      const lane=bot.lane>0?2.2:-2.2;
-      const otherLane=-lane;
+      const outside=bot.lane>4.4;
+      const lane=outside?6.6:bot.lane>0?2.2:-2.2;
+      const otherLane=outside?2.2:-lane;
+      const oncoming=clearance(bot.progress,now);
+      const secondsClear=oncoming/(bot.speed+opposingSpeed);
+      let passingRoom=true;
       let lead=null,room=Infinity,clear=true;
       const inspect=(delta,x,v,swap)=>{
+        if((x>4.4||swap===6.6)&&Math.abs(delta)<24)passingRoom=false;
         if(delta>0&&Math.abs(bot.lane-x)<2.12&&(!lead||delta<lead.delta))lead={delta,v};
         if(Math.abs(otherLane-x)>2.15&&swap!==otherLane)return;
         // Require space both now and when the lane change finishes.
@@ -169,12 +195,34 @@ export class RaceClock{
       inspect(this.along-bot.progress,this.offset,speed);
       const closing=lead?target-lead.v:0;
       const desiredGap=6+bot.speed*(.19+.052*(bot.id%4));
-      if(!bot.swap&&bot.speed>4&&now>bot.nextPass&&clear&&lead&&
-        lead.delta<desiredGap+Math.max(7,closing*3.1)&&closing>.32&&room>lead.delta+.8){
-        bot.swap=otherLane;
-        bot.laneFrom=bot.lane;
-        bot.change=0;
-        bot.passUntil=now+3.2;
+      const wantsPass=lead&&lead.delta<desiredGap+Math.max(9,closing*3.1)&&closing>.25;
+      const startChange=to=>{
+        bot.swap=to;bot.laneFrom=bot.lane;bot.change=0;
+        if(!outside)bot.passUntil=now+3.2;
+      };
+      // An occupied return gap can trap an overtaker. The staggered
+      // oncoming car moves into its empty outer lane before they meet.
+      if((outside||bot.swap===6.6)&&secondsClear<3.4){
+        const slot=Math.ceil((bot.progress-stream(now,0))/spacing);
+        if(!this.detours.has(slot))this.detours.set(slot,now);
+      }
+      if(!bot.swap&&outside){
+        // Return as soon as the overtaken car is safely behind. If the
+        // opening closes, fall back and let the right-hand file go first.
+        const passed=bot.progress>bot.passTarget?.progress+7;
+        if(clear&&(!bot.passTarget||passed||secondsClear<3.5||now>bot.returnBy))startChange(2.2);
+        else if(secondsClear<3.5||now>bot.returnBy)target=Math.max(0,(bot.passTarget?.speed??bot.speed)-6);
+        else target=Math.max(target,Math.min(34,(bot.passTarget?.speed??bot.speed)+6));
+      }else if(!bot.swap&&bot.speed>4&&now>bot.nextPass){
+        if(clear&&wantsPass&&room>lead.delta+.8)startChange(otherLane);
+        else if(lane===2.2&&wantsPass&&bot.id%3!==0&&passingRoom&&secondsClear>6&&
+          bot.progress<def.metres-175&&lead.delta<17&&Math.abs(this.along-bot.progress)>9){
+          const ahead=this.rivals.find(b=>b!==bot&&b.progress>bot.progress&&
+            b.progress-bot.progress<18&&Math.abs(b.lane-2.2)<1);
+          if(ahead){bot.passTarget=ahead;bot.returnBy=now+4.7;startChange(6.6);}
+        }else if(lane===2.2&&clear&&!lead&&room>32&&bot.passUntil<now){
+          startChange(-2.2);
+        }
       }
       const oldLane=bot.lane;
       bot.indicator=0;
@@ -192,9 +240,9 @@ export class RaceClock{
       bot.lateralSpeed+=( (bot.lane-oldLane)/dt-bot.lateralSpeed )*(1-Math.exp(-dt*9));
       if(bot.passUntil>now)target*=1.13;
       if(lead&&lead.delta<desiredGap+15)
-        target=Math.min(target,Math.max(0,lead.v+(lead.delta-desiredGap)*.85));
+        target=Math.min(target,Math.max(0,lead.v+(lead.delta-desiredGap)*(bot.speed<12?1.3:.85)));
       bot.braking=bot.speed>target+1;
-      bot.speed=Math.max(0,bot.speed+Math.max(-dt*7,Math.min(dt*(1.65+.55*this.stars)*bot.launch,target-bot.speed)));
+      bot.speed=Math.max(0,bot.speed+Math.max(-dt*7,Math.min(dt*(1.27+.45*this.stars)*bot.launch,target-bot.speed)));
       let nextD=bot.progress+bot.speed*dt;
       for(const other of this.rivals){
         if(other===bot||other.progress<=bot.progress||Math.abs(bot.lane-other.lane)>2.1||Number.isFinite(other.finish))continue;
@@ -203,13 +251,15 @@ export class RaceClock{
       }
       bot.progress=nextD;
       if(bot.progress>=def.metres)bot.finish=this.elapsed;
-      if(gap>5&&gap<23&&Math.abs(this.offset-bot.lane)<1.6&&speed>10)drafting=true;
+      if(gap>4&&gap<32&&Math.abs(this.offset-bot.lane)<1.9&&speed>6)drafting=true;
       if(left<=.100001&&gap>0&&this.metres>bot.progress){
         this.passes++;this.passUntil=this.elapsed+1.25;
       }
     }
     }
-    this.draft=drafting?Math.min(1,this.draft+dt):Math.max(0,this.draft-dt*2);
+    if(this.draft>.55&&!drafting&&this.wasDrafting)this.slipUntil=this.time+1.8;
+    this.wasDrafting=drafting;
+    this.draft=drafting?Math.min(1,this.draft+dt*1.6):Math.max(0,this.draft-dt*1.65);
     if(this.offRoad){this.boost=0;this.draft=0;}
   }
   resolveContact(state,car){
@@ -254,7 +304,7 @@ export class RaceClock{
       return impact;
     };
     if(relative> -1){
-      for(const other of opposingTraffic(this.world,this.along,this.time)){
+      for(const other of opposingTraffic(this.world,this.along,this.time,this.detours)){
         const dx=state.x-other.x,dy=state.y-other.y;
         if(Math.abs(dx*Math.cos(axis.heading)+dy*Math.sin(axis.heading))>radius+other.width/2 ||
           Math.abs(dx*Math.sin(axis.heading)-dy*Math.cos(axis.heading))>halfLength+other.length/2)continue;
@@ -313,6 +363,6 @@ export class RaceClock{
       pose.heading+=Math.atan2(bot.lateralSpeed,Math.max(9,bot.speed))*.62;
       if(distance(pose,position)<350&&d<def.metres)all.push({...bot,...pose});
     }
-    return all.concat(opposingTraffic(this.world,this.along??0,this.time));
+    return all.concat(opposingTraffic(this.world,this.along??0,this.time,this.detours));
   }
 }

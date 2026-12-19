@@ -97,12 +97,12 @@ export function decorateRace(view,{route,def,bends,pads}){
     place('glow',at(s,0),8,def.width+1,.35,.4,def.accent);
   }
   // Landmark structures break up the skyline and mark the faster sections.
-  if(night)for(let s=805;s<=1015;s+=10){
+  if(night)for(const start of [805,def.metres-1015])for(let s=start;s<=start+210;s+=10){
     place('box',at(s,0),8.65,def.width+4,.6,10.4,'#1a2148');
     place('glow',at(s,0),8.27,def.width+2,.14,.8,s%20?'#fd48bd':'#83eaff');
     for(const side of [-1,1])place('box',at(s,side*(edge+1)),4,1,8,10.3,'#253156');
   }
-  if(sea)for(let s=1100;s<=1400;s+=100){
+  if(sea)for(const start of [1100,def.metres-1400])for(let s=start;s<=start+300;s+=100){
     place('box',at(s,0),25,21,1,2,'#db513b');
     for(const side of [-1,1]){
       place('box',at(s,side*(edge+2)),13,1.6,28,2,'#db513b');

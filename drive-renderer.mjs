@@ -1432,10 +1432,12 @@ export class DriveRenderer {
 
     const w = innerWidth,
       h = innerHeight;
-    if (this.width !== w || this.height !== h) {
+    const studio=state.intro&&(state.menuStep===0||(state.menuStep===2&&state.garageView!=='interior'));
+    if (this.width !== w || this.height !== h || this.studio!==studio) {
+      this.studio=studio;
       this.width = w;
       this.height = h;
-      this.renderer.setPixelRatio(renderRatio(this.quality,w,h,devicePixelRatio));
+      this.renderer.setPixelRatio(renderRatio(studio&&this.quality===1?2:this.quality,w,h,devicePixelRatio));
       this.renderer.setSize(w, h);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
@@ -1447,7 +1449,7 @@ export class DriveRenderer {
     this.syncWheels(state);
     this.syncTraffic([...(state.traffic||[]),...(this.parkedCars||[])], state.time);
     this.peopleModels?.update(this.encounters?[...this.encounters.people,...this.encounters.officers,...this.encounters.strollers]:[],this,state.time,state.position);
-    if(state.intro&&(state.menuStep===0||(state.menuStep===2&&state.garageView!=='interior'))){
+    if(studio){
       this.menuStage??=new MenuStage(this.scene.environment);
       this.menuStage.render(this.renderer,this.car,state.time,w,h,{title:state.menuStep===0,yaw:state.menuStep===2?state.garageYaw:undefined,room:state.menuStep===2});return;
     }

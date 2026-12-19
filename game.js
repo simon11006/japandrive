@@ -181,7 +181,7 @@ let roadRules = [],
   warningUntil = 0;
 let courses=[], selectedCourse=null, courseBundle=null, courseFilter='all', courseTerrain={courses:{}}, tollSession=null, tollAction=false;
 let courseWorld=null;
-let lastWallContact=null;
+let lastWallContact=null,lastVehicleContact=null;
 const courseCache=new Map();
 const touchDisplay=matchMedia('(any-pointer: coarse)');
 function refreshDriveLayout(){
@@ -814,10 +814,17 @@ function prepareCourseWorld(){
   traffic.pedestrianStop=(vehicle,path)=>driver?.encounters?.stopDistance(vehicle,path)??Infinity;
   traffic.pedestrianBlocked=(before,after)=>driver?.encounters?.blocksMovement(before,after)??false;
 }
+let raceCheck;
+if(new URLSearchParams(location.search).get('telemetry')==='1')
+  import('./race-check.mjs').then(m=>raceCheck=m.showRaceCheck);
 let race=null,chosenTrack=tracks[0],practiceCar=null;
 const raceText=(ko,en)=>LANG==='en'?en:ko;
 const trackName=def=>def.name[LANG==='en'?1:0];
-const bestKey=def=>'keep-left-sprint-1-'+def.id;
+const bestKey=def=>'keep-left-endurance-1-'+def.id;
+const splitKey=def=>'keep-left-sprint-1-'+def.id;
+function splitBest(def){
+  try{return JSON.parse(localStorage.getItem(splitKey(def)))?.time}catch{return undefined}
+}
 function loadBest(def){
   try{
     const best=JSON.parse(localStorage.getItem(bestKey(def)));
@@ -880,6 +887,7 @@ function prepareRace(def){
   $('#menu').textContent=raceText('경기 종료','Exit race');
 }
 function exitRace(){
+  raceCheck?.(null);
   if(!race)return;
   race=null;car=practiceCar||car;practiceCar=null;showcase=null;
   document.body.classList.remove('racing','boosting');
@@ -889,6 +897,11 @@ function exitRace(){
   prepareCourseWorld();
 }
 function finishRace(){
+  const split=race.splitTime;
+  const prior=splitBest(race.world.def);
+  if(Number.isFinite(split)&&(!prior||split<prior))try{
+    localStorage.setItem(splitKey(race.world.def),JSON.stringify({time:split}));
+  }catch{}
   const record=!race.best||race.elapsed<race.best.time;
   let stored=false;
   if(record)try{
@@ -907,9 +920,9 @@ function finishRace(){
   const back=document.createElement('button'),retry=document.createElement('button');
   back.textContent=raceText('코스 선택','Tracks');back.onclick=()=>{const model=car;returnToTitle();showRaces(model)};
   retry.textContent=raceText('다시 달리기 →','Retry →');retry.className='primary';retry.onclick=()=>startCourse(chosenTrack);
-  const world=put('button',raceText('세계 랭킹 · 기록 등록','World rankings · Submit time'));
+  const world=put('button',raceText('1구간 세계 랭킹','Stage 1 rankings')+'  ·  '+clock(split));
   world.className='world-record';
-  world.onclick=()=>openRaceRanking(race.world.def,Math.min(race.elapsed,race.best?.time??Infinity));
+  world.onclick=()=>openRaceRanking(race.world.def,Math.min(split,prior??Infinity));
   root.insertBefore(world,buttons);
   buttons.append(back,retry);retry.focus();
 }
@@ -917,6 +930,10 @@ function raceHud(){
   document.body.classList.toggle('boosting',race.boost>0&&!paused&&!done);
   const call=$('#race-call');
   $('#race-place strong').textContent=race.rank;
+  const status=race.boost>0?'BOOST':race.slipUntil>race.time?'SLIPSTREAM':race.draft>.3?'DRAFT':race.passUntil>race.elapsed?'PASS +1':'';
+  const stage=race.splitTime==null?'1/2':'2/2';
+  $('#race-place small').textContent=status||stage+' · '+Math.floor(race.metres/race.world.def.metres*100)+'%';
+  $('#race-place i').style.transform='scaleX('+race.metres/race.world.def.metres+')';
   $('#race-place').classList.toggle('leading',race.rank===1);
   call.classList.toggle('count',race.countdown>0);
   call.hidden=paused||done||(!race.countdown&&race.elapsed>=.8);
@@ -957,7 +974,7 @@ const room=createRoom($('#drive-room'),()=>({
 }),{
   step:showRoomTab,
   back:()=>{if(!busy)returnToTitle()},help:openManual,
-  rank:()=>sprintMenu?openRaceRanking(chosenTrack,showcase?.best?.time):openRanking(selectedCourse,difficulty),
+  rank:()=>sprintMenu?openRaceRanking(chosenTrack,splitBest(chosenTrack)):openRanking(selectedCourse,difficulty),
   rotate:dx=>{
     if(garageView==='exterior')garageYaw=(garageYaw??driver?.menuStage?.model?.rotation.y??-.12)+dx;
   },
@@ -1390,7 +1407,7 @@ $("#start").onclick = async () => {
 
 function resetPosition() {
   if (!route.length) return;
-  lastWallContact=null;
+  lastWallContact=null;lastVehicleContact=null;
   tollSession?.reset();
   tollAction=false;
   $('#toll-prompt').hidden=true;
@@ -2526,7 +2543,8 @@ function frameBody(t) {
       steer = state.steer;
       if(race&&race.countdown===0){
         if(gas && !brake && !parkingBrake && gear>0)
-          speed=Math.min(44,speed+dt*(race.boost>0?8:race.draft*2.3));
+          speed=Math.min(44,speed+dt*(race.boost>0?8:race.slipUntil>race.time?4.2:
+            race.draft*2.9+(speed<18?.88:0)));
         const hits=race.padsHit;
         race.update(dt,pos,speed);
         if(race.padsHit>hits&&gear>0&&!parkingBrake&&!brake)speed=Math.min(44,speed+4.8);
@@ -2558,7 +2576,7 @@ function frameBody(t) {
           pos = { x: previous.x, y: previous.y };
           // Count one impact while creep keeps pressing into the same wall.
           if (!before && (!lastWallContact || distance(pos,lastWallContact)>1.5)) {
-            sound.thud();
+            sound.practiceContact(Math.abs(speed));
             warnViolation(
               scoreCard.add("collision", simulationTime),
               "시설물과 접촉했습니다. 후진해서 간격을 확보하세요.",
@@ -2605,12 +2623,14 @@ function frameBody(t) {
       // Bodies never pass through each other. Only contact the player drove
       // into is scored; being touched while stopped is not.
       const contact = [...(traffic?.cars||[]),...(driver?.parkedCars||[])].find((n) => rectanglesOverlap({ ...pos, heading }, car, n, n));
+      if(lastVehicleContact&&distance(pos,lastVehicleContact)>1.25)lastVehicleContact=null;
       const touching = contact && rectanglesOverlap(previous, car, contact, contact);
       if (contact && blocksMove(previous, pos, contact, touching)) {
         const moving = { ...previous, speed };
         pos = { x: previous.x, y: previous.y };
         if (!touching && Math.abs(speed) > 0.3 && simulationTime - lastCollision > 1.5) {
-          sound.thud();
+          if(!lastVehicleContact)sound.practiceContact(Math.abs(speed));
+          lastVehicleContact={...pos};
           if (playerAtFault(moving, contact, gear))
             warnViolation(
               scoreCard.add("collision", simulationTime),
@@ -2670,6 +2690,7 @@ function frameBody(t) {
     }
     sound.update(dt, { vehicle:car.id,racing:!!race,boost:race?.boost||0, speed, gas:gasLevel, brake:brakeLevel, steer, parkingBrake,
       gear, blinker, running: !paused && !done && !race?.countdown && !document.hidden });
+    const field=race?race.cars(pos):traffic?.cars||[];
     driver?.render({
       position: pos,
       heading,
@@ -2680,7 +2701,7 @@ function frameBody(t) {
       intro:done,menuStep:done?0:null,
       time: done ? t/1000 : simulationTime,
       tolls:tollSession?.gates||[],
-      traffic: race?race.cars(pos):traffic?.cars || [],
+      traffic:field,
       engine:sound.state,
       raceStatus:race?{rank:race.rank,time:clock(race.elapsed),boost:race.boost,
         recovered:race.recovery>race.elapsed}:null,
@@ -2696,6 +2717,8 @@ function frameBody(t) {
       drawNavigation: drawMap,
     });
 
+    if(race&&!done&&driver&&raceCheck)raceCheck(race,driver,field,speed,readDrivingControls(keys).steer);
+    else if(raceCheck)raceCheck(null);
     for (const [id, side] of [
       ["#blink-left", -1],
       ["#blink-right", 1],

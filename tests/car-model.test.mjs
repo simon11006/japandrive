@@ -28,7 +28,7 @@ test("switching a car releases shared geometry, materials and instance buffers o
 
 // These checks use visible surfaces and ray directions, rather than assuming
 // every indexed mesh is a ring loft (windows now have real polygon openings).
-test("KL Lift twin wing lamps sit above their housings", () => {
+test("KL Aeris twin wing lamps sit above their housings", () => {
   const car = makeCarModel("prius");
   car.updateMatrixWorld(true);
   for (const x of [-0.7, 0.7]) {
@@ -146,3 +146,20 @@ for (const spec of VEHICLES) {
     assert.match(hit?.object.name,/^kl-(tail-|vertical-stack)/);
   });
 }
+
+test("paint stops flush at both glass seals without filling the cabin",()=>{
+ for(const car of VEHICLES){
+   const group=makeCarModel(car.id),decks=[];
+   group.traverse(o=>{if(o.name==='body-deck')decks.push(o.geometry.attributes.position)});
+   assert.equal(decks.length,2);
+   for(const [i,name] of ['windshield','rear-window'].entries()){
+     const pane=group.getObjectByName(name).geometry.attributes.position;
+     for(let k=0;k<=40;k++){
+       const a=new T.Vector3().fromBufferAttribute(pane,k);
+       const b=new T.Vector3().fromBufferAttribute(decks[i],k*61+(i?0:60));
+       assert.ok(a.distanceTo(b)<.0001,car.id+' '+name+' '+a.distanceTo(b));
+     }
+   }
+   disposeCarModel(group);
+ }
+});
