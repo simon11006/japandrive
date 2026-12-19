@@ -109,8 +109,10 @@ export function integrateVehicle(state, input, car, dt) {
     ? Math.min(input.racing ? .62 : .30, limit/(input.racing ? .39 : .72))
     : Math.min(input.racing ? .84 : .43, Math.max(limit,Math.abs(state.steer))/(input.racing ? .14 : .21));
   const steer = state.steer + Math.max(-dt * rate, Math.min(dt * rate, target - state.steer));
-  const cap = state.gear < 0 ? REVERSE_LIMIT : TOP_SPEED;
-  const speed = Math.max(0, Math.min(cap, state.speed + longitudinal(state.speed, state.gear, input, car) * dt));
+  const cap = state.gear < 0 ? REVERSE_LIMIT : !input.racing?TOP_SPEED:
+    input.boost>0?58:Math.max(TOP_SPEED,state.speed-5*dt);
+  const speed = Math.max(0, Math.min(cap, state.speed + (longitudinal(state.speed, state.gear, input, car)+
+    (input.racing&&input.boost>0&&state.gear>0&&!input.brake?11+8*Math.max(0,(input.boost-2)/.6):0))*dt));
   const velocity = speed * state.gear;
   const yaw = (velocity / car.wheelbase) * Math.tan(steer);
   // Controlled tyre slip: braking into a loaded corner rotates the chassis

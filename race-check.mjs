@@ -1,6 +1,7 @@
 // Opt-in visual QA, enabled only by ?telemetry=1. No data leaves the browser.
+import {trackPose} from './race.mjs';
 let run,box,order,changes,passes,lanes,input,peak,last,previous;
-export function showRaceCheck(race,driver,field,speed,steer){
+export function showRaceCheck(race,driver,field,speed,steer,pose){
   if(!race){box?.remove();run=null;return}
   if(run!==race){
     run=race;order=new Map();lanes=new Map();changes=passes=peak=last=input=0;previous=null;
@@ -44,8 +45,15 @@ export function showRaceCheck(race,driver,field,speed,steer){
     previous={id:car.id,t:race.time,angle};
   }
   const wheel=driver.externalCar.userData.wheels[0];
+  const s=race.along||0,route=race.world.route;
+  const aim=trackPose(route,s+Math.max(9,speed*1.05));
+  const diff=Math.atan2(aim.x-pose.x,pose.y-aim.y)-pose.heading;
+  const deg=Math.atan2(Math.sin(diff),Math.cos(diff))*180/Math.PI;
+  const curve=race.world.bends.find(b=>b.end>s&&b.start<s+85);
   box.textContent='AI passes '+passes+' | lane changes '+changes+
     '\nSteering peak '+peak.toFixed(1)+'° | '+(speed*3.6).toFixed(1)+' km/h'+
+    '\nLine ° '+deg.toFixed(1)+' | offset '+(race.offset||0).toFixed(1)+' | corner '+Math.round((curve?.limit||40)*3.6)+
+    '\nImpacts '+race.impacts+' | rolls '+(race.flips||0)+' | passes '+race.passes+' | boosts '+race.bursts+
     '\nPlayer wheel '+(-wheel.rotation.x/Math.PI/2).toFixed(2)+' rev'+
     (car?'\nAI '+car.id+' speed '+(car.speed*3.6).toFixed(1)+' | wheel '+last.toFixed(1)+' km/h':'');
 }

@@ -262,3 +262,40 @@ test('straight-only race: the pack uses free gaps across the road after 47 secon
  assert.ok(new Set(offsets.map(Math.round)).size>=5);
  assert.ok(offsets.filter(x=>Math.abs(x)<1.35).length>=3);
 });
+
+import {layoutTrack} from '../sprint-map.mjs';
+test('full sprint map fits every track, start, moving marker and finish',()=>{
+ for(const def of tracks){
+  const w=makeRace(def),{sample,points}=layoutTrack(w,768,448);
+  assert.ok(points.every(p=>p.x>=40&&p.x<=728&&p.y>100&&p.y<348));
+  assert.ok(Math.abs(sample(0).x-points[0].x)<.01);
+  assert.ok(Math.abs(sample(def.metres).x-points.at(-1).x)<.01);
+  assert.ok(sample(def.split).x>sample(0).x&&sample(def.split).x<sample(def.metres).x);
+ }
+});
+test('burst accelerates beyond top speed, tapers off, and stays out of practice',()=>{
+ const v={x:0,y:0,heading:0,speed:44,gear:1,steer:0};
+ const step=(s,racing,boost)=>integrateVehicle(s,{gas:1,racing,boost},VEHICLES[0],.05);
+ assert.equal(step(v,false,2).speed,44);
+ let b=v;
+ for(let i=0;i<30;i++)b=step(b,true,2.6-i*.05);
+ assert.equal(b.speed,58);
+ assert.ok(step(b,true,0).speed>57);
+});
+test('strong vehicle collision rolls and recovers once, ordinary bump does not',()=>{
+ for(const speed of [18,55]){
+  const w=makeRace(tracks[0]),r=new RaceClock(w),bot=r.rivals[0];
+  r.rivals=[bot];r.metres=40;
+  Object.assign(bot,{progress:44,speed:10,lane:2.2});
+  const car={...trackPose(w.route,40,2.2),speed,gear:1,steer:0};
+  r.update(.01,car,speed);
+  const hit=r.resolveContact(car,VEHICLES[0]);
+  assert.equal(r.rolling,speed>50);
+  if(r.rolling){
+    assert.ok(hit.reset&&!hit.barrier);
+    r.time+=.7;assert.ok(r.flip.lift>1);
+    assert.ok(!r.fire());r.resolveContact(hit,VEHICLES[0]);
+    assert.equal(r.penalty,3);r.time+=1;assert.equal(r.flip,null);
+  }
+ }
+});

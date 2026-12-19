@@ -815,7 +815,8 @@ function prepareCourseWorld(){
   traffic.pedestrianBlocked=(before,after)=>driver?.encounters?.blocksMovement(before,after)??false;
 }
 let raceCheck;
-if(new URLSearchParams(location.search).get('telemetry')==='1')
+const measuring=new URLSearchParams(location.search).get('telemetry')==='1';
+if(measuring)
   import('./race-check.mjs').then(m=>raceCheck=m.showRaceCheck);
 let race=null,chosenTrack=tracks[0],practiceCar=null;
 const raceText=(ko,en)=>LANG==='en'?en:ko;
@@ -836,8 +837,8 @@ const raceLevels=[
   ['입문','Rookie','여유로운 가속과 느린 코너 진입','Gentle starts and early braking'],
   ['초급','Casual','완만한 가속과 여유 있는 추월','Steady acceleration and room to pass'],
   ['보통','Standard','균형 잡힌 가속과 코너 공략','Balanced pace through bends and straights'],
-  ['고급','Advanced','빠른 재가속과 늦은 제동','Quick exits and later braking'],
-  ['전문가','Expert','강한 가속과 빠른 코너 통과','Hard acceleration and high corner speeds']
+  ['고급','Advanced','빠른 코너 탈출과 선두권 재추월','Fast exits and counterattacks'],
+  ['전문가','Expert','늦은 제동과 추격 부스트 · 최고 난이도','Late braking and pursuit boosts']
 ].map(([ko,en,d,e],i)=>({id:'race-'+i,stars:i+1,name:raceText(ko,en),description:raceText(d,e)}));
 const careerKey='kl-sprint-profile-1';
 let points=0,paint=0;
@@ -915,15 +916,15 @@ function finishRace(){
   const unlocked=prize.tier>paintTier();
   points=prize.total;
   if(unlocked)paint=prize.tier;
-  const persisted=saveCareer();
+  const persisted=measuring||saveCareer();
   const split=race.splitTime;
   const prior=splitBest(race.world.def);
-  if(Number.isFinite(split)&&(!prior||split<prior))try{
+  if(!measuring&&Number.isFinite(split)&&(!prior||split<prior))try{
     localStorage.setItem(splitKey(race.world.def),JSON.stringify({time:split}));
   }catch{}
   const record=!race.best||race.elapsed<race.best.time;
   let stored=false;
-  if(record)try{
+  if(record&&!measuring)try{
     localStorage.setItem(bestKey(race.world.def),JSON.stringify({time:race.elapsed,trace:race.trace}));
     stored=true;
   }catch{}
@@ -933,7 +934,7 @@ function finishRace(){
   const put=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;root.append(n);return n};
   put('small','APEX SPRINT   /   '+trackName(race.world.def));
   put('h1','#'+race.rank+' / 20');
-  put('p',raceText('결승 통과','Finish')+'   ·   '+clock(race.elapsed)+'   ·   '+(stored?raceText('개인 신기록!','Personal best!'):record?raceText('저장 불가','Not saved'):'PB '+clock(race.best.time)));
+  put('p',raceText('결승 통과','Finish')+'   ·   '+clock(race.elapsed)+'   ·   '+(measuring?'TEST':stored?raceText('개인 신기록!','Personal best!'):record?raceText('저장 불가','Not saved'):'PB '+clock(race.best.time)));
   put('small',raceText('추월 '+race.passes+'회 · 부스터 '+race.bursts+'회 · 최장 무충돌 ',race.passes+' passes · '+race.bursts+' boosts · Clean ')+Math.floor(race.longest)+' m · '+Math.round(race.topSpeed*3.6)+' km/h');
   const reward=put('div','+'+prize.earned+' XP   /   '+points+' XP   ·   '+(unlocked?
     raceText('도색·휠 해금 ','Paint & rims unlocked ')+['','ION BLUE','PLASMA','GOLD'][paint]:
@@ -945,7 +946,7 @@ function finishRace(){
   back.textContent=raceText('코스 선택','Tracks');back.onclick=()=>{const model=car;returnToTitle();showRaces(VEHICLES.find(v=>v.id===model.id))};
   retry.textContent=raceText('다시 달리기 →','Retry →');retry.className='primary';retry.onclick=()=>{car=racingSpec(car);startCourse(chosenTrack)};
   const world=put('button',raceText('1구간 세계 랭킹','Stage 1 rankings')+'  ·  '+clock(split));
-  world.className='world-record';
+  world.className='world-record';world.hidden=measuring;
   world.onclick=()=>openRaceRanking(race.world.def,Math.min(split,prior??Infinity));
   root.insertBefore(world,buttons);
   buttons.append(back,retry);retry.focus();
@@ -973,7 +974,7 @@ function raceHud(){
   turbo.classList.toggle('ready',race.charge>=50);
   turbo.querySelector('span').textContent=Math.floor(race.charge)+'%';
   turbo.querySelector('i').style.transform='scaleX('+race.charge/100+')';
-  const status=race.recovery>race.elapsed?'+3 s':race.boost>0?'BOOST':
+  const status=race.rolling?raceText("전복 +3초","ROLL +3 s"):race.recovery>race.elapsed?'+3 s':race.boost>0?'BOOST':
     race.emptyUntil>t?raceText('50% 필요','NEED 50%'):
     d>fork.start-100&&d<fork.end-95?raceText('↖ 안쪽 지름길','↖ SHORTCUT'):
     Math.abs(pinch-45-d)<78?raceText('차로 좁아짐','NARROW'):
@@ -2590,19 +2591,19 @@ function frameBody(t) {
           gas: parkingBrake || simulationTime < shiftHoldUntil ? 0 : gasLevel,
           brake: parkingBrake || simulationTime < shiftHoldUntil ? 1 : brakeLevel,
           creep: !parkingBrake && simulationTime >= shiftHoldUntil,
-          steer: steeringInput, racing:!!race,
+          steer: steeringInput, racing:!!race,boost:turboGas?race.boost:0,
         },
         car,
         dt,
       );
-      if(race?.countdown>0||race?.rollStart+.85>race?.time)Object.assign(state,previous,{speed:0,steer:0});
+      if(race?.countdown>0||race?.rolling)Object.assign(state,previous,{speed:0,steer:0});
       pos = { x: state.x, y: state.y };
       speed = trainingMode === "parking" ? Math.min(2.8, state.speed) : state.speed;
       heading = state.heading;
       steer = state.steer;
       if(race&&race.countdown===0){
-        if((gas||turboGas) && !brake && !parkingBrake && gear>0)
-          speed=Math.min(44,speed+dt*(race.boost>0?8:race.slipUntil>race.time?4.2:
+        if(gas&&!race.rolling&&!turboGas&&!brake&&!parkingBrake&&gear>0&&speed<44)
+          speed=Math.min(44,speed+dt*(race.slipUntil>race.time?4.2:
             race.draft*2.9+(speed<18?.88:0)));
         race.slip=state.slip;
         race.update(dt,pos,speed);
@@ -2761,9 +2762,9 @@ function frameBody(t) {
       tolls:tollSession?.gates||[],
       traffic:field,
       engine:sound.state,
-      raceStatus:race?{brake:brakeLevel,gas:gasLevel,slip:race.slip||0,rank:race.rank,time:clock(race.elapsed),boost:race.boost,
+      raceStatus:race?{track:race.world,along:race.along||0,rivals:race.rivals,charge:race.charge,brake:brakeLevel,gas:gasLevel,slip:race.slip||0,rank:race.rank,time:clock(race.elapsed),boost:race.boost,
         recovered:race.recovery>race.elapsed}:null,
-      roll:race?.rollStart+.85>race?.time?Math.PI*2*(race.time-race.rollStart)/.85:0,
+      flip:race?.flip,
       shake:race?.nextHit>race?.time?race.shake*Math.sin((race.nextHit-race.time)*56)*Math.min(1,(race.nextHit-race.time)*4):0,
       navInfo,
       navZoom,
@@ -2775,7 +2776,7 @@ function frameBody(t) {
       drawNavigation: drawMap,
     });
 
-    if(race&&!done&&driver&&raceCheck)raceCheck(race,driver,field,speed,readDrivingControls(keys).steer);
+    if(race&&!done&&driver&&raceCheck)raceCheck(race,driver,field,speed,readDrivingControls(keys).steer,{...pos,heading,steer});
     else if(raceCheck)raceCheck(null);
     for (const [id, side] of [
       ["#blink-left", -1],

@@ -1,3 +1,4 @@
+import {drawSprintMap} from './sprint-map.mjs';
 import {decorateRace} from './race-scene.mjs';
 import { WindshieldGuide } from "./ar-guidance.mjs";
 import { t } from "./i18n.mjs";
@@ -1144,18 +1145,8 @@ export class DriveRenderer {
     // the next junction visible instead of hiding it behind the turn banner.
     const mapScale=this.mapScale==null?targetScale:Math.min(targetScale,this.mapScale+(targetScale-this.mapScale)*.32);
     this.mapScale = mapScale;
-    drawNavigation(c, w, h, mapScale);
-    if(raceStatus){
-      c.fillStyle='#071b31';c.fillRect(0,0,w,h*.26);
-      c.fillStyle='#dcff65';c.font='bold '+h*.145+'px Arial';
-      c.textAlign='left';c.fillText('#'+raceStatus.rank+'/20',w*.04,h*.18);
-      c.textAlign='right';c.fillStyle='#fff';c.fillText(raceStatus.time,w*.96,h*.18);
-      if(raceStatus.boost>0||raceStatus.recovered){
-        c.fillStyle='#071b31';c.fillRect(0,h*.81,w,h*.19);
-        c.fillStyle='#50ecdf';c.font='bold '+h*.11+'px Arial';
-        c.fillText(raceStatus.recovered?'+3 s':'BOOST  '+raceStatus.boost.toFixed(1),w*.96,h*.95);
-      }
-    }else drawNavOverlay(c, w, h, navInfo);
+    if(raceStatus)drawSprintMap(c,w,h,raceStatus);
+    else {drawNavigation(c,w,h,mapScale);drawNavOverlay(c,w,h,navInfo)}
     this.nav.texture.needsUpdate = true;
     const m = this.meter.context,
       mw = this.meter.canvas.width,
@@ -1456,11 +1447,30 @@ export class DriveRenderer {
     }
     if(state.intro&&state.menuStep===2&&state.garageView==='interior')
       state={...state,intro:false,speed:0,gear:1,steer:0,parkingBrake:true};
+    if(state.flip){
+      // Rotate around the chassis centre, not the driver or the tyres.
+      const {angle,t,lift,offset}=state.flip;
+      const up=this.car.height*.5;
+      const ahead=new THREE.Vector3(Math.sin(state.heading),0,-Math.cos(state.heading));
+      const side=new THREE.Vector3(Math.cos(state.heading),0,Math.sin(state.heading));
+      const centre=this.local(state.position,.16+up+lift).addScaledVector(side,offset);
+      this.interior.visible=false;
+      this.externalCar.visible=true;
+      this.externalCar.rotation.set(0,-state.heading,angle,'YXZ');
+      this.externalCar.position.copy(centre).add(new THREE.Vector3(0,-up,0).applyQuaternion(this.externalCar.quaternion));
+      for(const m of this.overlayMirrors||[])m.label.hidden=true;
+      this.introCamera.clearViewOffset();
+      this.introCamera.position.copy(this.local(state.position,3.6)).addScaledVector(ahead,-9-t);
+      this.introCamera.lookAt(centre);
+      this.renderer.setRenderTarget(null);
+      this.renderer.render(this.scene,this.introCamera);
+      return;
+    }
     if (state.intro) {
       this.interior.visible = false;
       this.externalCar.visible = true;
       this.externalCar.position.copy(this.local(state.position));
-      this.externalCar.rotation.y = -state.heading;
+      this.externalCar.rotation.set(0,-state.heading,0,"YXZ");
       // Keep the menu camera above the road; a free orbit cuts through dense
       // city buildings and leaves a wall behind the course picker.
       const cameraHeading=state.cameraHeading??state.heading,
@@ -1536,7 +1546,7 @@ export class DriveRenderer {
       else this.camera.position.copy(eye);
       const boost=state.raceStatus?.boost||0;
       const rush=boost>0?Math.min(1,(2.6-boost)*5,boost*2.4):0;
-      this.camera.fov = verticalFov(view, this.camera.aspect)+rush*7+(sprint?Math.min(5,state.speed*.13):0);
+      this.camera.fov = verticalFov(view, this.camera.aspect)+rush*13+(sprint?Math.min(5,state.speed*.13):0);
     }
     this.camera.updateProjectionMatrix();
     this.updateDisplays({ ...state, navInfo: state.navInfo, drawNavigation: state.drawNavigation });

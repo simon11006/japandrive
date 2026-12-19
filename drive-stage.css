@@ -313,3 +313,10 @@ body.racing:not([data-drive-layout=desktop]) #turbo{bottom:calc(118px + env(safe
 
 #help.sprint-help .manual-tabs button:not([data-tab="sprint"]){display:none}
 #help:not(.sprint-help) .manual-tabs button[data-tab="sprint"]{display:none}
+
+body.racing.boosting #turbo{color:#021c29;background:#55faff;box-shadow:0 0 32px #00dfffaa}
+body.racing.boosting #race-place strong{color:#56ffff}
+@media(prefers-reduced-motion:no-preference){
+ body.racing.boosting::before{content:"";position:fixed;inset:-12%;pointer-events:none;z-index:9;background:repeating-conic-gradient(from 10deg at 50% 47%,transparent 0deg 6deg,#c9ffffa8 6.1deg,#00ccff33 6.2deg,transparent 6.4deg 11deg);mask-image:radial-gradient(ellipse,transparent 48%,#0009 73%,transparent 88%);animation:nitro-flow .38s linear infinite}
+ @keyframes nitro-flow{from{transform:scale(.88);opacity:.1}45%{opacity:1}to{transform:scale(1.24);opacity:.08}}
+}
