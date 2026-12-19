@@ -208,13 +208,14 @@ export class MenuStage {
   }
   render(renderer, car, time, width, height, view = {}) {
     this.prepareEnvironment(renderer);
-    if (this.carId !== car.id) {
+    if (this.carId !== car.id||this.finish!==car.finish) {
+      this.finish=car.finish;
       if (this.model) {
         this.scene.remove(this.model);
         disposeCarModel(this.model);
       }
       this.carId = car.id;
-      this.model = makeCarModel(car.id);
+      this.model = makeCarModel(car.id,car.finish);
       this.model.position.y = 0.01;
       this.scene.add(this.model);
       for(const wheel of this.model.userData.wheels){

@@ -113,12 +113,19 @@ export function integrateVehicle(state, input, car, dt) {
   const speed = Math.max(0, Math.min(cap, state.speed + longitudinal(state.speed, state.gear, input, car) * dt));
   const velocity = speed * state.gear;
   const yaw = (velocity / car.wheelbase) * Math.tan(steer);
-  const angle = state.heading + (yaw * dt) / 2;
+  // Controlled tyre slip: braking into a loaded corner rotates the chassis
+  // a little ahead of its path. Grip returns smoothly on exit.
+  const load=Math.min(1,Math.abs(yaw*velocity)/9.4);
+  const slide=input.racing&&velocity>11?Math.sign(yaw)*load**2*(.026+.105*(input.brake||0)):0;
+  const slip=input.racing?(state.slip||0)+(slide-(state.slip||0))*(1-Math.exp(-dt*7)):0;
+  const rotation=yaw*(1+Math.abs(slip)*.84);
+  const angle = state.heading + rotation*dt/2-slip;
   return {
     ...state,
     speed,
     steer,
-    heading: state.heading + yaw * dt,
+    ...(input.racing?{slip}:{}),
+    heading: state.heading + rotation * dt,
     x: state.x + Math.sin(angle) * velocity * dt,
     y: state.y - Math.cos(angle) * velocity * dt,
   };

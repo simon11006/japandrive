@@ -1,9 +1,10 @@
 import {sceneryAsset} from './race-forest.mjs';
 import * as T from './vendor/three.module.js';
-import {trackPose} from './race.mjs';
+import {trackPose,shoulder} from './race.mjs';
 
 // Keep the road, the mirrors and the reverse camera in the same 3D world.
-export function decorateRace(view,{route,def,bends,pads}){
+export function decorateRace(view,world){
+  const {route,def,bends,pads,fork,pinch}=world;
   const extent=route.map(p=>p.x);
   // No hill can reach the road even across hairpins or after rotation.
   const clearX=[Math.min(...extent)-def.width/2-45,Math.max(...extent)+def.width/2+45];
@@ -38,16 +39,34 @@ export function decorateRace(view,{route,def,bends,pads}){
     geo.setAttribute('position',new T.Float32BufferAttribute(coast,3));geo.computeVertexNormals();
     group.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:'#0b9bb6',roughness:.23,side:T.DoubleSide,bumpMap:view.ripples,bumpScale:.075})));
   }
+  // The inner fork is a shorter racing line with a striped, traversable gore.
+  const curb=s=>edge+shoulder(world,s);
+  const lane=[];
+  for(let s=fork.start;s<fork.end;s+=2){
+    const row=d=>[at(d,-edge+.65),at(d,-curb(d)-.45)].map(p=>view.local(p,.172).toArray());
+    const [a,b]=row(s),[c,d]=row(s+2);
+    lane.push(...a,...b,...c,...b,...d,...c);
+    if(shoulder(world,s)>3.5){
+      place('glow',at(s,-edge),.236,.58,.034,1.55,'#ffbc45',0);
+      place('glow',at(s,-curb(s)+.36),.236,.15,.034,2.2,'#40f8cd');
+    }
+  }
+  const bypass=new T.BufferGeometry();
+  bypass.setAttribute('position',new T.Float32BufferAttribute(lane,3));
+  const asphalt=new T.Mesh(bypass,new T.MeshBasicMaterial({color:'#454d58',side:T.DoubleSide}));
+  asphalt.name='inside-fork';group.add(asphalt);
   for(let s=-50;s<def.metres-24;s+=10){
     for(const side of [-1,1]){
-      const p=at(s+5,(edge+.55)*side);
-      const a=at(s,(edge+.55)*side),b=at(s+10,(edge+.55)*side);
+      const wall=d=>at(d,side*((side<0?curb(d):edge)+.55));
+      const a=wall(s),b=wall(s+10),p=wall(s+5);
+      p.heading=Math.atan2(b.x-a.x,a.y-b.y);
+      if(side<0&&Math.abs(s-pinch)<60)place('glow',p,1.28,.35,.72,.35,'#ff8426');
       p.grade=Math.atan2(view.elevation(b)-view.elevation(a),10);
       place('box',p,.52,.24,.77,11,night?'#334166':'#bbc5c6');
       place('glow',p,.94,.26,.09,10.8,night?(side<0?'#69e5ff':'#ff59a1'):s%20?'#f45329':'#f7f9ec');
       if(night){
         if(s%30===0){
-          const tower=at(s,side*(25+random()*8)),height=32+random()*100;
+          const tower=at(s,side*(25+Math.max(0,shoulder(world,s))+random()*8)),height=32+random()*100;
           place('box',tower,height/2,20,height,23,'#253556');
           for(let j=3;j<height;j+=4){
             place('glow',at(s,side*(Math.abs((tower.x-at(s,0).x)/Math.cos(tower.heading))-10.1)),j,.16,.84,19,random()<.28?'#ffd192':random()<.4?'#69a7dd':'#334e7c');
@@ -65,7 +84,7 @@ export function decorateRace(view,{route,def,bends,pads}){
         }
       }else{
         for(let k=0;k<(sea?1:6);k++){
-          const tree=at(s+random()*10,side*(edge+4+random()*(sea?8:46)));
+          const tree=at(s+random()*10,side*(edge+(side<0?Math.max(0,shoulder(world,s+5)):0)+4+random()*(sea?8:46)));
           tree.heading=random()*Math.PI;
           const h=sea?6+random()*6:6+random()*13;
           const trunk=sea?h:h*.86;
@@ -83,7 +102,7 @@ export function decorateRace(view,{route,def,bends,pads}){
           }
         }
         for(let k=0;k<6;k++){
-          const p=at(s+random()*10,side*(edge+1.9+random()*9));
+          const p=at(s+random()*10,side*(edge+(side<0?Math.max(0,shoulder(world,s+5)):0)+1.9+random()*9));
           p.heading=random()*Math.PI;
           const w=1.5+random()*2.4;
           place('brush',p,-.16,w,.7+random()*1.9,w,random()<.5?'#afbba9':'#f7ebbf');
@@ -93,7 +112,7 @@ export function decorateRace(view,{route,def,bends,pads}){
     }
   }
   for(let s=250;s<def.metres-100;s+=250){
-    for(const side of [-1,1])place('box',at(s,(edge+.5)*side),4,.35,8,.35,'#405266');
+    for(const side of [-1,1])place('box',at(s,((side<0?curb(s):edge)+.5)*side),4,.35,8,.35,'#405266');
     place('glow',at(s,0),8,def.width+1,.35,.4,def.accent);
   }
   // Landmark structures break up the skyline and mark the faster sections.

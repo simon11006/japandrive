@@ -265,3 +265,51 @@ body.racing.boosting::after{content:'';position:fixed;inset:0;z-index:10;pointer
 #race-place small{display:block;text-align:center;font:800 12px/1.3 system-ui;letter-spacing:.045em;transform:skew(9deg);color:#eefaff}
 #race-place i{position:absolute;bottom:0;left:0;width:100%;height:3px;background:#58ebff;transform-origin:left}
 #race-check{position:fixed;left:1%;top:9%;z-index:40;background:#061224ec;color:#fff;font:12px/1.5 monospace;padding:8px;white-space:pre;pointer-events:none}
+
+/* SPRINT timing strip, kept clear of the windshield and pedal hit areas. */
+body.racing #race-place:not([hidden]){
+ display:grid;grid-template-columns:1fr 1.25fr 1fr;align-items:center;gap:6px;
+ width:min(400px,90vw);padding:5px 16px 6px;text-align:center;
+ background:linear-gradient(110deg,#08182df0,#132d43f5 52%,#08182df0);
+ font:italic 800 13px/1.2 system-ui;font-variant-numeric:tabular-nums;
+}
+#race-place .split{display:grid;text-align:left;gap:3px;transform:skewX(9deg)}
+#race-place .split:last-of-type{text-align:right}
+#race-place em{font-style:normal;color:#92ebff}
+body.racing :is(#drive-toolbar,#key-deck,.touch-tools [data-action^=blink],.touch-tools [data-action=brake],.touch-tools [data-action=nav]){display:none!important}
+body.racing header :is(.lang-switch,.badge){display:none!important}
+body.racing.driving:is([data-drive-layout=landscape],[data-drive-layout=portrait]) .touch-tools{
+ display:flex;justify-content:center;position:fixed;top:auto;left:50%;right:auto;transform:translateX(-50%);width:auto;bottom:calc(18px + env(safe-area-inset-bottom))
+}
+body.racing.driving:is([data-drive-layout=landscape],[data-drive-layout=portrait]) .touch-tools [data-action=pause]{
+ position:static;width:58px;min-height:44px
+}
+@media(max-width:1120px){body.racing header #view-open{display:none!important}}
+@media(max-width:730px) and (orientation:landscape){body.racing header #help-open{display:none!important}}
+#turbo:not([hidden]){
+ position:fixed;z-index:25;bottom:calc(28px + env(safe-area-inset-bottom));right:4vw;
+ padding:12px 15px 15px;background:#0b182bea;color:#a2acbc;overflow:hidden;isolation:isolate;
+ font:italic 800 14px/1.2 system-ui;transform:skew(-8deg);touch-action:none;
+ border:0;border-radius:4px;min-width:116px;
+}
+#turbo i{background:#45bfd9;position:absolute;bottom:0;left:0;height:5px;width:100%;transform-origin:left}
+#turbo.ready{color:#091a28;background:#d8ff61}
+#turbo.ready i{background:#088fa7}
+#turbo:active{filter:brightness(.84)}
+body[data-drive-layout=desktop] #turbo:before{content:'SPACE   ';font:700 12px monospace;white-space:pre}
+body.racing:not([data-drive-layout=desktop]) #turbo{bottom:calc(118px + env(safe-area-inset-bottom));right:calc(14px + env(safe-area-inset-right))}
+#result .prize{font-weight:800;color:#7de6ff;margin:8px 0}
+@media(orientation:portrait){
+ body.racing #race-place:not([hidden]){top:calc(55px + env(safe-area-inset-top));font-size:12px}
+ body.racing.driving[data-drive-layout=portrait] .touch-tools{bottom:calc(108px + env(safe-area-inset-bottom))}
+}
+@media(orientation:landscape) and (max-height:600px){
+ body.racing #race-place:not([hidden]){width:min(320px,49vw);left:40%;font-size:11px;gap:3px;padding:4px 10px}
+ body.racing #race-place strong{font-size:25px}
+ body.racing #race-place small{font-size:10px}
+ body.racing.driving[data-drive-layout=landscape] .touch-tools{bottom:calc(10px + env(safe-area-inset-bottom))}
+ body.racing:not([data-drive-layout=desktop]) #turbo{bottom:calc(36px + var(--drive-pad,60px) + env(safe-area-inset-bottom));min-width:98px;padding:10px 8px 13px;font-size:12px}
+}
+
+#help.sprint-help .manual-tabs button:not([data-tab="sprint"]){display:none}
+#help:not(.sprint-help) .manual-tabs button[data-tab="sprint"]{display:none}

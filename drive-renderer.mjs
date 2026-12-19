@@ -938,7 +938,7 @@ export class DriveRenderer {
     this.paintGround(this.signalGroup,crossings,'#f8f5e6',.21);
   }
   setCar(car) {
-    if (this.lastCar === car.id) return;
+    if (this.lastCar === car.id&&this.car?.finish===car.finish) return;
     this.lastCar = car.id;
     this.car = car;
     disposeGroup(this.interior,this.shared);
@@ -972,7 +972,7 @@ export class DriveRenderer {
     this.scene.remove(this.externalCar);
     disposeCarModel(this.externalCar);
     // Your own car, seen on the title screen and in the door mirrors.
-    this.externalCar = makeCarModel(car.id);
+    this.externalCar = makeCarModel(car.id,car.finish);
     this.scene.add(this.externalCar);
   }
   setRoadRules(records, roads, focus = this.base) {
@@ -1499,7 +1499,9 @@ export class DriveRenderer {
       pose.height + 0.125,
       state.position.y - this.base.y,
     );
-    this.rig.rotation.set(pose.pitch, -state.heading, pose.roll+(state.roll||0)+(state.shake||0), "YXZ");
+    const sprint=state.raceStatus;
+    const pitch=sprint&&state.speed>1?sprint.gas*.009-sprint.brake*.024:0;
+    this.rig.rotation.set(pose.pitch+pitch, -state.heading, pose.roll+(sprint?.slip||0)*.28+(state.roll||0)+(state.shake||0), "YXZ");
     this.sun.target.position.copy(this.rig.position);
     this.sun.position.copy(this.rig.position).addScaledVector(SUN_DIRECTION, 220);
     this.sky.position.copy(this.rig.position);
@@ -1533,7 +1535,7 @@ export class DriveRenderer {
       else this.camera.position.copy(eye);
       const boost=state.raceStatus?.boost||0;
       const rush=boost>0?Math.min(1,(2.6-boost)*5,boost*2.4):0;
-      this.camera.fov = verticalFov(view, this.camera.aspect)+rush*7;
+      this.camera.fov = verticalFov(view, this.camera.aspect)+rush*7+(sprint?Math.min(5,state.speed*.13):0);
     }
     this.camera.updateProjectionMatrix();
     this.updateDisplays({ ...state, navInfo: state.navInfo, drawNavigation: state.drawNavigation });

@@ -110,7 +110,7 @@ export function createRoom(root,state,actions){
      const mins=Math.floor(course.seconds/60),seconds=course.seconds%60;
      const eta=tr('약 '+mins+'분'+(seconds?' '+seconds+'초':''),'≈ '+mins+'m'+(seconds?' '+seconds+'s':''));
      stats=[(course.metres/1000).toFixed(1)+' km',eta,tr('20대 출전','20 racers')];
-     note=tr('앞차를 따라가다 옆으로 빠져 가속 · 청록색 부스트 · 이탈 +3초','Draft, pull out to pass · Cyan boosts · +3s off track');
+     note=tr('추월·코너·청록 패드로 충전 · 50%마다 SPACE / BOOST','Pass, corner or hit cyan pads · SPACE / BOOST at 50%');
    }else if(step===1){
      const country=COUNTRIES[course.country];
      category=(en?country.english:country.name)+'  ·  '+t(course.region.split(' · ')[0]);
@@ -175,6 +175,13 @@ export function createRoom(root,state,actions){
        spin.setAttribute('aria-label',tr('차량 45도 회전','Rotate car 45 degrees'));
        spin.innerHTML=icon('rotate')+' 360°';
        switcher.append(spin);
+       if(sprint){
+         const {tier,paint}=state();
+         const color=option(tier?['STOCK','ION BLUE','PLASMA','GOLD'][paint]+' ↻':tr('완주 시 도색·휠 해금','Finish for paint & rims'),false,actions.paint);
+         color.disabled=!tier;
+         color.removeAttribute('aria-pressed');
+         switcher.append(color);
+       }
      }
    }else if(course.theme==='expressway'){
      switcher.replaceChildren(...[...document.querySelectorAll('[name=toll-mode]')].map(b=>option(b.value==='etc'?'ETC':tr('일반 요금소','Manual toll'),b.checked,()=>{b.checked=true;render()})));

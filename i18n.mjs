@@ -628,6 +628,12 @@ const EN = {
   "4세대형 · 2WD · 15인치 기준": "4th gen · 2WD · 15-inch wheels",
   "4세대형 · 브라운 실내 · 18인치 기준": "4th gen · brown interior · 18-inch wheels",
   // manual
+  "20대가 결승 순위를 겨룹니다. 카운트다운 후 ↑로 가속하고 ↓로 제동하세요. ← → 키를 길게 누르면 더 꺾입니다.": "Race 19 rivals to the finish. After the countdown use ↑ to accelerate and ↓ to brake. Hold ← or → to steer further.",
+  "앞차 뒤에서 달리거나 추월하고, 충돌 없이 코너를 돌거나 청록색 패드를 지나면 충전됩니다.": "Draft, overtake, clear corners without contact or hit cyan pads to build charge.",
+  "50%마다 SPACE 또는 BOOST로 2.6초간 가속합니다. 충돌하면 부스터가 꺼집니다.": "Press SPACE or tap BOOST to spend 50% for 2.6 seconds of acceleration. Impacts cancel boost.",
+  "왼쪽 지름길과 좁은 구간에 주의하세요. 오른쪽 두 차로에는 맞은편 차량이 옵니다. 도로 이탈 시 3초가 추가됩니다.": "Watch for the inside shortcut and narrowing road. The two right lanes carry oncoming traffic. Leaving the track adds three seconds.",
+  "세계 랭킹은 1구간 기록을 사용합니다. 완주 시 순위와 추월, 무충돌 보너스로 XP를 얻고 도색과 휠 색상을 해금합니다.": "Stage 1 counts for the world ranking. Finish to earn XP for position, passing and clean driving. Unlock paint and rim colors.",
+  "운전 연습에서는 제동, 레이싱에서는 부스터": "Brake in practice, boost in racing",
   "가속. 누르는 시간만큼 페달이 깊어집니다.": "Accelerate. The longer you hold, the deeper the pedal.",
   "브레이크. 짧게 누르면 약하게, 길게 누르면 강하게.": "Brake. A tap is gentle, holding brakes harder.",
   "핸들. 누르는 동안 천천히 돌아갑니다.": "Steering. The wheel turns gradually while held.",

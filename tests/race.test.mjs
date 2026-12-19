@@ -68,9 +68,10 @@ test('rivals accelerate, overtake and finish independently',()=>{
 });
 test('jumping to finish cannot win and boosts require correct lane',()=>{
  const world=makeRace(tracks[0]),race=new RaceClock(world);
+ race.rivals=[];
  race.update(.1,world.route.at(-1));assert.equal(race.finished,false);
  for(let d=0;d<=80;d+=5)race.update(.25,trackPose(world.route,d,2.8));
- assert.equal(race.padsHit,1);assert.ok(race.boost>0);
+ assert.equal(race.padsHit,1);assert.equal(race.boost,0);assert.equal(race.charge,85);assert.ok(race.fire());assert.equal(race.charge,35);assert.ok(!race.fire());
  const miss=new RaceClock(world);
  for(let d=0;d<=80;d+=5)miss.update(.25,trackPose(world.route,d,-2.8));
  assert.equal(miss.padsHit,0);
@@ -194,4 +195,43 @@ test('default pack returns from overtakes and runs about five minutes',()=>{
    const median=r.rivals.map(b=>b.finish).sort((a,b)=>a-b)[9];
    assert.ok(median>260&&median<340,def.id+' '+median);
  }
+});
+
+import {rewards,shoulder} from '../race.mjs';
+test('manual bursts, corner credit and cosmetic progression are isolated per run',()=>{
+ const w=makeRace(tracks[0]),r=new RaceClock(w);
+ assert.equal(new Set(r.rivals.map(b=>b.style.name)).size,5);
+ r.countdown=2;assert.equal(r.fire(),false);
+ r.countdown=0;assert.ok(r.fire());assert.equal(r.charge,0);
+ r.rivals=[];
+ for(let d=0;d<=270;d+=5)r.update(.25,trackPose(w.route,d,-2.2),20);
+ assert.equal(r.cleanBends,1);assert.equal(r.charge,14);assert.ok(!r.fire());
+ r.earn(90);assert.ok(r.fire());r.reportImpact();assert.equal(r.boost,0);
+ assert.equal(r.impacts,1);assert.equal(r.longest,270);
+ const win={rank:1,passes:19,impacts:0};
+ const prize=rewards(0,win);assert.equal(prize.tier,1);
+ assert.equal(rewards(prize.total,win).tier,2);
+ assert.equal(rewards(350,win).tier,3);
+ assert.ok(prize.earned>rewards(0,{...win,impacts:1}).earned);
+});
+test('inside line is shorter, drivable and rejoins the track on each course',()=>{
+ for(const def of tracks){
+  const w=makeRace(def),r=new RaceClock(w),{start,end}=w.fork;
+  r.rivals=[];let last,length=0;
+  for(let d=start;d<=end;d++){
+    const current=trackPose(w.route,d,-2.2-shoulder(w,d));
+    r.update(.05,current,20);
+    assert.ok(!r.offRoad);
+    assert.ok(!r.resolveContact({...current,speed:20,gear:1},VEHICLES[3]).barrier);
+    if(last)length+=Math.hypot(current.x-last.x,current.y-last.y);
+    last=current;
+  }
+  assert.ok(length<end-start-3);
+  assert.ok(shoulder(w,w.pinch)<0);
+ }
+});
+test('braking into a loaded corner adds slip only in sprint',()=>{
+ const state={x:0,y:0,speed:23,gear:1,heading:0,steer:.05};
+ const run=racing=>integrateVehicle(state,{racing,steer:1,brake:1},VEHICLES[0],.05);
+ assert.ok(run(true).slip>0);assert.equal(run(false).slip,undefined);
 });

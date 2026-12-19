@@ -385,14 +385,14 @@ function makeWheel(p, m, id, faceSide) {
       g,
       "machined-rim-lip",
       new T.TorusGeometry(p.rim * 0.96, 0.009, 6, 48),
-      m.chrome,
+      m.alloy||m.chrome,
     );
     ring.rotation.y = Math.PI / 2;
     ring.position.x = face + s * 0.009;
     const n = ({alphard:12,prius:7,i30:6,trail:8})[id],
       spokes = new T.InstancedMesh(
         roundBox(0.018, p.rim * 0.78, id === "alphard" ? 0.021 : id==="prius"?.065:.032, 0.006),
-        m.chrome,
+        m.alloy||m.chrome,
         n,
       ),
       dummy = new T.Object3D();
@@ -988,6 +988,10 @@ export function makeCarModel(id = "prius", paint) {
     axles = [frontZ,frontZ+car.wheelbase];
   group.name = `${id}-exterior`;
   group.userData.body = m.paint;
+  if(paint){
+    m.alloy=m.chrome.clone();
+    m.alloy.color.set(paint).lerp(new T.Color('#fafafa'),.23);
+  }
   group.userData.mirrors = [];
   group.userData.wheels = [];
   const belt = (z) => sample(p.body, z, 2),

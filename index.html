@@ -17,7 +17,7 @@
     <link rel="stylesheet" href="menu-ui.css" />
     <link rel="stylesheet" href="menu-actions.css" />
     <link rel="stylesheet" href="result-compact.css" />
-    <link rel="stylesheet" href="drive-stage.css?v=25" />
+    <link rel="stylesheet" href="drive-stage.css?v=30" />
     <link rel="stylesheet" href="drive-room.css?v=27" />
   </head>
   <body>
@@ -28,7 +28,7 @@
     <header>
       <a class="brand" href="./">KL <span>KEEP LEFT</span></a>
       <div class="header-right">
-        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.29</span><button id="fullscreen" data-fullscreen>전체 화면</button
+        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.30</span><button id="fullscreen" data-fullscreen>전체 화면</button
         ><button id="view-open">시야 설정</button><button id="help-open">설명서 <kbd>H</kbd></button><button id="menu" hidden>코스 변경</button>
       </div>
     </header>
@@ -60,7 +60,7 @@
           <div class="load-bar" aria-hidden="true"><i></i></div>
         </div>
         <span class="title-keys"><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 결정 <kbd>Esc</kbd> 뒤로</span>
-        <span class="title-version">TEST 0.29</span>
+        <span class="title-version">TEST 0.30</span>
       </footer>
     </section>
     <main id="drive-room" aria-label="드라이브 준비" hidden></main>
@@ -244,7 +244,12 @@
         W / ↑ 가속 · S / ↓ 제동 · A D / ← → 조향 · Z / X 방향지시등<br />C 전·후진 전환 · V 파킹 · Q / E 미러 · F 후방 · P 일시정지 · M 지도
       </div>
     </footer>
-    <div id="race-place" hidden><strong></strong><span> / 20</span><small></small><i></i></div>
+    <div id="race-place" hidden>
+      <div class="split"><b></b><em></em></div>
+      <div><strong></strong><span> / 20</span><small></small></div>
+      <div class="split"><b></b><em></em></div><i></i>
+    </div>
+    <button id="turbo" hidden><b>BOOST</b> <span></span><i></i></button>
     <div id="race-call" hidden></div>
     <div id="result" hidden></div>
     <a class="attribution" href="https://github.com/simon11006/japandrive/blob/main/WORLD-SCENERY.md" target="_blank" rel="noopener"
@@ -255,14 +260,25 @@
         <small>설명서 · MANUAL</small>
         <h2>KEEP LEFT 설명서</h2>
         <nav class="manual-tabs">
-          <button data-tab="keys" class="active">조작키</button><button data-tab="start">출발과 주차</button
+          <button data-tab="sprint">SPRINT</button><button data-tab="keys" class="active">조작키</button><button data-tab="start">출발과 주차</button
           ><button data-tab="rules">도로 규칙</button><button data-tab="score">운전 점수</button
           ><button data-tab="trouble">문제 해결</button>
         </nav>
+        <section data-tab="sprint" hidden>
+          <h3>APEX SPRINT</h3>
+          <ul class="manual-list">
+            <li>20대가 결승 순위를 겨룹니다. 카운트다운 후 ↑로 가속하고 ↓로 제동하세요. ← → 키를 길게 누르면 더 꺾입니다.</li>
+            <li>앞차 뒤에서 달리거나 추월하고, 충돌 없이 코너를 돌거나 청록색 패드를 지나면 충전됩니다.</li>
+            <li>50%마다 SPACE 또는 BOOST로 2.6초간 가속합니다. 충돌하면 부스터가 꺼집니다.</li>
+            <li>왼쪽 지름길과 좁은 구간에 주의하세요. 오른쪽 두 차로에는 맞은편 차량이 옵니다. 도로 이탈 시 3초가 추가됩니다.</li>
+            <li>세계 랭킹은 1구간 기록을 사용합니다. 완주 시 순위와 추월, 무충돌 보너스로 XP를 얻고 도색과 휠 색상을 해금합니다.</li>
+          </ul>
+        </section>
         <section data-tab="keys">
           <table class="key-table">
             <tr><td><kbd>↑</kbd> <kbd>W</kbd></td><td>가속. 누르는 시간만큼 페달이 깊어집니다.</td></tr>
-            <tr><td><kbd>↓</kbd> <kbd>S</kbd> <kbd>Space</kbd></td><td>브레이크. 짧게 누르면 약하게, 길게 누르면 강하게.</td></tr>
+            <tr><td><kbd>↓</kbd> <kbd>S</kbd></td><td>브레이크. 짧게 누르면 약하게, 길게 누르면 강하게.</td></tr>
+            <tr><td><kbd>Space</kbd></td><td>운전 연습에서는 제동, 레이싱에서는 부스터</td></tr>
             <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>A</kbd> <kbd>D</kbd></td><td>핸들. 누르는 동안 천천히 돌아갑니다.</td></tr>
             <tr><td><kbd>Z</kbd> / <kbd>X</kbd></td><td>왼쪽 / 오른쪽 방향지시등. <b>같은 키를 다시 누르면 꺼집니다.</b> 회전한 뒤 핸들을 풀면 자동으로 꺼집니다.</td></tr>
             <tr><td><kbd>V</kbd></td><td>파킹 · 주차 브레이크 걸기·풀기 (해제할 때는 제동 유지)</td></tr>
