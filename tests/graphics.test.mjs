@@ -14,12 +14,16 @@ for(const kind of Object.keys(fleet))test(kind+' has finite geometry, grounded t
  let min=Infinity;
  for(const m of car.children){
   for(const attr of Object.values(m.geometry.attributes))assert.ok(attr.array.every(Number.isFinite));
-  m.geometry.computeBoundingBox();min=Math.min(min,m.geometry.boundingBox.min.y);
+  m.geometry.computeBoundingBox();min=Math.min(min,m.position.y+m.geometry.boundingBox.min.y);
  }
  assert.ok(Math.abs(min)<.002);
  const brake=car.children.find(m=>car.userData.lamps.includes(m.material));
  assert.ok(brake.geometry.boundingBox.max.z>=fleet[kind][0]/2);
- assert.ok(car.children.length<=5);
+ const axles=car.children.filter(m=>m.userData.rollingRadius);
+ assert.equal(axles.length,2);
+ assert.equal(axles[0].geometry,axles[1].geometry);
+ assert.ok(axles[0].position.z<0&&axles[1].position.z>0);
+ assert.ok(car.children.length<=7);
 });
 test('quality persists including zero, older saves default to standard',()=>{
  for(const quality of [0,1,2])assert.equal(viewSettings(JSON.parse(JSON.stringify(viewSettings({quality})))).quality,quality);
@@ -40,4 +44,39 @@ test('parked cars leave the target, neighbouring cars and approach clear',async(
   }
  }
  assert.ok(count>20);
+});
+
+import {DriveRenderer} from '../drive-renderer.mjs';
+import {WheelTravel} from '../wheel-travel.mjs';
+import {makeCarModel} from '../car-model.mjs';
+import * as T from '../vendor/three.module.js';
+
+test('wheel transforms roll with signed travel and stay fixed on parked cars and during pauses',()=>{
+ const renderer=Object.assign(Object.create(DriveRenderer.prototype),{
+   travel:new WheelTravel(),trafficBatches:new Map(),trafficGroup:new T.Group(),
+   signalHeads:[],contact:null,base:{x:0,y:0},elevation:()=>0,externalCar:makeCarModel('trail')
+ });
+ const car={model:'truck',color:'#ffffff',length:4.9,width:1.85,x:0,heading:0};
+ const frame=(time,d)=>{
+   renderer.syncWheels({time,position:{x:0,y:-d},heading:0,steer:.07});
+   renderer.syncTraffic([{...car,id:1,y:-d},{...car,id:2,y:d,heading:Math.PI},
+     {...car,id:3,y:0,parked:true},{...car,id:4,y:-2*d}],time);
+ };
+ const check=distance=>{
+   const parts=renderer.trafficBatches.get('truck').filter(p=>p.radius);
+   assert.equal(parts.length,2);
+   for(const p of parts)for(const [i,travel] of [distance,distance,0,2*distance].entries()){
+     const matrix=new T.Matrix4();p.mesh.getMatrixAt(i,matrix);
+     assert.ok(Math.abs(matrix.elements[5]-Math.cos(travel/p.radius))<1e-5);
+     assert.ok(Math.abs(matrix.elements[9]-Math.sin(travel/p.radius))<1e-5);
+   }
+   for(const wheel of renderer.externalCar.userData.wheels){
+     assert.ok(Math.abs(wheel.rotation.x+distance/wheel.position.y)<1e-6);
+     assert.equal(wheel.rotation.y,wheel.position.z<0?-.07:0);
+   }
+ };
+ frame(0,0);frame(.05,.31);check(.31);
+ frame(.1,.31);check(.31);
+ frame(.15,.14);check(.14);
+ frame(.2,100);check(.14);
 });

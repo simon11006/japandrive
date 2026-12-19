@@ -215,6 +215,7 @@ export function renderRatio(level,w,h,dpr){
   return Math.min(ratio,Math.sqrt(pixels/Math.max(1,w*h)),4096/Math.max(1,w,h));
 }
 
+import {WheelTravel} from './wheel-travel.mjs';
 import {makeTrafficCar,fleet} from './traffic-model.mjs';
 export {makeTrafficCar};
 import {parkingNeighbours} from './parking-detail.mjs';
@@ -316,6 +317,7 @@ export class DriveRenderer {
     this.scene.add(this.externalCar);
     this.base = { x: 0, y: 0 };
     this.elevation = () => 0;
+    this.travel=new WheelTravel();
     this.trafficBatches = new Map();this.contact=contactMap();
     this.signalHeads = [];
     this.mirrors = [];
@@ -423,6 +425,7 @@ export class DriveRenderer {
     return new THREE.Vector3(p.x - this.base.x, this.elevation(p) + y, p.y - this.base.y);
   }
   setup({ base, roads, features, coast, elevation, signals, bays, car, projection, course }) {
+    this.travel.clear();
     this.sky.visible=true;this.scene.background.copy(HAZE);
     this.sun.intensity=3.1;this.scene.environmentIntensity=.55;
     if(this.course?.country!==course?.country||!!this.course?.race!==!!course?.race){
@@ -1254,6 +1257,13 @@ export class DriveRenderer {
     arrows();
     this.meter.texture.needsUpdate = true;
   }
+  syncWheels(state) {
+    this.travel.beginFrame();
+    const driven=this.travel.sample('player',{...state.position,heading:state.heading},state.time);
+    for(const wheel of this.externalCar.userData.wheels||[]){
+      wheel.rotation.set(-driven/wheel.position.y,wheel.position.z<0?-(state.steer||0):0,0,'YXZ');
+    }
+  }
   syncTraffic(cars, time) {
     // Batch each shared body part so dense traffic also works on small screens.
     const matrix = new THREE.Matrix4(),
@@ -1285,6 +1295,7 @@ export class DriveRenderer {
           parts.push({
             mesh,
             local: part.matrixWorld.clone(),
+            radius: part.userData.rollingRadius,
             indicator: part.material === template.userData.indicator,
             paint: part.material === template.userData.body,
             brake,
@@ -1292,6 +1303,8 @@ export class DriveRenderer {
         });
         this.trafficBatches.set(kind, parts);
       }
+      const travel=group.map(car=>car.parked?0:this.travel.sample(car.id,car,time));
+      const spin=new THREE.Matrix4();
       const poses = group.map((car) =>
         surfacePose(this.elevation, car, car.heading, car.length * 0.65, car.width * 0.85),
       );
@@ -1304,6 +1317,7 @@ export class DriveRenderer {
             position = new THREE.Vector3(car.x - this.base.x, pose.height + (car.parked?.14:.12), car.y - this.base.y);
           rotation.setFromEuler(new THREE.Euler(pose.pitch, -car.heading, pose.roll, "YXZ"));
           matrix.compose(position, rotation, scale).multiply(part.local);
+          if(part.radius)matrix.multiply(spin.makeRotationX(-travel[i]/part.radius));
           if(part.indicator){
             matrix.multiply(new THREE.Matrix4().makeTranslation(car.indicator*fleet[kind][1]*.36,0,0));
             part.mesh.setMatrixAt(part.mesh.count++,matrix);
@@ -1430,6 +1444,7 @@ export class DriveRenderer {
     }
     if (this.surface) this.setTerrain(state.position);
     if (state.tolls) updateTollObjects(this,state.tolls);
+    this.syncWheels(state);
     this.syncTraffic([...(state.traffic||[]),...(this.parkedCars||[])], state.time);
     this.peopleModels?.update(this.encounters?[...this.encounters.people,...this.encounters.officers,...this.encounters.strollers]:[],this,state.time,state.position);
     if(state.intro&&(state.menuStep===0||(state.menuStep===2&&state.garageView!=='interior'))){

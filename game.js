@@ -2718,8 +2718,8 @@ function frameBody(t) {
       navInfo:previewNav,drawNavigation:(ctx,w,h,scale)=>drawMap(ctx,w,h,scale,{
         pos:pose,heading:pose.heading,route,visibleRoads:showcase.world.roads,visibleFeatures:[],parkingGoal:null,navInfo:previewNav
       }),
-      speed:19,gear:1,steer:0,dt,time:showcase.t,traffic:[13,23,32,50].map((delta,i)=>({
-        ...trackPose(route,s+delta+3*Math.sin(showcase.t*.5+i),i%2?2.2:-2.2),
+      speed:19,gear:1,steer:0,dt,time:showcase.t,traffic:[18,21,41,46].map((delta,i)=>({
+        ...trackPose(route,s+delta+10*Math.sin(showcase.t*.46+(i%2?2.6:0)+Math.floor(i/2)*.55),i%2?2.2:-2.2),
         id:i,...trafficBody([0,1,7,6][i],true),color:['#ff7347','#3fe8ec','#eee','#fcc543'][i]})).concat(opposingTraffic(showcase.world,s,showcase.t))});
   } else if (driver && features.length) {
     sound.update(dt, { running: false });

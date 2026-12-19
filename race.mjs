@@ -91,10 +91,16 @@ export class RaceClock{
     this.paceFactor=[.95,1.19,1.51,1.83,2.13][stars-1];
     this.cornerFactor=[.77,.88,1,1.075,1.15][stars-1];
     this.world=world;this.time=0;this.penalty=0;this.metres=0;this.checkpoint=0;
-    // Two staggered files, with faster challengers starting further back.
-    this.rivals=Array.from({length:19},(_,i)=>({id:i,color:colors[i%colors.length],...trafficBody(i,true),
-      pace:world.def.metres/world.def.seconds*this.paceFactor*(.87+i*.024),finish:Infinity,progress:7+Math.floor((18-i)/2)*7,
-      lane:(i%2?1:-1)*2.2,speed:0}));
+    // Independent straight-line, braking and corner profiles. Stagger the
+    // rows so an opening can develop without waiting for the first turn.
+    this.rivals=Array.from({length:19},(_,i)=>({
+      id:i,color:colors[i%colors.length],...trafficBody(i,true),
+      pace:world.def.metres/world.def.seconds*this.paceFactor*(1.02+.36*((i*7)%19)/18),
+      corner:.88+.23*((i*11+4)%19)/18,
+      launch:.86+.36*((i*5+2)%19)/18,
+      phase:i*2.4,finish:Infinity,progress:7+(18-i)*5.3,
+      lane:(i%2?1:-1)*2.2,speed:0,lateralSpeed:0,nextPass:0
+    }));
     this.padIndex=0;this.boost=0;this.draft=0;this.passes=0;this.padsHit=0;this.finished=false;
     this.trace=[0];this.best=best;
   }
@@ -138,24 +144,57 @@ export class RaceClock{
       for(const bot of this.rivals){
       if(Number.isFinite(bot.finish))continue;
       const gap=bot.progress-previous;
-      const curve=this.world.bends.find(b=>b.end>bot.progress&&b.start<bot.progress+55);
-      const cruise=bot.pace*(1.16+.14*Math.sin(this.elapsed*.42+bot.id*2));
-      let target=curve?Math.min(cruise,curve.limit*this.cornerFactor*(.87+.012*bot.id)):cruise;
-      // Chase a slower car, then move into the vacant lane to pass.
-      const blocked=lane=>this.rivals.some(b=>b!==bot && Math.abs(b.progress-bot.progress)<12 && (Math.abs(b.lane-lane)<2.2||b.swap===lane))
-        || Math.abs(gap)<9 && Math.abs(lane-this.offset)<2;
-      const lead=this.rivals.find(b=>b!==bot&&b.progress>bot.progress&&b.progress-bot.progress<12&&Math.abs(bot.lane-b.lane)<2);
-      const behind=gap<0&&gap>-12&&Math.abs(bot.lane-this.offset)<2;
-      if(!bot.swap && (lead||behind) && !blocked(-bot.lane))bot.swap=-bot.lane;
-      if(bot.swap){
-        const next=bot.lane+Math.sign(bot.swap-bot.lane)*Math.min(dt*3.4,Math.abs(bot.swap-bot.lane));
-        if(!this.rivals.some(b=>b!==bot&&Math.abs(b.progress-bot.progress)<6&&Math.abs(b.lane-next)<2.12))bot.lane=next;
-        if(Math.abs(bot.lane-bot.swap)<.01)bot.swap=0;
+      const now=this.botClock;
+      const attack=Math.sin(now*(.38+.012*(bot.id%5))+bot.phase);
+      const cruise=bot.pace*(1+.155*attack);
+      const curve=this.world.bends.find(b=>b.end>bot.progress&&b.start<bot.progress+95);
+      // Brake progressively at an individual braking point, then accelerate
+      // out of the bend. Drivers with straight-line pace may lose in turns.
+      const cornerSpeed=curve?curve.limit*this.cornerFactor*bot.corner*(1+.11*attack):cruise;
+      const approach=curve?Math.max(0,curve.start-bot.progress-3):0;
+      let target=Math.min(cruise,Math.sqrt(cornerSpeed**2+2*(5+bot.launch)*approach));
+      const lane=bot.lane>0?2.2:-2.2;
+      const otherLane=-lane;
+      let lead=null,room=Infinity,clear=true;
+      const inspect=(delta,x,v,swap)=>{
+        if(delta>0&&Math.abs(bot.lane-x)<2.12&&(!lead||delta<lead.delta))lead={delta,v};
+        if(Math.abs(otherLane-x)>2.15&&swap!==otherLane)return;
+        // Require space both now and when the lane change finishes.
+        const future=delta+(v-bot.speed)*1.25;
+        if(Math.min(delta,future)<7.3&&Math.max(delta,future)>-6.8)clear=false;
+        if(delta>0)room=Math.min(room,delta);
+      };
+      for(const b of this.rivals)if(b!==bot&&!Number.isFinite(b.finish))
+        inspect(b.progress-bot.progress,b.lane,b.speed,b.swap);
+      inspect(this.along-bot.progress,this.offset,speed);
+      const closing=lead?target-lead.v:0;
+      const desiredGap=6+bot.speed*(.19+.052*(bot.id%4));
+      if(!bot.swap&&bot.speed>4&&now>bot.nextPass&&clear&&lead&&
+        lead.delta<desiredGap+Math.max(7,closing*3.1)&&closing>.32&&room>lead.delta+.8){
+        bot.swap=otherLane;
+        bot.laneFrom=bot.lane;
+        bot.change=0;
+        bot.passUntil=now+3.2;
       }
-      if(lead)target=Math.min(target,lead.speed+Math.max(-3,lead.progress-bot.progress-7));
-      if(behind)target=Math.min(target,speed+Math.max(-3,-gap-7));
+      const oldLane=bot.lane;
+      bot.indicator=0;
+      if(bot.swap){
+        const t=Math.min(1,bot.change+dt/1.32);
+        const next=bot.laneFrom+(bot.swap-bot.laneFrom)*t*t*(3-2*t);
+        if(!this.rivals.some(b=>b!==bot&&Math.abs(b.progress-bot.progress)<5.95&&
+          Math.abs(b.lane-next)<2.12&&Math.abs(b.lane-next)<Math.abs(b.lane-oldLane))){
+          bot.lane=next;
+          bot.change=t;
+        }
+        bot.indicator=Math.sign(bot.swap-bot.laneFrom);
+        if(t===1){bot.lane=bot.swap;bot.swap=0;bot.nextPass=now+1.65;}
+      }
+      bot.lateralSpeed+=( (bot.lane-oldLane)/dt-bot.lateralSpeed )*(1-Math.exp(-dt*9));
+      if(bot.passUntil>now)target*=1.13;
+      if(lead&&lead.delta<desiredGap+15)
+        target=Math.min(target,Math.max(0,lead.v+(lead.delta-desiredGap)*.85));
       bot.braking=bot.speed>target+1;
-      bot.speed=Math.max(0,bot.speed+Math.max(-dt*7,Math.min(dt*(1.26+.48*this.stars+.039*bot.id),target-bot.speed)));
+      bot.speed=Math.max(0,bot.speed+Math.max(-dt*7,Math.min(dt*(1.65+.55*this.stars)*bot.launch,target-bot.speed)));
       let nextD=bot.progress+bot.speed*dt;
       for(const other of this.rivals){
         if(other===bot||other.progress<=bot.progress||Math.abs(bot.lane-other.lane)>2.1||Number.isFinite(other.finish))continue;
@@ -271,6 +310,7 @@ export class RaceClock{
       const d=bot.progress;
       const lane=bot.lane;
       const pose=trackPose(route,d,lane);
+      pose.heading+=Math.atan2(bot.lateralSpeed,Math.max(9,bot.speed))*.62;
       if(distance(pose,position)<350&&d<def.metres)all.push({...bot,...pose});
     }
     return all.concat(opposingTraffic(this.world,this.along??0,this.time));

@@ -102,7 +102,12 @@ export function integrateVehicle(state, input, car, dt) {
   // a beginner driving aid, not a claim about measured steering feel.
   const limit = Math.min(steeringLimit(car), Math.atan(((input.racing ? 7.6 : 3.3) * car.wheelbase) / (state.speed ** 2 + 1)));
   const target = input.steer ? input.steer * limit : state.speed < 0.2 ? state.steer : 0;
-  const rate = input.racing ? .58 : input.steer ? 0.3 : 0.43;
+  // Limit the fraction of lock applied per second as well as the physical
+  // steering rate. At speed a tap is a correction, a hold builds into a turn.
+  const outward=input.steer&&state.steer*input.steer>=0&&Math.abs(target)>Math.abs(state.steer);
+  const rate=outward
+    ? Math.min(input.racing ? .62 : .30, limit/(input.racing ? .56 : .72))
+    : Math.min(input.racing ? .84 : .43, Math.max(limit,Math.abs(state.steer))/.21);
   const steer = state.steer + Math.max(-dt * rate, Math.min(dt * rate, target - state.steer));
   const cap = state.gear < 0 ? REVERSE_LIMIT : TOP_SPEED;
   const speed = Math.max(0, Math.min(cap, state.speed + longitudinal(state.speed, state.gear, input, car) * dt));

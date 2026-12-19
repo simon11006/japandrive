@@ -150,3 +150,16 @@ test("shifting requires a stopped vehicle and held brake or parking brake", () =
     assert.equal(s.y, before);
   }
 });
+
+test('holding a direction builds steering beyond a tap in both modes at road and racing speeds',()=>{
+ for(const car of VEHICLES)for(const racing of [false,true])for(const sign of [-1,1])for(const speed of [10,22,36]){
+   let state={x:0,y:0,heading:0,gear:1,speed,steer:0};
+   const hold=(steer,n)=>{
+     for(let i=0;i<n;i++)state=integrateVehicle({...state,speed},{steer,racing},car,1/60);
+     return state.steer*sign;
+   };
+   const tap=hold(sign,6),mid=hold(sign,12),long=hold(sign,15);
+   assert.ok(tap>0&&mid>tap&&long>mid);
+   assert.equal(Math.abs(hold(0,42)),0);
+ }
+});

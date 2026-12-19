@@ -153,3 +153,28 @@ test('barrier scrape rebounds, departure and severe sideways impact recover',()=
   else {assert.ok(hit.speed>0&&hit.speed<36);assert.equal(r.penalty,0);assert.ok(hit.heading*angle<0)}
  }
 });
+
+test('each race field changes lanes and passes at different speeds without overlap',()=>{
+ for(const def of tracks){
+  const w=makeRace(def),race=new RaceClock(w),order=new Map(),changed=new Set();
+  let passes=0,spread=0;
+  for(let i=0;i<1200;i++){
+   race.update(.05,w.route[0]);
+   const cars=race.rivals;
+   const mean=cars.reduce((n,b)=>n+b.speed,0)/cars.length;
+   spread+=Math.sqrt(cars.reduce((n,b)=>n+(b.speed-mean)**2,0)/cars.length);
+   for(const b of cars){
+    if(b.lane*(b.id%2?1:-1)<-1.8)changed.add(b.id);
+    for(const c of cars){
+     if(b.id>=c.id)continue;
+     const gap=c.progress-b.progress,key=b.id*20+c.id;
+     assert.ok(Math.abs(gap)>=(c.length+b.length)/2||Math.abs(b.lane-c.lane)>=(c.width+b.width)/2);
+     if(Math.abs(gap)<5)continue;
+     if(order.get(key)*gap<0)passes++;
+     order.set(key,gap);
+    }
+   }
+  }
+  assert.ok(changed.size>=4&&passes>=12&&spread/1200>1.25,def.id);
+ }
+});

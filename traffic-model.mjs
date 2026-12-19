@@ -14,17 +14,18 @@ export function makeTrafficCar(kind='sedan',color='#ffffff',japan=true){
  const black='#151a22',alloy='#b6c1c5',red='#9f1926';
  const indicator=new T.MeshBasicMaterial({color:'#ffad15',toneMapped:false});
  const batches=new Map();
- // Bake parts by finish so each model needs only four instanced draws plus contact shade.
- function part(geo,finish,x=0,y=0,d=0,angle=0){
-  const mat=typeof finish==='string'?trim:finish;
+ // Both axles share one hub-centred geometry, separate from fixed arches.
+ const rolling=trim.clone();
+ function part(geo,finish,x=0,y=0,d=0,angle=0,batch=trim){
+  const mat=typeof finish==='string'?batch:finish;
   if(!batches.has(mat))batches.set(mat,{p:[],n:[],c:[]});
-  const a=batches.get(mat),rgb=new T.Color(mat===trim?finish:'#ffffff');
+  const a=batches.get(mat),rgb=new T.Color(mat.vertexColors?finish:'#ffffff');
   geo.rotateZ(angle);geo.translate(x,y,d);
   const {position:p,normal:n}=geo.attributes;
   for(let i=0;i<(geo.index?.count??p.count);i++){
    const j=geo.index?geo.index.getX(i):i;
    a.p.push(p.getX(j),p.getY(j),p.getZ(j));a.n.push(n.getX(j),n.getY(j),n.getZ(j));
-   if(mat===trim)a.c.push(rgb.r,rgb.g,rgb.b);
+   if(mat.vertexColors)a.c.push(rgb.r,rgb.g,rgb.b);
   }
   geo.dispose();
  }
@@ -89,14 +90,22 @@ export function makeTrafficCar(kind='sedan',color='#ffffff',japan=true){
   box(black,0,1.47,z-.01,.025,1.73,.025);
   for(const s of [-1,1])box(alloy,s*.42,1.47,z,.035,1.63,.025);
  }
+ const radius=.31;
+ // Build one axle in local space. Use the same vertex-colour material format
+ // as the trim, but do not merge moving parts into the body.
  for(const s of [-1,1]){
-  for(const d of [-l*.31,l*.31]){
-   const wheel=(r,depth,x,m)=>part(new T.CylinderGeometry(r,r,depth,20),m,s*x,.31,d,Math.PI/2);
-   wheel(.31,.185,W-.071,black);wheel(.204,.016,W+.025,alloy);wheel(.163,.018,W+.028,'#364047');
+   const wheel=(r,depth,x,m)=>part(new T.CylinderGeometry(r,r,depth,24),m,s*x,0,0,Math.PI/2,rolling);
+   wheel(radius,.185,W-.071,black);wheel(.204,.016,W+.025,alloy);wheel(.163,.018,W+.028,'#364047');
    for(let j=0;j<5;j++){
-    const spoke=new T.BoxGeometry(.02,.372,.027);spoke.rotateX(j*Math.PI/5);part(spoke,alloy,s*(W+.042),.31,d);
+     const spoke=new T.BoxGeometry(.02,.372,.027);spoke.rotateX(j*Math.PI/5);
+     part(spoke,alloy,s*(W+.042),0,0,0,rolling);
    }
    wheel(.058,.025,W+.046,black);
+   // Asymmetric valve stem gives a visible reference for slow rolling.
+   part(new T.BoxGeometry(.016,.032,.023),black,s*(W+.044),.183,0,0,rolling);
+ }
+ for(const s of [-1,1]){
+  for(const d of [-l*.31,l*.31]){
    part(new T.TorusGeometry(.329,.023,5,18,Math.PI).rotateY(Math.PI/2),black,s*W,.31,d);
   }
   box(black,s*(W-.009),.229,0,.045,.095,l*.43);
@@ -154,7 +163,15 @@ export function makeTrafficCar(kind='sedan',color='#ffffff',japan=true){
  for(const [mat,a] of batches){
   const g=new T.BufferGeometry();
   for(const [key,v] of [['position',a.p],['normal',a.n],['color',a.c]])if(v.length)g.setAttribute(key,new T.Float32BufferAttribute(v,3));
-  group.add(new T.Mesh(g,mat));
+  if(mat===rolling){
+    for(const side of [-1,1]){
+      const axle=new T.Mesh(g,mat);
+      axle.name=side<0?'front-axle':'rear-axle';
+      axle.userData.rollingRadius=radius;
+      axle.position.set(0,radius,side*l*.31);
+      group.add(axle);
+    }
+  }else group.add(new T.Mesh(g,mat));
  }
  group.userData.body=paint;group.userData.lamps=[lamp];return group;
 }
