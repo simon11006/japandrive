@@ -129,9 +129,82 @@ export function makeRace(def){
   };
   const fork=bends.find(b=>b.side<0&&b.start>300&&b.end-b.start>=190);
   const pinch={neon:690,blue:1200,pine:970}[def.id];
-  return {def,route,roads,bends,pads,elevation,fork,pinch};
+  // Track samples always move north. Keep water level independent of
+  // the elevated deck, including the approach to the sea bridge.
+  function terrainHeight(p,height){
+    if(def.id!=='blue')return height;
+    let lo=0,hi=route.length-1;
+    while(hi-lo>1){
+      const mid=(lo+hi)>>1;
+      if(route[mid].y>p.y)lo=mid;else hi=mid;
+    }
+    const a=route[lo],b=route[hi];
+    const t=Math.max(0,Math.min(1,(p.y-a.y)/(b.y-a.y)));
+    const shoreX=a.x+(b.x-a.x)*t;
+    // The ground mesh samples at 25 m intervals. Sink a full cell
+    // beyond the deck so interpolated triangles cannot hide the sea.
+    return p.x<shoreX+26?-.4:height;
+  }
+  return {def,route,roads,bends,pads,elevation,fork,pinch,terrainHeight};
 }
 const colors=['#ff7847','#18aac8','#9e9bee','#e3b947','#2975ab','#eeeae1','#cc3650','#a2d150','#8194be'];
+// Pick a physical gap across the full 8.8 m racing surface. Score the
+// swept path and exit, not just the endpoint of a nominal lane change.
+function racingLine(bot,world,curve,rivals,player,lead,wantsPass,now){
+  const s=bot.progress,x=bot.lane;
+  const margin=bot.width/2+.24;
+  const lo=-world.def.width/4+margin+Math.max(0,1-Math.abs(s-world.pinch)/105);
+  const hi=world.def.width/4-margin;
+  const clamp=v=>Math.max(lo,Math.min(hi,v));
+  const bias=((bot.id*7)%19-9)/9;
+  let preferred=bias*2.95;
+  if(curve){
+    const apex=(s-curve.start)/(curve.end-curve.start);
+    const weight=Math.min(1,Math.max(0,(s-curve.start+82)/70));
+    const arc=-Math.cos(Math.PI*2*Math.max(0,apex));
+    preferred=preferred*(1-weight)+weight*(curve.side*arc*(bot.style.name==='apex'?3:2.15)+bias*.91);
+  }
+  const obstacles=[];
+  for(const b of rivals){
+    if(b===bot||Number.isFinite(b.finish))continue;
+    const gap=b.progress-s;
+    if(gap>85||gap< -36)continue;
+    obstacles.push({gap,x:b.lane,to:b.swap||b.line||b.lane,dv:b.speed-bot.speed,
+      width:(bot.width+b.width)/2+.32});
+  }
+  if(Math.abs(player.gap)<60)obstacles.push(player);
+  // A driver tucked in behind a slower car looks along either edge of
+  // that car. Offset the target by the combined half-widths plus clearance.
+  const candidates=[clamp(preferred),clamp(x),lo,hi,.01];
+  for(const o of obstacles)if(o.gap>0&&o.gap<42){
+    candidates.push(clamp(o.x-o.width-.18),clamp(o.x+o.width+.18));
+  }
+  let best=x,score=-Infinity;
+  for(const y of candidates){
+    const move=Math.abs(y-x);
+    const duration=Math.min(2.35,.62+move*.24);
+    let open=66,blocked=false;
+    for(const o of obstacles){
+      const future=o.gap+o.dv*duration;
+      if(Math.abs(y-o.x)<o.width||Math.abs(y-o.to)<o.width){
+        if(o.gap>0)open=Math.min(open,Math.max(0,Math.min(o.gap,future)));
+      }
+      if(Math.min(o.gap,future)>7.4||Math.max(o.gap,future)<-7.4)continue;
+      for(const f of [.25,.5,.75,1]){
+        if(Math.abs(o.gap+f*o.dv)>7.4)continue;
+        const separation=Math.abs(x+(y-x)*f-o.x-(o.to-o.x)*f);
+        if(separation<o.width&&separation<Math.abs(x-o.x)+.02){blocked=true;break}
+      }
+      if(blocked)break;
+    }
+    if(blocked)continue;
+    const benefit=Math.min(open,wantsPass?50:28)*(wantsPass?1:.26);
+    const cost=Math.abs(preferred-y)*.82+move*.31;
+    if(benefit-cost>score){score=benefit-cost;best=y}
+  }
+  return {x:best,passing:wantsPass&&lead&&Math.abs(best-x)>1.25};
+}
+
 export class RaceClock{
   constructor(world,best=null,stars=3){
     this.detours=new Map();
@@ -278,14 +351,19 @@ export class RaceClock{
         else if(secondsClear<3.5||now>bot.returnBy)target=Math.max(0,(bot.passTarget?.speed??bot.speed)-6);
         else target=Math.max(target,Math.min(34,(bot.passTarget?.speed??bot.speed)+6));
       }else if(!bot.swap&&bot.speed>4&&now>bot.nextPass){
-        if(clear&&wantsPass&&room>lead.delta+.8)startChange(otherLane);
-        else if(lane===2.2&&wantsPass&&bot.id%3!==0&&passingRoom&&secondsClear>6&&
+        if(!(clear&&wantsPass&&room>lead.delta+.8)&&lane===2.2&&wantsPass&&bot.id%3!==0&&passingRoom&&secondsClear>6&&
           bot.progress<def.metres-175&&lead.delta<17&&Math.abs(this.along-bot.progress)>9){
           const ahead=this.rivals.find(b=>b!==bot&&b.progress>bot.progress&&
             b.progress-bot.progress<18&&Math.abs(b.lane-2.2)<1);
           if(ahead){bot.passTarget=ahead;bot.returnBy=now+4.7;startChange(6.6);}
-        }else if(lane===2.2&&clear&&!lead&&room>32&&bot.passUntil<now){
-          startChange(-2.2);
+        }
+        if(!bot.swap&&now>=(bot.planAt||0)){
+          const choice=racingLine(bot,this.world,curve,this.rivals,{
+            gap:-gap,x:this.offset,to:this.offset,dv:speed-bot.speed,width:bot.width/2+1.29
+          },lead,wantsPass,now);
+          bot.line=choice.x;
+          bot.planAt=now+.29+.045*(bot.id%5);
+          if(choice.passing&&!(bot.passUntil>now))bot.passUntil=now+2.2;
         }
       }
       const oldLane=bot.lane;
@@ -299,7 +377,18 @@ export class RaceClock{
           bot.change=t;
         }
         bot.indicator=Math.sign(bot.swap-bot.laneFrom);
-        if(t===1){bot.lane=bot.swap;bot.swap=0;bot.nextPass=now+1.65;}
+        if(t===1){bot.lane=bot.swap;bot.swap=0;bot.line=bot.lane;bot.nextPass=now+.65;}
+      }else if(!outside&&Number.isFinite(bot.line)){
+        const diff=bot.line-oldLane;
+        const maxRate=Math.min(bot.speed*.21,3.6/style.swap);
+        const rate=Math.max(-maxRate,Math.min(maxRate,diff*2.3));
+        const step=Math.sign(diff)*Math.min(Math.abs(diff),Math.abs(rate)*dt);
+        const safe=(d,other,width)=>Math.abs(d)>6.5||Math.abs(oldLane+step-other)>=width||
+          Math.abs(oldLane+step-other)>=Math.abs(oldLane-other);
+        if(safe(gap,this.offset,bot.width/2+1.16)&&this.rivals.every(b=>b===bot||
+          Number.isFinite(b.finish)||safe(b.progress-bot.progress,b.lane,(b.width+bot.width)/2+.21))){
+          bot.lane+=step;
+        }
       }
       bot.lateralSpeed+=( (bot.lane-oldLane)/dt-bot.lateralSpeed )*(1-Math.exp(-dt*9));
       if(bot.passUntil>now)target*=1.13;
@@ -393,7 +482,7 @@ export class RaceClock{
       if(Math.abs(previousGap)<length-.08 && Math.abs(this.previousOffset-bot.lane)>=width-.25){
         const side=Math.sign(this.previousOffset-bot.lane)||1;
         x=bot.lane+side*(width+.05);
-        bot.swap=0;
+        bot.swap=0;bot.line=bot.lane;bot.planAt=this.time+.46;
         impact=contact(side,Math.abs(state.speed*Math.sin(yaw))+2)||impact;
         v*=.94;
       }else if(previousGap>=0){

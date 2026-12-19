@@ -28,13 +28,28 @@ export function decorateRace(view,world){
     view.sun.intensity=.45;view.scene.environmentIntensity=.17;
   }
   if(sea){
-    const coast=[];
+    const coast=[],bank=[];
     for(let s=-1000;s<def.metres+1000;s+=10){
-      const a=at(s,-edge-2),b=at(s+10,-edge-2);
+      const bankRow=d=>{
+        const left=at(d,-edge-.6-Math.max(0,shoulder(world,d)));
+        const water=at(d,-edge-2-Math.max(0,shoulder(world,d)));
+        const inland=at(d,edge+2),land=at(d,edge+50);
+        return [water,left,inland,land];
+      };
+      const row=bankRow(s),next=bankRow(s+10),a=row[0],b=next[0];
+      const level=(ps,i)=>i===0?[ps[i].x-view.base.x,-.08,ps[i].y-view.base.y]:view.local(ps[i],-.045).toArray();
+      for(let i=0;i<3;i++){
+        const l=level(row,i),r=level(row,i+1),u=level(next,i),v=level(next,i+1);
+        bank.push(...l,...r,...u,...r,...v,...u);
+      }
       const shore=p=>[p.x-view.base.x,.025,p.y-view.base.y];
       const far=p=>[-6500,.025,p.y-view.base.y];
       coast.push(...shore(a),...far(a),...shore(b),...shore(b),...far(a),...far(b));
     }
+    const bankMesh=new T.BufferGeometry();
+    bankMesh.setAttribute('position',new T.Float32BufferAttribute(bank,3));
+    bankMesh.computeVertexNormals();
+    group.add(new T.Mesh(bankMesh,new T.MeshStandardMaterial({color:'#78965d',side:T.DoubleSide})));
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(coast,3));geo.computeVertexNormals();
     group.add(new T.Mesh(geo,new T.MeshStandardMaterial({color:'#0b9bb6',roughness:.23,side:T.DoubleSide,bumpMap:view.ripples,bumpScale:.075})));

@@ -235,3 +235,30 @@ test('braking into a loaded corner adds slip only in sprint',()=>{
  const run=racing=>integrateVehicle(state,{racing,steer:1,brake:1},VEHICLES[0],.05);
  assert.ok(run(true).slip>0);assert.equal(run(false).slip,undefined);
 });
+
+test('Blue Coast terrain clears sea level along the entire elevated track',()=>{
+ const world=makeRace(tracks.find(t=>t.id==='blue'));
+ for(const p of world.route){
+  assert.ok(world.terrainHeight({x:p.x-12,y:p.y},world.elevation(p))<0);
+  assert.ok(world.elevation(p)>=0);
+ }
+});
+
+test('straight-only race: the pack uses free gaps across the road after 47 seconds',()=>{
+ const def=tracks[1],world=makeRace({...def,line:[[0,0],[def.metres,0]]});
+ world.fork={start:Infinity,end:Infinity};
+ const race=new RaceClock(world),lanes=new Map();
+ let changes=0;
+ for(let i=0;i<=470;i++){
+   race.update(.1,trackPose(world.route,Math.max(0,i*2-55)),20);
+   for(const bot of race.rivals){
+     if(Math.abs(bot.lane)<1.45)continue;
+     if(lanes.get(bot.id)*bot.lane<0)changes++;
+     lanes.set(bot.id,bot.lane);
+   }
+ }
+ assert.ok(changes>=8);
+ const offsets=race.rivals.map(b=>b.lane).filter(x=>x<4.4);
+ assert.ok(new Set(offsets.map(Math.round)).size>=5);
+ assert.ok(offsets.filter(x=>Math.abs(x)<1.35).length>=3);
+});

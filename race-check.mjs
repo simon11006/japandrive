@@ -13,8 +13,8 @@ export function showRaceCheck(race,driver,field,speed,steer){
   if(steer)peak=Math.max(peak,Math.abs(driver.steeringWheel.rotation.z)*180/Math.PI);
   for(const car of race.rivals){
     if(Number.isFinite(car.finish))continue;
-    if(Math.abs(car.lane%4.4-2.2)<.1||car.lane< -2.1){
-      const lane=Math.round(car.lane/2.2);
+    if(Math.abs(car.lane)>1.45){
+      const lane=car.lane>5.85?3:Math.sign(car.lane);
       if(lanes.has(car.id)&&lane!==lanes.get(car.id))changes++;
       lanes.set(car.id,lane);
     }

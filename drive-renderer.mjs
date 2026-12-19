@@ -541,7 +541,8 @@ export class DriveRenderer {
         ];
         for (const i of [0, 2, 1, 0, 3, 2]) {
           const h = this.elevation(pts[i]);
-          positions.push(pts[i].x - this.base.x, h, pts[i].y - this.base.y);
+          const ground=this.course?.race?.terrainHeight?.(pts[i],h)??h;
+          positions.push(pts[i].x - this.base.x, ground, pts[i].y - this.base.y);
           // Lowland fields and settlements are paler; hills carry denser forest.
           const slope=Math.abs(this.elevation({x:pts[i].x+step,y:pts[i].y})-h)/step;
           const c = this.course?.race?.def.id==='pine'
