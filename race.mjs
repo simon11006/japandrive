@@ -243,7 +243,7 @@ export class RaceClock{
       offset:this.rollOffset*(1-t)**2};
   }
   fire(){
-    if(this.finished||this.rolling||this.countdown>0||this.offRoad||this.boost>0||this.charge<50)return false;
+    if(this.finished||this.lastPlaceLocked||this.rolling||this.countdown>0||this.offRoad||this.boost>0||this.charge<50)return false;
     this.charge-=50;this.boost=2.6;this.bursts++;return true;
   }
   reportImpact(){
@@ -260,8 +260,11 @@ export class RaceClock{
     return [ahead,behind];
   }
   get elapsed(){return this.time+this.penalty;}
+  get lastPlaceLocked(){
+    return !this.finished && this.rivals.length>0 && this.rivals.every(bot=>Number.isFinite(bot.finish));
+  }
   update(dt,pos,speed=0){
-    if(this.finished)return;
+    if(this.finished||this.lastPlaceLocked)return;
     this.time+=dt;
     const {route,def}=this.world;
     const progress=routeProgress(route,pos,def.metres);

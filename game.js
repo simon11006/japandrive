@@ -912,6 +912,18 @@ function exitRace(){
   prepareCourseWorld();
 }
 function finishRace(){
+  $('#race-call').hidden=true;
+  const root=$('#result');
+  root.hidden=false;root.classList.add('race-finish');root.replaceChildren();
+  const put=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;root.append(n);return n};
+  put('small','APEX SPRINT   /   '+trackName(race.world.def));
+  put('h1','#'+race.rank+' / 20');
+  if(race.lastPlaceLocked){
+    put('p',raceText('20위 확정 · 경기 종료','20th place confirmed · Race over'));
+    put('small',raceText('다른 차량 19대가 모두 완주했습니다.','All 19 rivals have crossed the finish line.'));
+    put('div',raceText('미완주 · 기록과 XP는 저장되지 않습니다.','DNF · No time or XP recorded.')).className='prize';
+    return raceResultActions(put);
+  }
   const prize=rewards(points,race);
   const unlocked=prize.tier>paintTier();
   points=prize.total;
@@ -928,12 +940,6 @@ function finishRace(){
     localStorage.setItem(bestKey(race.world.def),JSON.stringify({time:race.elapsed,trace:race.trace}));
     stored=true;
   }catch{}
-  $('#race-call').hidden=true;
-  const root=$('#result');
-  root.hidden=false;root.classList.add('race-finish');root.replaceChildren();
-  const put=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;root.append(n);return n};
-  put('small','APEX SPRINT   /   '+trackName(race.world.def));
-  put('h1','#'+race.rank+' / 20');
   put('p',raceText('결승 통과','Finish')+'   ·   '+clock(race.elapsed)+'   ·   '+(measuring?'TEST':stored?raceText('개인 신기록!','Personal best!'):record?raceText('저장 불가','Not saved'):'PB '+clock(race.best.time)));
   put('small',raceText('추월 '+race.passes+'회 · 부스터 '+race.bursts+'회 · 최장 무충돌 ',race.passes+' passes · '+race.bursts+' boosts · Clean ')+Math.floor(race.longest)+' m · '+Math.round(race.topSpeed*3.6)+' km/h');
   const reward=put('div','+'+prize.earned+' XP   /   '+points+' XP   ·   '+(unlocked?
@@ -941,14 +947,16 @@ function finishRace(){
     paint<3?raceText('다음 도색까지 ','Next paint ')+((paint===1?180:360)-points)+' XP':raceText('모든 도색 해금','All paints unlocked')));
   reward.className='prize';
   if(!persisted)reward.textContent+=raceText(' · 저장 불가',' · Not saved');
+  const world=put('button',raceText('1구간 세계 랭킹','Stage 1 rankings')+'  ·  '+clock(split));
+  world.className='world-record';world.hidden=measuring;
+  world.onclick=()=>openRaceRanking(race.world.def,Math.min(split,prior??Infinity));
+  raceResultActions(put);
+}
+function raceResultActions(put){
   const buttons=put('div','');buttons.className='race-bar';
   const back=document.createElement('button'),retry=document.createElement('button');
   back.textContent=raceText('코스 선택','Tracks');back.onclick=()=>{const model=car;returnToTitle();showRaces(VEHICLES.find(v=>v.id===model.id))};
   retry.textContent=raceText('다시 달리기 →','Retry →');retry.className='primary';retry.onclick=()=>{car=racingSpec(car);startCourse(chosenTrack)};
-  const world=put('button',raceText('1구간 세계 랭킹','Stage 1 rankings')+'  ·  '+clock(split));
-  world.className='world-record';world.hidden=measuring;
-  world.onclick=()=>openRaceRanking(race.world.def,Math.min(split,prior??Infinity));
-  root.insertBefore(world,buttons);
   buttons.append(back,retry);retry.focus();
 }
 function burst(){
@@ -2744,9 +2752,10 @@ function frameBody(t) {
       }
       const status = parkingStatus({ ...pos, heading, speed, parkingBrake }, car, parkingGoal, parkedSeconds);
       parkedSeconds = status.ready ? parkedSeconds + dt : 0;
-      if(race?.finished){
+      if(race && (race.finished||race.lastPlaceLocked)){
         document.body.classList.remove('boosting');done=true;clearDriveInput();
-        race.shotStart=t;$('#race-call').hidden=true;
+        if(race.lastPlaceLocked)finishRace();
+        else {race.shotStart=t;$('#race-call').hidden=true;}
       }
       else if (!race && status.complete && (!tollSession||tollSession.complete)) completeParking();
       else if(!race&&status.complete)coach('입구와 출구 요금소 절차를 완료한 뒤 주차해 주세요.');

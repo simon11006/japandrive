@@ -5,6 +5,34 @@ import {integrateVehicle,VEHICLES} from '../vehicles.mjs';
 import {nearestOnSegment} from '../simulation.mjs';
 for(const def of tracks){
 const world=makeRace(def),{route}=world;
+test(def.id+' last place only locks when the last rival actually finishes',()=>{
+ const race=new RaceClock(world);
+ race.time=300;
+ for(const bot of race.rivals.slice(0,-1))bot.finish=290;
+ const last=race.rivals.at(-1);
+ last.progress=def.metres-.1;
+ last.speed=25;
+ assert.equal(race.rank,20);
+ assert.equal(race.lastPlaceLocked,false);
+ race.update(.1,route[0],0);
+ assert.equal(race.lastPlaceLocked,true);
+ assert.equal(race.finished,false);
+ const time=race.elapsed;
+ race.update(2,route[0],0);
+ assert.equal(race.elapsed,time);
+ assert.equal(race.fire(),false);
+});
+test(def.id+' crossing on the same tick still counts as a finish',()=>{
+ const race=new RaceClock(world);
+ race.time=300;
+ race.metres=def.metres-1;
+ for(const bot of race.rivals.slice(0,-1))bot.finish=290;
+ Object.assign(race.rivals.at(-1),{progress:def.metres-.1,speed:25});
+ race.update(.1,route.at(-1),25);
+ assert.equal(race.rank,20);
+ assert.equal(race.finished,true);
+ assert.equal(race.lastPlaceLocked,false);
+});
 test(def.id+' starts nine distinct rival bodies including both trucks',()=>{
  const cars=new RaceClock(world).cars(route[0]);
  const models=new Set(cars.filter(c=>!c.oncoming).map(c=>c.model));
