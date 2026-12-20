@@ -199,6 +199,7 @@ export function buildRoadGraph(roads) {
           width: roadWidth(road.tags),
           roadId: road.id,
           highway: road.tags.highway,
+          limit:Number(road.tags.maxspeed||road.tags.trainingLimit)||0,
           oneway: ['yes','1','true','-1'].includes(road.tags.oneway),
           lanes: parseInt(road.tags.lanes,10)||1,
           noChange: road.tags.change==='no'||road.tags['change:lanes']?.includes('no')||road.tags.overtaking==='no',
@@ -280,8 +281,8 @@ export class TrafficSimulation {
         id: i,
         edge,
         along,
-        speed: 3 + (i % 4),
-        desired: 6 + (i % 5),
+        speed: edge.highway==="motorway"?18.5+i%4:3 + (i % 4),
+        desired: edge.highway==="motorway"?19.5+(i%5)*.65:6 + (i % 5),
         heading: edge.heading,
         x: 0,
         y: 0,
@@ -290,6 +291,9 @@ export class TrafficSimulation {
         color: ["#f6f6ef","#aeb9bf","#314963","#9e3234","#e4e9ed","#252b34","#668987"][i % 7],
         braking: false,
       };
+      if(edge.highway==='motorway'&&edge.lanes===2){
+        car.lane=(j%2?1:-1)*edge.width/4;car.laneCount=2;car.divided=edge.oneway;
+      }
       this.place(car);
       if (
         distance(car, start) < 480 &&
@@ -297,7 +301,7 @@ export class TrafficSimulation {
         !this.junctions.some(j=>distance(car,j.center)<j.radius+car.length/2+2) &&
         this.cars.every(
           (other) =>
-            !rectanglesOverlap(car, { ...car, length: car.length + 4, width: car.width + 0.3 }, other, other),
+            !rectanglesOverlap(car, { ...car, length: car.length + (edge.highway==="motorway"?(count>=60?58:84):4), width: car.width + 0.3 }, other, other),
         )
       )
         this.cars.push(car);
@@ -315,7 +319,7 @@ export class TrafficSimulation {
       if (this.cars.length >= this.targetCount) break;
       if (
         distance(candidate, start) < 105 ||
-        this.cars.some((other) => rectanglesOverlap(candidate, candidate, other, other))
+        this.cars.some((other) => rectanglesOverlap(candidate, candidate.edge.highway==='motorway'?{...candidate,length:64}:candidate, other, other))
       )
         continue;
       candidate.id = "r" + this.serial++;
@@ -437,7 +441,7 @@ export class TrafficSimulation {
     const order=[...this.cars].sort((a,b)=>(b.queueAge||0)-(a.queueAge||0));
     for (const car of order) {
       if(this.debug)car.waitReasons=[];
-      let target = car.edge.highway==='motorway'?Math.max(car.desired,20):car.desired,stopTravel=Infinity;
+      let target = car.edge.highway==='motorway'?Math.min(22.2,Math.max(car.desired,19)):car.desired,stopTravel=Infinity;
       car.next ??= this.chooseNext(car, car.edge);
       this.rerouteQueueHead(car,time,bodies);
       const pedestrianStop=this.pedestrianStop?.(car,this.previewPath(car))??Infinity;
@@ -454,7 +458,11 @@ export class TrafficSimulation {
         // and body collision checks below handle it without a permanent queue.
         const aligned=other===player||other.barrier||Math.cos((other.heading??car.heading)-car.heading)>.7;
         const laneGap=(car.width+(other.width||1.8))/2+.15;
-        if (aligned && ahead > 0 && ahead < 30 && lateral < laneGap){
+        if(car.edge.highway==='motorway'&&aligned&&ahead>0&&ahead<85&&lateral<laneGap){
+          const lead=other.speed||0,space=Math.max(0,ahead-6.5);
+          const follow=lead+(space-1.55*car.speed)*.56;
+          target=Math.min(target,Math.max(0,follow),Math.sqrt(lead*lead+7*space));
+        }else if (aligned && ahead > 0 && ahead < 30 && lateral < laneGap){
           target = Math.min(target, Math.max(0, (ahead - 6.5) / 2));
           if(this.debug&&ahead<7)car.waitReasons.push({lead:other.id,ahead,lateral});
         }
@@ -528,6 +536,7 @@ export class TrafficSimulation {
         }
       }
       if(car.event)target=eventTarget(car,player,bodies,time,target,this.junctions);
+      if(car.edge.limit)target=Math.min(target,car.edge.limit/3.6);
       car.braking = target < 0.15 || target < car.speed - 0.05;
       const speed = Math.max(0, car.speed + Math.max((car.event?.state==="braking"?-7:-4.5) * dt, Math.min(1.4 * dt, target - car.speed)));
       // Never advance into another body (including the player's car).
@@ -612,7 +621,7 @@ export class TrafficSimulation {
         const candidate={...pool[this.spawnIndex??0],id:'r'+this.serial};
         this.spawnIndex=((this.spawnIndex??0)+1)%pool.length;
         this.place(candidate);
-        if(distance(candidate,player)<100||this.cars.some(c=>rectanglesOverlap(candidate,{...candidate,length:candidate.length+8,width:candidate.width+.5},c,c)))continue;
+        if(distance(candidate,player)<100||this.cars.some(c=>rectanglesOverlap(candidate,{...candidate,length:candidate.edge.highway==='motorway'?64:candidate.length+8,width:candidate.width+.5},c,c)))continue;
         this.serial++;this.cars.push(candidate);this.pendingSpawn--;
       }
     }

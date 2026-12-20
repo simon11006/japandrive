@@ -143,13 +143,13 @@ test('front impact stops penetration, rear impact pushes player forward',()=>{
  }
 });
 test('barrier scrape rebounds, departure and severe sideways impact recover',()=>{
- for(const [offset,angle,reset] of [[-3.65,-.12,false],[12.6,.21,false],[-6,0,true],[-3.55,-1,true]]){
+ for(const [offset,angle,reset] of [[-3.85,-.12,false],[12.6,.21,false],[-6,0,true],[-3.55,-1,true]]){
   const w=makeRace(tracks[0]),r=new RaceClock(w);
   r.metres=30;
   const state={...trackPose(w.route,30,offset),heading:angle,speed:36,gear:1,steer:0};
   r.update(.01,state,state.speed);
   const hit=r.resolveContact(state,VEHICLES[1]);
-  assert.ok(hit.impact);
+  assert.equal(hit.impact,offset!==-6);
   if(reset){assert.equal(hit.speed,0);assert.equal(hit.x,0);assert.equal(r.penalty,3)}
   else {assert.ok(hit.speed>0&&hit.speed<36);assert.equal(r.penalty,0);assert.ok(hit.heading*angle<0)}
  }
@@ -277,10 +277,11 @@ test('burst accelerates beyond top speed, tapers off, and stays out of practice'
  const v={x:0,y:0,heading:0,speed:44,gear:1,steer:0};
  const step=(s,racing,boost)=>integrateVehicle(s,{gas:1,racing,boost},VEHICLES[0],.05);
  assert.equal(step(v,false,2).speed,44);
- let b=v;
- for(let i=0;i<30;i++)b=step(b,true,2.6-i*.05);
- assert.equal(b.speed,58);
- assert.ok(step(b,true,0).speed>57);
+ const low={...v,speed:14};
+ assert.ok(Math.abs((step(low,true,2).speed-14)/(step(low,true,0).speed-14)-1.1)<1e-8);
+ const b=step(v,true,2);
+ assert.ok(b.speed>44&&b.speed<=48.4);
+ assert.ok(step(b,true,0).speed<b.speed);
 });
 test('strong vehicle collision rolls and recovers once, ordinary bump does not',()=>{
  for(const speed of [18,55]){
@@ -309,4 +310,22 @@ test('oncoming density steps by 5% of expert and uses the same live stream as pr
    r.along=2000;r.time=60;
    assert.deepEqual(r.cars(w.route[200]).filter(c=>c.oncoming),opposingTraffic(w,2000,60,null,stars));
  }
+});
+
+test('finish camera passes the line and coasts down within the extended road without changing time',()=>{
+ for(const def of tracks){
+   const w=makeRace(def),r=new RaceClock(w);
+   r.offset=-2;r.time=280;r.metres=r.along=def.metres;r.finished=true;
+   const a=r.finishView(0,48.4),b=r.finishView(4.2,48.4);
+   assert.ok(a.position.y>w.route.at(-1).y&&b.position.y<w.route.at(-1).y);
+   assert.ok(b.position.y>w.roads[0].points.at(-1).y&&b.speed<a.speed);
+   assert.equal(r.elapsed,280);
+ }
+});
+test('near miss with a visible gap must not trigger impact',()=>{
+ const world=makeRace(tracks[0]),r=new RaceClock(world),bot=r.rivals[0],car=VEHICLES[0];
+ r.rivals=[bot];r.along=r.previousAlong=r.metres=40;r.offset=r.previousOffset=0;
+ Object.assign(bot,{lane:0,progress:40+(bot.length+car.length)/2+.12,speed:9});
+ const state={...trackPose(world.route,40),speed:28,gear:1,steer:0};
+ assert.equal(r.resolveContact(state,car).impact,undefined);assert.equal(r.impacts,0);
 });

@@ -1832,7 +1832,7 @@ function hud() {
   $("#live-gear").className = parkingBrake ? "park" : gear < 0 ? "reverse" : "";
   $("#blink-hint").hidden = !blinker;
   $("#speed-limit-value").textContent = currentLimit.value ?? "—";
-  $("#speed-limit-note").textContent = currentLimit.value ? "제한속도" : "표지 확인";
+  $("#speed-limit-note").textContent = currentLimit.training?raceText("연습 기준","Practice"):currentLimit.value ? "제한속도" : "표지 확인";
   $("#speed-limit").classList.toggle("unknown", currentLimit.value == null);
   $("#speed-limit").classList.toggle("over", currentLimit.value != null && speed * 3.6 > currentLimit.value);
   $("#live-score").textContent = scoreCard.score;
@@ -1902,6 +1902,8 @@ function monitorRules(dt) {
       : { value: null };
   const inLot = visibleFeatures.some((f) => f.tags.amenity === "parking" && insidePolygon(pos, f.points));
   if (inLot) currentLimit = { value: null };
+  if(tollSession?.mode==='etc'&&tollSession.gates.some(g=>distance(g,pos)<25&&g.state!=='passed'))
+    currentLimit={value:20,training:true};
   const speeding = currentLimit.value != null && speed * 3.6 > currentLimit.value + 1;
   warnViolation(
     scoreCard.sustained("speeding", speeding, dt, simulationTime),
@@ -1915,6 +1917,12 @@ function monitorRules(dt) {
     eligible:gear>0&&speed>.5&&!speeding&&laneState.correct&&!inLot&&!inJunction&&progress.distance<5}));
   const wrong=laneState.wrong&&speed>.5;
   laneAdvice=wrong?'왼쪽 차로와 진행 방향을 확인하세요':'';
+  if(lane.road.id==='practice-acceleration'&&!wrong){
+    const end=lane.road.points.at(-1),remaining=Math.ceil(distance(pos,end)/10)*10;
+    laneAdvice=blinker===1?raceText('오른쪽 미러·사각지대 확인 후 합류','Check mirror and blind spot, merge right'):
+      raceText('오른쪽 깜빡이 · 본선 차량 확인','Signal right and check traffic');
+    coach(laneAdvice+' · '+remaining+' m');
+  }
   warnViolation(
     scoreCard.sustained("wrongWay", wrong, dt, simulationTime),
     "진행 방향과 왼쪽 차선을 확인하세요.",
@@ -2591,7 +2599,9 @@ function frameBody(t) {
           gas: parkingBrake || simulationTime < shiftHoldUntil ? 0 : gasLevel,
           brake: parkingBrake || simulationTime < shiftHoldUntil ? 1 : brakeLevel,
           creep: !parkingBrake && simulationTime >= shiftHoldUntil,
-          steer: steeringInput, racing:!!race,boost:turboGas?race.boost:0,
+          steer: steeringInput,racing:!!race,boost:turboGas?race.boost:0,
+          draftPower:race&&(gas||turboGas)&&!brake&&gear>0&&!parkingBrake?
+            (race.slipUntil>race.time?4.2:race.draft*2.9+(speed<18?.88:0)):0,
         },
         car,
         dt,
@@ -2602,9 +2612,6 @@ function frameBody(t) {
       heading = state.heading;
       steer = state.steer;
       if(race&&race.countdown===0){
-        if(gas&&!race.rolling&&!turboGas&&!brake&&!parkingBrake&&gear>0&&speed<44)
-          speed=Math.min(44,speed+dt*(race.slipUntil>race.time?4.2:
-            race.draft*2.9+(speed<18?.88:0)));
         race.slip=state.slip;
         race.update(dt,pos,speed);
         const hit=race.resolveContact({...pos,heading,steer,speed,gear},car);
@@ -2737,7 +2744,10 @@ function frameBody(t) {
       }
       const status = parkingStatus({ ...pos, heading, speed, parkingBrake }, car, parkingGoal, parkedSeconds);
       parkedSeconds = status.ready ? parkedSeconds + dt : 0;
-      if(race?.finished){document.body.classList.remove('boosting');done=true;clearDriveInput();finishRace();}
+      if(race?.finished){
+        document.body.classList.remove('boosting');done=true;clearDriveInput();
+        race.shotStart=t;$('#race-call').hidden=true;
+      }
       else if (!race && status.complete && (!tollSession||tollSession.complete)) completeParking();
       else if(!race&&status.complete)coach('입구와 출구 요금소 절차를 완료한 뒤 주차해 주세요.');
     } else if (!store.hasCoverage(pos, 80)) speed = 0;
@@ -2749,6 +2759,8 @@ function frameBody(t) {
     }
     sound.update(dt, { vehicle:car.id,racing:!!race,boost:race?.boost||0, speed, gas:gasLevel, brake:brakeLevel, steer, parkingBrake,
       gear, blinker, running: !paused && !done && !race?.countdown && !document.hidden });
+    const shot=done&&race?.shotStart!=null?(t-race.shotStart)/1000:null;
+    if(shot!=null&&shot>=4.2){race.shotStart=null;finishRace()}
     const field=race?race.cars(pos):traffic?.cars||[];
     driver?.render({
       position: pos,
@@ -2774,6 +2786,7 @@ function frameBody(t) {
       blinker,
       blinkerLit: sound.lit || (!sound.context && Math.floor(simulationTime / 0.35) % 2 === 0),
       drawNavigation: drawMap,
+      ...(shot!=null?race.finishView(shot,speed):{}),
     });
 
     if(race&&!done&&driver&&raceCheck)raceCheck(race,driver,field,speed,readDrivingControls(keys).steer,{...pos,heading,steer});

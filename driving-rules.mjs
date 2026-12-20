@@ -1,6 +1,8 @@
 // Posted limits take precedence. Unrecorded street signs are never invented.
 export function mappedSpeedLimit(tags = {}, heading = 0, wayHeading = 0, country = 'JP') {
   const direction = Math.cos(heading - wayHeading) >= 0 ? "forward" : "backward";
+  if(tags['maxspeed:conditional']||tags['maxspeed:'+direction+':conditional'])
+    return {value:null,source:'시간대별 표지 확인'};
   const raw = tags["maxspeed:" + direction] ?? tags.maxspeed;
   if (raw != null && /^\d+(?:\.\d+)?(?:\s*(?:km\/h|kph))?$/.test(String(raw).trim()))
     return { value: Number.parseFloat(raw), source: "지도에 등록된 제한속도" };
@@ -10,6 +12,7 @@ export function mappedSpeedLimit(tags = {}, heading = 0, wayHeading = 0, country
   // 30 km/h statutory limit. Require an explicit mapping of that condition.
   if (country === 'JP' && tags.centreline === "no" && !/^(motorway|trunk)/.test(tags.highway || ""))
     return { value: 30, source: "중앙선 없는 생활도로 · 2026.09 시행" };
+  if(tags.trainingLimit)return {value:tags.trainingLimit,training:true,source:'연습용 제한속도'};
   // Overseas defaults apply only to explicitly surveyed built-up roads.
   // Unclassified/rural roads and conditional school limits remain unknown.
   if (['AU','NZ'].includes(country) && !tags['maxspeed:conditional'] &&

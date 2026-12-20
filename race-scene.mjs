@@ -70,7 +70,7 @@ export function decorateRace(view,world){
   bypass.setAttribute('position',new T.Float32BufferAttribute(lane,3));
   const asphalt=new T.Mesh(bypass,new T.MeshBasicMaterial({color:'#454d58',side:T.DoubleSide}));
   asphalt.name='inside-fork';group.add(asphalt);
-  for(let s=-50;s<def.metres-24;s+=10){
+  for(let s=-50;s<def.metres+180;s+=10){
     for(const side of [-1,1]){
       const wall=d=>at(d,side*((side<0?curb(d):edge)+.55));
       const a=wall(s),b=wall(s+10),p=wall(s+5);
@@ -170,7 +170,7 @@ export function decorateRace(view,world){
   for(let i=0;i<22;i++)for(let j=0;j<3;j++)
     place('glow',at(def.metres,(i-10.5)*(def.width+1.6)/22),7+j*.56,(def.width+1.6)/22,.56,.5,(i+j)%2?'#0c1330':'#ffffff');
   for(const s of [15,def.metres]){
-    for(let i=0;i<14;i++)for(let j=0;j<2;j++)
+    for(let i=0;i<(s===15?14:28);i++)for(let j=0;j<2;j++)
       place('glow',trackPose(route,s+j*.7,(i-6.5)*def.width/28),.235,def.width/28,.04,.7,(i+j)%2?'#0d1622':'#ffffff');
   }
   for(const [type,entries] of batches){

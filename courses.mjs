@@ -3,8 +3,23 @@ export const COURSE_STEPS=['코스','차량','교통량','출발 확인'];
 export function canVisitStep(target,reached){return Number.isInteger(target)&&target>=1&&target<=4&&target<=reached;}
 export function courseTime(course){return `${course.minutes[0]}–${course.minutes[1]}분`;}
 export function stars(course){return '★'.repeat(course.stars)+'☆'.repeat(5-course.stars);}
+// These are scenario settings for gaps in the offline coverage, not
+// assertions that the corresponding streets have been surveyed.
+export function courseTags(bundle,way){
+ const tags=way.tags||{};
+ if(tags.maxspeed||tags['maxspeed:conditional']||tags['zone:maxspeed']||tags['maxspeed:type']||
+    tags['source:maxspeed']||tags.highway==='service'||tags.highway==='motorway')return tags;
+ const urban={
+   'au-sydney':40,'au-manly':30,'au-katoomba':50,'au-newtown':40,
+   'nz-auckland':30,'nz-devonport':50,'nz-mission-bay':50,'nz-queenstown':40
+ };
+ const local=['living_street','residential','unclassified'].includes(tags.highway);
+ const trainingLimit=bundle.country==='JP'?(local||tags.lanes==='1'?30:
+   Number(tags.lanes)>=4?60:['primary','trunk'].includes(tags.highway)?50:40):urban[bundle.id];
+ return trainingLimit?{...tags,trainingLimit}:tags;
+}
 export function courseRoadStore(bundle,proj){
- const roads=bundle.roads.elements.map(e=>({id:String(e.id),tags:e.tags||{},points:e.geometry.map(p=>proj.toLocal([p.lon,p.lat]))}));
+ const roads=bundle.roads.elements.map(e=>({id:String(e.id),tags:courseTags(bundle,e),points:e.geometry.map(p=>proj.toLocal([p.lon,p.lat]))}));
  return {roads,hasCoverage:()=>true,ensure:async()=>{},near:(p)=>roads.filter(r=>r.points.some(q=>distance(p,q)<950))};
 }
 export function courseParking(data,proj){

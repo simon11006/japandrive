@@ -251,7 +251,7 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
      if(previousPole)for(const off of [-.55,.55]){const av=local({x:previousPole.x+r.x*off,y:previousPole.y+r.y*off},8.8),bv=local({x:pole.x+r.x*off,y:pole.y+r.y*off},8.8);cables.push(...av.toArray(),(av.x+bv.x)/2,(av.y+bv.y)/2-.55,(av.z+bv.z)/2,(av.x+bv.x)/2,(av.y+bv.y)/2-.55,(av.z+bv.z)/2,...bv.toArray());}previousPole=pole;
     }
    }const spacing=walk?32:42;remainder=((remainder-len)%spacing+spacing)%spacing;
-   if((mountain||theme==='coast')&&!REGIONAL_SCENERY[style]){
+   if((mountain||theme==='coast')&&!REGIONAL_SCENERY[style]&&!road.id.toString().startsWith("town-")){
     for(const side of [-1,1]){const offset=w/2+.65,aa={x:a.x+r.x*offset*side,y:a.y+r.y*offset*side},bb={x:b.x+r.x*offset*side,y:b.y+r.y*offset*side};
      for(let d=0;d<len;d+=4){const p={x:aa.x+(bb.x-aa.x)*d/len,y:aa.y+(bb.y-aa.y)*d/len};if(offRoad(p,.45))details.add('pole','#d1d7d1',{...p,h:.55},[.10,1.1,.10]);}
      const mid={x:(aa.x+bb.x)/2,y:(aa.y+bb.y)/2};

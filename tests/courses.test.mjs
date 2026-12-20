@@ -14,7 +14,7 @@ test('nineteen short courses retain Japan and add four real locations each in Au
  assert.equal(catalog.courses.length,19);assert.equal(new Set(catalog.courses.map(c=>c.id)).size,19);
  assert.deepEqual(new Set(catalog.courses.filter(c=>c.country==='JP').map(c=>c.region)),new Set(['도쿄','오사카','후쿠오카','교토','삿포로','오키나와']));
  for(const code of ['AU','NZ'])assert.equal(catalog.courses.filter(c=>c.country===code).length,4);
- for(const c of catalog.courses){assert.ok(c.region);assert.ok(c.minutes[1]<=10&&c.minutes[0]>0);assert.ok(c.stars>=1&&c.stars<=5);assert.ok(c.features.length>=3);assert.ok(c.distance<3000);}
+ for(const c of catalog.courses){assert.ok(c.region);assert.ok(c.minutes[1]<=10&&c.minutes[0]>0);assert.ok(c.stars>=1&&c.stars<=5);assert.ok(c.features.length>=3);assert.ok(c.distance<(c.id==="e58-express"?4500:3000));}
  assert.ok(catalog.courses.filter(c=>['city','urban'].includes(c.theme)).length>=2);
 });
 test('course route geometry has continuous road coverage and usable destination parking',async()=>{
@@ -77,4 +77,41 @@ test('extended routes include varied turns and crossing opportunities',()=>{
   assert.ok(c.distance>=1400&&c.practice.left>=2&&c.practice.right>=2,c.id);
   assert.ok(c.situations.signalCrosswalks&&c.situations.unsignalCrosswalks,c.id);
  }
+});
+
+test('E58 has two town districts, both tolls, 220m parallel merge and 60m taper',async()=>{
+ const b=await read('../data/courses/e58-express.json'),p=projection(b.origin),roads=courseRoadStore(b,p).roads;
+ const ramp=roads.find(r=>r.id==='practice-acceleration').points;
+ assert.ok(Math.abs(distance(ramp[0],ramp.at(-3))-220)<.01);
+ assert.ok(Math.abs(distance(ramp.at(-3),ramp.at(-1))-60)<.1);
+ assert.equal(b.tolls.length,2);
+ assert.equal(b.signals.length,4);
+ assert.ok(b.scene.elements.filter(e=>e.tags.building).length>30);
+ assert.equal(b.route.legs[0].steps.filter(s=>s.maneuver.type==='turn').length,4);
+});
+
+import {planSigns} from '../road-signs.mjs';
+import {TrafficSimulation} from '../simulation.mjs';
+test('each course has speed and local-language route signs independent of menu locale',async()=>{
+ for(const c of catalog.courses){
+   const b=await read('../'+c.bundle),p=projection(b.origin),roads=courseRoadStore(b,p).roads;
+   const route=b.route.geometry.coordinates.map(p.toLocal);
+   const signs=planSigns({...c,route},roads);
+   assert.ok(signs.some(x=>x.kind==='speed'),c.id);
+   assert.ok(signs.some(x=>x.kind==='guide'),c.id);
+   for(const sign of signs.filter(x=>x.text)){
+     assert.ok(c.country==='JP'?/[ぁ-ヿ一-鿿]/.test(sign.text):/[A-Za-z]/.test(sign.text),c.id+' '+sign.text);
+   }
+ }
+});
+test('E58 traffic enters at motorway speeds and follows a moving lead car',async()=>{
+ const b=await read('../data/courses/e58-express.json'),p=projection(b.origin);
+ const roads=courseRoadStore(b,p).roads.filter(r=>r.tags.highway==='motorway');
+ const player={...roads[0].points[10],speed:20,heading:0,width:1.8,length:4.6};
+ const sim=new TrafficSimulation(roads,[],player,28);
+ for(let i=0;i<180;i++)sim.tick(.05,i*.05,player);
+ const speeds=sim.cars.map(c=>c.speed*3.6).sort((a,b)=>a-b);
+ assert.ok(speeds.length>4);
+ assert.ok(speeds[Math.floor(speeds.length/2)]>55,speeds.join(','));
+ assert.ok(Math.max(...speeds)<=80);
 });

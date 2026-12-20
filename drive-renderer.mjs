@@ -1,3 +1,4 @@
+import {planSigns} from './road-signs.mjs';
 import {drawSprintMap} from './sprint-map.mjs';
 import {decorateRace} from './race-scene.mjs';
 import { WindshieldGuide, laneOffsetFor } from "./ar-guidance.mjs";
@@ -676,7 +677,13 @@ export class DriveRenderer {
         if(len<.001||r.tags.highway==="service")continue;
         const at=d=>({x:a.x+dx*d/len,y:a.y+dy*d/len});
         if(r.tags.lane_markings!=="no"&&width>=5)
-          for(const side of [-1,1])addQuad(mark,a,b,.10,side*(width/2-.17),.065);
+          for(const side of [-1,1]){
+            // A single dashed separator shared by the through road and ramp.
+            if(r.id==='practice-acceleration'&&side===-1)continue;
+            if(r.id==='e58-main'&&i===2&&side===1){
+              for(const [from,to] of dashSpans(0,len,6,3))addQuad(mark,at(from),at(to),.18,width/2,.074);
+            }else addQuad(mark,a,b,.10,side*(width/2-.17),.065);
+          }
         for(const offset of separators)
           for(const [from,to] of dashSpans(travelled,len,8,3))
             addQuad(mark,at(from),at(to),.105,offset,.069);
@@ -980,11 +987,35 @@ export class DriveRenderer {
   }
   setRoadRules(records, roads, focus = this.base) {
     const signature =
-      records.length + ":" + roads.length + ":" + Math.floor(focus.x / 500) + ":" + Math.floor(focus.y / 500);
+      this.course?.id+":"+records.length + ":" + roads.length + ":" + Math.floor(focus.x / 500) + ":" + Math.floor(focus.y / 500);
     if (this.ruleSignature === signature) return;
     this.ruleSignature = signature;
     disposeGroup(this.ruleGroup,this.shared);
     const clear=roadsideSpace(roads);
+    if(this.course?.route)for(const sign of planSigns(this.course,roads)){
+      const g=new THREE.Group();g.position.copy(this.local(sign));g.rotation.y=-sign.heading;
+      this.ruleGroup.add(g);
+      const round=sign.kind==='speed';
+      const board=canvasTexture(round?256:768,256,(c,w,h)=>{
+        c.textAlign='center';c.textBaseline='middle';
+        if(round){
+          c.fillStyle='#fff';c.beginPath();c.arc(128,128,125,0,Math.PI*2);c.fill();
+          c.lineWidth=22;c.strokeStyle='#e21f27';c.beginPath();c.arc(128,128,111,0,Math.PI*2);c.stroke();
+          c.fillStyle=this.course.country==='JP'?'#16377b':'#101215';c.font='900 132px Arial';
+          c.fillText(sign.limit,128,136,182);
+        }else{
+          c.fillStyle=sign.green?'#006544':'#084da2';c.fillRect(0,0,w,h);
+          c.strokeStyle='#fff';c.lineWidth=9;c.strokeRect(10,10,w-20,h-20);
+          c.fillStyle='#fff';c.font='bold 152px Arial';c.fillText(sign.arrow,104,123);
+          c.font='bold 90px sans-serif';c.fillText(sign.text,467,128,525);
+        }
+      });
+      const top=round?2.55:3.45;
+      cylinderBetween(g,[0,0,0],[0,top,0],.047,mat('#adbabd',.45));
+      const face=new THREE.Mesh(new THREE.PlaneGeometry(round?1.08:3.24,1.08),
+        new THREE.MeshBasicMaterial({map:board.texture,alphaTest:.25,toneMapped:false}));
+      face.position.set(0,top,.063);g.add(face);
+    }
     for (const rule of records) {
       if (Math.hypot(rule.x - focus.x, rule.y - focus.y) > 2100) continue;
       let best = { distance: Infinity, heading: 0 };
@@ -1425,7 +1456,7 @@ export class DriveRenderer {
 
     const w = innerWidth,
       h = innerHeight;
-    const studio=state.intro&&(state.menuStep===0||(state.menuStep===2&&state.garageView!=='interior'));
+    const studio=state.finishCamera==null&&state.intro&&(state.menuStep===0||(state.menuStep===2&&state.garageView!=='interior'));
     if (this.width !== w || this.height !== h || this.studio!==studio) {
       this.studio=studio;
       this.width = w;
@@ -1448,6 +1479,21 @@ export class DriveRenderer {
     }
     if(state.intro&&state.menuStep===2&&state.garageView==='interior')
       state={...state,intro:false,speed:0,gear:1,steer:0,parkingBrake:true};
+    if(state.finishCamera!=null){
+      const t=state.finishCamera;
+      this.interior.visible=false;this.externalCar.visible=true;
+      this.externalCar.position.copy(this.local(state.position,.13));
+      this.externalCar.rotation.set(0,-state.heading,0,'YXZ');
+      const ahead=new THREE.Vector3(Math.sin(state.heading),0,-Math.cos(state.heading));
+      const side=new THREE.Vector3(Math.cos(state.heading),0,Math.sin(state.heading));
+      const target=this.local(state.position,1);
+      this.introCamera.clearViewOffset();
+      this.introCamera.position.copy(target).addScaledVector(side,-7+1.4*t)
+        .addScaledVector(ahead,5-t*4);
+      this.introCamera.position.y+=12+2.1*t;
+      this.introCamera.lookAt(target);
+      this.renderer.setRenderTarget(null);this.renderer.render(this.scene,this.introCamera);return;
+    }
     if(state.flip){
       // Rotate around the chassis centre, not the driver or the tyres.
       const {angle,t,lift,offset}=state.flip;
