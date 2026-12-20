@@ -56,6 +56,13 @@ export const VEHICLES = [
   },
 ];
 
+// Race-only tuning. Damage scales collision speed loss, not practice handling.
+export const tuning={
+  prius:  {kmh:166,grip:9.4,damage:1.12,role:['직선 특화','Straight-line speed']},
+  i30:    {kmh:158,grip:11,damage:1.24,role:['코너 특화','Corner specialist']},
+  alphard:{kmh:153,grip:8.9,damage:.83,role:['안정형','Stable tourer']},
+  trail:  {kmh:148,grip:8.3,damage:.65,role:['충돌 저항','Impact resistance']}
+};
 // Convert the published outer-front-wheel radius to the rear-axle-centre
 // radius used by the low-speed bicycle model. It is not a body-clearance radius.
 export function minimumRearRadius(car) {
@@ -100,8 +107,13 @@ export function integrateVehicle(state, input, car, dt) {
   // Keyboard input is a steering request, not an instant wheel angle. The
   // low-speed limit follows each car's dimensions; the high-speed envelope is
   // a beginner driving aid, not a claim about measured steering feel.
-  const limit = Math.min(steeringLimit(car), Math.atan(((input.racing ? 9.4 : 3.3) * car.wheelbase) / (state.speed ** 2 + 1)));
-  const target = input.steer ? input.steer * limit : state.speed < 0.2 ? state.steer : 0;
+  const profile=input.racing?tuning[car.id]:null;
+  const grip=input.racing?(profile?.grip??9.4):3.3;
+  const limit = Math.min(steeringLimit(car), Math.atan((grip * car.wheelbase) / (state.speed ** 2 + 1)));
+  // Keep the first tap gentle. Sustained full lock adds grip in fast bends.
+  const highSpeed=input.racing?Math.max(0,Math.min(1,(state.speed-14)/14)):0;
+  const extra=highSpeed*.48*Math.abs(input.steer||0)**3;
+  const target = input.steer ? input.steer * Math.min(steeringLimit(car),limit*(1+extra)) : state.speed < 0.2 ? state.steer : 0;
   // Limit the fraction of lock applied per second as well as the physical
   // steering rate. At speed a tap is a correction, a hold builds into a turn.
   const outward=input.steer&&state.steer*input.steer>=0&&Math.abs(target)>Math.abs(state.steer);
@@ -110,14 +122,16 @@ export function integrateVehicle(state, input, car, dt) {
     : Math.min(input.racing ? .84 : .43, Math.max(limit,Math.abs(state.steer))/(input.racing ? .14 : .21));
   const steer = state.steer + Math.max(-dt * rate, Math.min(dt * rate, target - state.steer));
   const boosted=input.racing&&input.boost>0&&state.gear>0&&!input.brake;
-  const cap=state.gear<0?REVERSE_LIMIT:boosted?TOP_SPEED*1.1:Math.max(TOP_SPEED,state.speed-4*dt);
+  const pad=input.racing&&state.gear>0&&!input.brake?Math.max(0,Math.min(dt,input.pad||0)):0;
+  const top=profile?profile.kmh/3.6:TOP_SPEED;
+  const cap=state.gear<0?REVERSE_LIMIT:boosted||pad?top*1.1:Math.max(top,state.speed-4*dt);
   const thrust=longitudinal(state.speed,state.gear,input,car)+(input.racing?(input.draftPower||0):0);
-  const speed=Math.max(0,Math.min(cap,state.speed+thrust*(boosted&&thrust>0?1.10:1)*dt));
+  const speed=Math.max(0,Math.min(cap,state.speed+pad*6.25+thrust*(boosted&&thrust>0?1.10:1)*(input.racing&&thrust>0?1-(input.loss||0):1)*dt));
   const velocity = speed * state.gear;
   const yaw = (velocity / car.wheelbase) * Math.tan(steer);
   // Controlled tyre slip: braking into a loaded corner rotates the chassis
   // a little ahead of its path. Grip returns smoothly on exit.
-  const load=Math.min(1,Math.abs(yaw*velocity)/9.4);
+  const load=Math.min(1,Math.abs(yaw*velocity)/grip);
   const slide=input.racing&&velocity>11?Math.sign(yaw)*load**2*(.026+.105*(input.brake||0)):0;
   const slip=input.racing?(state.slip||0)+(slide-(state.slip||0))*(1-Math.exp(-dt*7)):0;
   const rotation=yaw*(1+Math.abs(slip)*.84);

@@ -29,8 +29,8 @@ await check(401,board);
 await check(401,board,null,undefined,'&orderBy=%22score%22&limitToLast=11');
 await check(200,board,null,undefined,'&orderBy=%22score%22&limitToLast=10');
 const raceQuery='&orderBy=%22cs%22&limitToFirst=10';
-for(const track of ['neon','blue','pine']){
- const race='sprintV1/'+track,own=race+'/'+uid,run={tag:'R12',cs:15550,at:{'.sv':'timestamp'}};
+for(const collection of ['sprintV1','sprintFinishV2'])for(const track of ['neon','blue','pine']){
+ const race=collection+'/'+track,own=race+'/'+uid,run={tag:'R12',cs:15550,at:{'.sv':'timestamp'}};
  await check(401,own,null,run);
  await check(200,own,uid,run);
  await check(200,own,uid);

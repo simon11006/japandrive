@@ -1,4 +1,5 @@
 import {t, LANG} from './i18n.mjs';
+import {tuning} from './vehicles.mjs';
 import {COUNTRIES} from './country-profiles.mjs';
 const en=LANG==='en', tr=(ko,english)=>en?english:ko;
 const icons={
@@ -81,7 +82,7 @@ export function createRoom(root,state,actions){
      root.dataset.mode=mode;
      root.setAttribute('aria-label',sprint?tr('레이스 준비','Race setup'):tr('드라이브 준비','Drive setup'));
      $('.room-head span').textContent=' / '+(sprint?'APEX SPRINT':tr('운전 연습','Driving practice'));
-     const rank=$('#room-rank'),label=sprint?tr('1구간 세계 랭킹','Stage 1 rankings'):'TOP 10';
+     const rank=$('#room-rank'),label=sprint?tr('완주 세계 랭킹','World times'):'TOP 10';
      rank.innerHTML=icon('cup')+label;rank.setAttribute('aria-label',label);
      tabs[2].querySelector('small').textContent=sprint?tr('난이도','Difficulty'):names[2];
      $('#room-go').setAttribute('aria-label',sprint?tr('레이스 시작','Start race'):tr('출발','Drive'));
@@ -110,7 +111,7 @@ export function createRoom(root,state,actions){
      const mins=Math.floor(course.seconds/60),seconds=course.seconds%60;
      const eta=tr('약 '+mins+'분'+(seconds?' '+seconds+'초':''),'≈ '+mins+'m'+(seconds?' '+seconds+'s':''));
      stats=[(course.metres/1000).toFixed(1)+' km',eta,tr('20대 출전','20 racers')];
-     note=tr('추월·코너·청록 패드로 충전 · 50%마다 SPACE / BOOST','Pass, corner or hit cyan pads · SPACE / BOOST at 50%');
+     note=tr('청록 패드 최대 +18 km/h · 50%마다 SPACE / BOOST','Cyan pads up to +18 km/h · SPACE / BOOST at 50%');
    }else if(step===1){
      const country=COUNTRIES[course.country];
      category=(en?country.english:country.name)+'  ·  '+t(course.region.split(' · ')[0]);
@@ -122,6 +123,11 @@ export function createRoom(root,state,actions){
      description=t(car.choiceHint);
      stats=[tr('차폭 ','Width ')+car.width+' m',tr('회전 반경 ','Turn radius ')+car.turningRadius+' m'];
      note=view==='exterior'?tr('↔  드래그해서 차량 회전','↔  Drag to rotate'):t(car.description);
+     if(sprint){
+       const spec=tuning[car.id];
+       description=spec.role[en?1:0];
+       stats=[spec.kmh+' km/h',tr('코너링 ','Grip ')+spec.grip,tr('충돌 손실 ','Hit loss ')+Math.round(spec.damage*100)+'%'];
+     }
    }else{
      category=sprint?'DIFFICULTY':'TRAFFIC';
      description=t(level.description);

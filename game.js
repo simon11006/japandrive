@@ -822,10 +822,6 @@ let race=null,chosenTrack=tracks[0],practiceCar=null;
 const raceText=(ko,en)=>LANG==='en'?en:ko;
 const trackName=def=>def.name[LANG==='en'?1:0];
 const bestKey=def=>'keep-left-endurance-1-'+def.id;
-const splitKey=def=>'keep-left-sprint-1-'+def.id;
-function splitBest(def){
-  try{return JSON.parse(localStorage.getItem(splitKey(def)))?.time}catch{return undefined}
-}
 function loadBest(def){
   try{
     const best=JSON.parse(localStorage.getItem(bestKey(def)));
@@ -881,7 +877,7 @@ function launchFromRoom(){
   return startCourse(chosenTrack);
 }
 function prepareRace(def){
-  const world=makeRace(def);
+  const world=makeRace(def,Math.floor(Math.random()*2**32));
   race=new RaceClock(world,loadBest(def),raceLevel.stars);
   race.countdown=3;
   gasLevel=brakeLevel=0;
@@ -929,11 +925,6 @@ function finishRace(){
   points=prize.total;
   if(unlocked)paint=prize.tier;
   const persisted=measuring||saveCareer();
-  const split=race.splitTime;
-  const prior=splitBest(race.world.def);
-  if(!measuring&&Number.isFinite(split)&&(!prior||split<prior))try{
-    localStorage.setItem(splitKey(race.world.def),JSON.stringify({time:split}));
-  }catch{}
   const record=!race.best||race.elapsed<race.best.time;
   let stored=false;
   if(record&&!measuring)try{
@@ -947,9 +938,9 @@ function finishRace(){
     paint<3?raceText('다음 도색까지 ','Next paint ')+((paint===1?180:360)-points)+' XP':raceText('모든 도색 해금','All paints unlocked')));
   reward.className='prize';
   if(!persisted)reward.textContent+=raceText(' · 저장 불가',' · Not saved');
-  const world=put('button',raceText('1구간 세계 랭킹','Stage 1 rankings')+'  ·  '+clock(split));
+  const world=put('button',raceText('완주 기록 등록 · 세계 랭킹','Submit finish · World times')+'  ·  '+clock(race.elapsed));
   world.className='world-record';world.hidden=measuring;
-  world.onclick=()=>openRaceRanking(race.world.def,Math.min(split,prior??Infinity));
+  world.onclick=()=>openRaceRanking(race.world.def,race.elapsed);
   raceResultActions(put);
 }
 function raceResultActions(put){
@@ -965,7 +956,7 @@ function burst(){
 }
 bindDriveAction($('#turbo'),burst);
 function raceHud(){
-  document.body.classList.toggle('boosting',race.boost>0&&!paused&&!done);
+  document.body.classList.toggle('boosting',(race.boost>0||race.padBoost>0)&&!paused&&!done);
   const call=$('#race-call');
   $('#race-place strong').textContent=race.rank;
   const {fork,pinch,def}=race.world;
@@ -982,7 +973,7 @@ function raceHud(){
   turbo.classList.toggle('ready',race.charge>=50);
   turbo.querySelector('span').textContent=Math.floor(race.charge)+'%';
   turbo.querySelector('i').style.transform='scaleX('+race.charge/100+')';
-  const status=race.rolling?raceText("전복 +3초","ROLL +3 s"):race.recovery>race.elapsed?'+3 s':race.boost>0?'BOOST':
+  const status=race.rolling?raceText("전복 +3초","ROLL +3 s"):race.recovery>race.elapsed?'+3 s':race.powerLoss>.05?'−'+Math.round(race.powerLoss*100)+'% POWER':race.padBoost>0?'PAD BOOST':race.boost>0?'BOOST':
     race.emptyUntil>t?raceText('50% 필요','NEED 50%'):
     d>fork.start-100&&d<fork.end-95?raceText('↖ 안쪽 지름길','↖ SHORTCUT'):
     Math.abs(pinch-45-d)<78?raceText('차로 좁아짐','NARROW'):
@@ -1033,7 +1024,7 @@ const room=createRoom($('#drive-room'),()=>({
 }),{
   step:showRoomTab,
   back:()=>{if(!busy)returnToTitle()},help:openManual,
-  rank:()=>sprintMenu?openRaceRanking(chosenTrack,splitBest(chosenTrack)):openRanking(selectedCourse,difficulty),
+  rank:()=>sprintMenu?openRaceRanking(chosenTrack,loadBest(chosenTrack)?.time):openRanking(selectedCourse,difficulty),
   rotate:dx=>{
     if(garageView==='exterior')garageYaw=(garageYaw??driver?.menuStage?.model?.rotation.y??-.12)+dx;
   },
@@ -2607,7 +2598,7 @@ function frameBody(t) {
           gas: parkingBrake || simulationTime < shiftHoldUntil ? 0 : gasLevel,
           brake: parkingBrake || simulationTime < shiftHoldUntil ? 1 : brakeLevel,
           creep: !parkingBrake && simulationTime >= shiftHoldUntil,
-          steer: steeringInput,racing:!!race,boost:turboGas?race.boost:0,
+          steer: steeringInput,racing:!!race,boost:turboGas?race.boost:0,pad:race?.padBoost,loss:race?.powerLoss,
           draftPower:race&&(gas||turboGas)&&!brake&&gear>0&&!parkingBrake?
             (race.slipUntil>race.time?4.2:race.draft*2.9+(speed<18?.88:0)):0,
         },
@@ -2766,7 +2757,7 @@ function frameBody(t) {
       refreshNearFeatures();
       updateRoads();
     }
-    sound.update(dt, { vehicle:car.id,racing:!!race,boost:race?.boost||0, speed, gas:gasLevel, brake:brakeLevel, steer, parkingBrake,
+    sound.update(dt, { vehicle:car.id,racing:!!race,boost:race?.boost||race?.padBoost||0, speed, gas:gasLevel, brake:brakeLevel, steer, parkingBrake,
       gear, blinker, running: !paused && !done && !race?.countdown && !document.hidden });
     const shot=done&&race?.shotStart!=null?(t-race.shotStart)/1000:null;
     if(shot!=null&&shot>=4.2){race.shotStart=null;finishRace()}
@@ -2783,7 +2774,7 @@ function frameBody(t) {
       tolls:tollSession?.gates||[],
       traffic:field,
       engine:sound.state,
-      raceStatus:race?{track:race.world,along:race.along||0,rivals:race.rivals,charge:race.charge,brake:brakeLevel,gas:gasLevel,slip:race.slip||0,rank:race.rank,time:clock(race.elapsed),boost:race.boost,
+      raceStatus:race?{track:race.world,along:race.along||0,rivals:race.rivals,charge:race.charge,brake:brakeLevel,gas:gasLevel,slip:race.slip||0,rank:race.rank,time:clock(race.elapsed),boost:race.boost||race.padBoost,
         recovered:race.recovery>race.elapsed}:null,
       flip:race?.flip,
       shake:race?.nextHit>race?.time?race.shake*Math.sin((race.nextHit-race.time)*56)*Math.min(1,(race.nextHit-race.time)*4):0,

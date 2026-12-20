@@ -53,6 +53,31 @@
           }
         }
       }
+    },
+    "sprintFinishV2": {
+      "$track": {
+        ".indexOn": [
+          "cs"
+        ],
+        ".read": "query.orderByChild == 'cs' && query.limitToFirst != null && query.limitToFirst > 0 && query.limitToFirst <= 10 && query.startAt == null && query.endAt == null && query.equalTo == null",
+        "$uid": {
+          ".read": "auth != null && auth.uid == $uid",
+          ".write": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous' && $track.matches(/^(neon|blue|pine)$/) && newData.exists() && (!data.exists() || newData.child('cs').val() < data.child('cs').val())",
+          ".validate": "newData.hasChildren(['tag','cs','at'])",
+          "tag": {
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{3}$/)"
+          },
+          "cs": {
+            ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() <= 360000 && (($track == 'neon' && newData.val() >= 11800) || ($track == 'blue' && newData.val() >= 11400) || ($track == 'pine' && newData.val() >= 9900))"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() == now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }

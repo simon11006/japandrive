@@ -41,7 +41,7 @@ async function top(path,timed){
   const query=timed?'orderBy=%22cs%22&limitToFirst=10':'orderBy=%22score%22&limitToLast=10';
   const response=await fetch(config.databaseURL+'/'+path+'.json?'+query,
     {cache:'no-store',signal:AbortSignal.timeout(8500)});
-  if(!response.ok)throw new Error('Board unavailable');
+  if(!response.ok)throw Object.assign(new Error('Board unavailable'),{status:response.status});
   return sortedEntries(await response.json(),timed);
 }
 export function openRaceRanking(def,seconds,preview=false){
@@ -51,7 +51,7 @@ export function openRaceRanking(def,seconds,preview=false){
 }
 export function openRanking(course,traffic,score,preview=false){
   const timed=traffic===null;
-  const path=timed?'sprintV1/'+course.id:'keepLeftV1/'+course.id+'/'+traffic.id;
+  const path=timed?'sprintFinishV2/'+course.id:'keepLeftV1/'+course.id+'/'+traffic.id;
   const display=value=>timed?formatTime(value):String(value);
   const tr=(ko,en)=>document.documentElement.lang==='en'?en:ko;
   const node=(tag,text,cls)=>{
@@ -72,7 +72,7 @@ export function openRanking(course,traffic,score,preview=false){
   const panel=node('section',null,'rank-driver'),board=node('section',null,'rank-board');
   const stage=node('div',null,'rank-grid'),head=node('div',null,'rank-head');
   head.append(node('b','KEEP LEFT'),close);
-  panel.append(node('h2',timed?tr('세계 기록','World times'):tr('코스 랭킹','Leaderboard')),node('p',course.name+'  /  '+(timed?tr('1구간','Stage 1'):traffic.name),'rank-course'));
+  panel.append(node('h2',timed?tr('세계 기록','World times'):tr('코스 랭킹','Leaderboard')),node('p',course.name+'  /  '+(timed?tr('전체 완주','Full race'):traffic.name),'rank-course'));
   const title=node('h3','TOP 10');
   board.append(title);
   stage.append(panel,board);
@@ -84,8 +84,17 @@ export function openRanking(course,traffic,score,preview=false){
     const id=++request;
     status.textContent=tr('순위를 불러오는 중…','Loading scores…');
     try{
-      const rows=preview?[{tag:'KLP',score:timed?12853:150},{tag:'ABC',score:timed?13881:120},{tag:'CAR',score:timed?13881:120}]:await top(path,timed);
+      let legacy=false;
+      const rows=preview?[{tag:'KLP',score:timed?12853:150},{tag:'ABC',score:timed?13881:120},{tag:'CAR',score:timed?13881:120}]:await top(path,timed).catch(error=>{
+        if(!timed||![401,403].includes(error.status))throw error;
+        // Never combine short splits and full race times.
+        legacy=true;
+        return top('sprintV1/'+course.id,true);
+      });
       if(request!==id)return;
+      title.textContent=legacy?tr('1구간 TOP 10','Stage 1 TOP 10'):'TOP 10';
+      const form=panel.querySelector('form');
+      if(form)form.style.display=legacy?'none':'';
       list.replaceChildren();
       let rank=0;
       rows.forEach(({tag,score,uid},i)=>{
@@ -97,7 +106,8 @@ export function openRanking(course,traffic,score,preview=false){
         li.append(node('span',String(rank).padStart(2,'0')),node('strong',tag),node('b',display(score)));
         list.append(li);
       });
-      status.textContent=rows.length?'':tr('첫 기록에 도전하세요.','Set the first score.');
+      status.textContent=legacy?tr('완주 랭킹 준비 중 · 기존 1구간 기록만 표시합니다.','Full races pending · Showing previous stage 1 times only.'):
+        rows.length?'':tr('첫 기록에 도전하세요.','Set the first score.');
     }catch{
       if(request===id)status.textContent=tr('순위 서버에 연결할 수 없습니다. 주행은 계속할 수 있어요.','Leaderboard offline. You can still drive.');
     }
@@ -108,11 +118,11 @@ export function openRanking(course,traffic,score,preview=false){
     tag.setAttribute('aria-label',tr('영문 또는 숫자 세 자리','Three letters or digits'));
     tag.oninput=()=>{tag.value=tag.value.toUpperCase()};
     const total=node('div',null,'rank-score');
-    total.append(node('span',timed?tr('내 최고 기록','Personal best'):tr('내 점수','My score')),node('b',display(score)));
+    total.append(node('span',timed?tr('완주 기록','Finish time'):tr('내 점수','My score')),node('b',display(score)));
     if(!timed)total.append(node('i','PTS'));
     panel.append(total);
     form.append(tag,save);
-    panel.append(form,node('small',timed?tr('영문·숫자 3자리와 코스 최고 기록이 공개됩니다. 더 빠른 기록만 저장합니다.','Three letters or digits and your course best are public. Only faster times are saved.'):tr('영문·숫자 3자리와 최고 점수가 공개돼요.','Three letters or digits and your score are public. Best score per browser.')),message);
+    panel.append(form,node('small',timed?tr('영문·숫자 3자리와 완주 기록이 공개됩니다. 더 빠른 기록만 저장합니다.','Three letters or digits and your course best are public. Only faster times are saved.'):tr('영문·숫자 3자리와 최고 점수가 공개돼요.','Three letters or digits and your score are public. Best score per browser.')),message);
     form.onsubmit=async e=>{
       e.preventDefault();
       if(save.disabled||preview)return;

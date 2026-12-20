@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {tracks,makeRace,trackPose,sprintPreviewPose,RaceClock} from '../race.mjs';
-import {integrateVehicle,VEHICLES} from '../vehicles.mjs';
+import {integrateVehicle,VEHICLES,tuning} from '../vehicles.mjs';
 import {nearestOnSegment} from '../simulation.mjs';
 for(const def of tracks){
 const world=makeRace(def),{route}=world;
@@ -307,8 +307,8 @@ test('burst accelerates beyond top speed, tapers off, and stays out of practice'
  assert.equal(step(v,false,2).speed,44);
  const low={...v,speed:14};
  assert.ok(Math.abs((step(low,true,2).speed-14)/(step(low,true,0).speed-14)-1.1)<1e-8);
- const b=step(v,true,2);
- assert.ok(b.speed>44&&b.speed<=48.4);
+ const top=tuning.prius.kmh/3.6,b=step({...v,speed:top},true,2);
+ assert.ok(b.speed>top&&b.speed<=top*1.1);
  assert.ok(step(b,true,0).speed<b.speed);
 });
 test('strong vehicle collision rolls and recovers once, ordinary bump does not',()=>{
@@ -356,4 +356,87 @@ test('near miss with a visible gap must not trigger impact',()=>{
  Object.assign(bot,{lane:0,progress:40+(bot.length+car.length)/2+.12,speed:9});
  const state={...trackPose(world.route,40),speed:28,gear:1,steer:0};
  assert.equal(r.resolveContact(state,car).impact,undefined);assert.equal(r.impacts,0);
+});
+
+test('pad adds a bounded speed impulse for 0.8 s without spending manual charge',()=>{
+ const w=makeRace(tracks[0]),r=new RaceClock(w),car=VEHICLES[0];
+ r.rivals=[];
+ r.metres=w.pads[0].s-1;
+ const pos=trackPose(w.route,w.pads[0].s+.1,w.pads[0].lane);
+ r.update(.05,pos,25);
+ assert.equal(r.padBoost,.8);
+ assert.equal(r.charge,85);
+ let v={...pos,speed:25,gear:1,steer:0},added=0;
+ for(let i=0;i<17;i++){
+   const step=pad=>integrateVehicle(v,{gas:1,racing:true,pad},car,.05);
+   const next=step(r.padBoost);
+   added+=next.speed-step(0).speed;
+   v=next;
+   r.update(.05,pos,v.speed);
+ }
+ assert.ok(Math.abs(added*3.6-18)<1e-6);
+ assert.equal(r.padBoost,0);
+ assert.equal(integrateVehicle(v,{gas:1,pad:.8},car,.05).speed,integrateVehicle(v,{gas:1},car,.05).speed);
+});
+
+test('four sprint builds have different caps, sustained cornering and recoverable contact damage',()=>{
+ const w=makeRace(tracks[0]);
+ const stats=VEHICLES.map(car=>{
+   const race=new RaceClock(w),bot=race.rivals[0];
+   race.rivals=[bot];
+   Object.assign(bot,{progress:44,speed:12,lane:0});
+   const v={...trackPose(w.route,40),gear:1,speed:28,steer:0};
+   race.metres=40;
+   race.update(.01,v,v.speed);
+   assert.ok(race.resolveContact(v,car).impact);
+   const loss=race.powerLoss;
+   race.time+=1.5;
+   assert.equal(race.powerLoss,0);
+   let state=v;
+   for(let i=0;i<18;i++)state=integrateVehicle(state,{racing:true,gas:1,steer:1},car,.05);
+   assert.ok(state.heading>.22);
+   const top=tuning[car.id].kmh/3.6;
+   assert.equal(integrateVehicle({...v,speed:top},{racing:true,gas:1},car,.05).speed,top);
+   return [top,state.heading,loss];
+ });
+ for(let i=0;i<3;i++)assert.equal(new Set(stats.map(row=>row[i])).size,4);
+});
+
+test('after a pass on the right and return at full speed, a trailing legend can retake the lead cleanly',()=>{
+ const def=tracks[0],w=makeRace({...def,line:[[0,0],[def.metres,0]]});
+ w.fork={start:Infinity,end:Infinity};
+ const r=new RaceClock(w);
+ assert.deepEqual([0,1,2,3,4].map(i=>r.rivals.filter(b=>b.tier===i).length),[2,4,5,5,3]);
+ const b=r.rivals.find(b=>b.tier===0);
+ r.rivals=[b];
+ const v=tuning.prius.kmh/3.6;
+ Object.assign(b,{progress:510,lane:-2.2,speed:32});
+ r.metres=500;r.time=r.botClock=20;
+ let returned=false,peak=0,passed=false;
+ for(let i=0;i<900;i++){
+   const d=500+i*.05*v;
+   const x=6.6-4.4*Math.min(1,Math.max(0,(d-609)/100));
+   r.update(.05,trackPose(w.route,d,x),v);
+   if(x>2.21)continue;
+   if(r.rank===1)returned=true;
+   peak=Math.max(peak,b.speed);
+   if(returned&&b.progress>d+6){passed=true;break}
+ }
+ assert.ok(returned&&passed&&peak>v);
+});
+
+test('seeded oncoming groups vary from one to three cars and remain stable between frames',()=>{
+ for(const seed of [1,2,5,829]){
+   const w=makeRace(tracks[0],seed);
+   const counts=[];
+   for(let i=0;i<3;i++){
+     const along=250+i*trafficSpacing()-50;
+     const cars=opposingTraffic(w,along,0);
+     const later=opposingTraffic(w,along,.1);
+     counts.push(cars.length);
+     assert.deepEqual(cars.map(c=>c.id),later.map(c=>c.id));
+     for(const [j,c] of cars.entries())assert.ok(Math.abs(c.progress-later[j].progress-1.6)<1e-7);
+   }
+   assert.deepEqual(counts.sort(),[1,2,3]);
+ }
 });
