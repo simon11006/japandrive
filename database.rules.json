@@ -14,7 +14,7 @@
             ".write": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous' && $course.matches(/^(tokyo-shinjuku|au-sydney|nz-auckland|osaka-midosuji|au-newtown|nz-devonport|fukuoka-hakata|au-manly|nz-mission-bay|kyoto-higashiyama|au-katoomba|nz-queenstown|sapporo-odori|motobu-first|chatan-town|naha-city|onna-coast|motobu-hills|e58-express)$/) && $traffic.matches(/^(easy|normal|hard)$/) && newData.exists() && (!data.exists() || newData.child('score').val() > data.child('score').val())",
             ".validate": "newData.hasChildren(['tag','score','at'])",
             "tag": {
-              ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{3}$/)"
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{1,6}$/)"
             },
             "score": {
               ".validate": "newData.isNumber() && newData.val() >= -5000 && newData.val() <= 2500 && newData.val() % 5 == 0"
@@ -75,6 +75,33 @@
           },
           "$other": {
             ".validate": false
+          }
+        }
+      }
+    },
+    "sprintFinishV3": {
+      "$track": {
+        "$stars": {
+          ".indexOn": [
+            "cs"
+          ],
+          ".read": "$stars.matches(/^[1-5]$/) && $track.matches(/^(neon|blue|pine)$/) && query.orderByChild == 'cs' && query.limitToFirst != null && query.limitToFirst > 0 && query.limitToFirst <= 10 && query.startAt == null && query.endAt == null && query.equalTo == null",
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid",
+            ".write": "$stars.matches(/^[1-5]$/) && auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous' && $track.matches(/^(neon|blue|pine)$/) && newData.exists() && (!data.exists() || newData.child('cs').val() < data.child('cs').val())",
+            ".validate": "newData.hasChildren(['tag','cs','at'])",
+            "tag": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{1,6}$/)"
+            },
+            "cs": {
+              ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() <= 360000 && (($track == 'neon' && newData.val() >= 11800) || ($track == 'blue' && newData.val() >= 11400) || ($track == 'pine' && newData.val() >= 9900))"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() == now"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         }
       }

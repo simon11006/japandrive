@@ -1,4 +1,5 @@
 import {t, LANG} from './i18n.mjs';
+import {legendSpeed} from './race.mjs';
 import {tuning} from './vehicles.mjs';
 import {COUNTRIES} from './country-profiles.mjs';
 const en=LANG==='en', tr=(ko,english)=>en?english:ko;
@@ -132,7 +133,7 @@ export function createRoom(root,state,actions){
      category=sprint?'DIFFICULTY':'TRAFFIC';
      description=t(level.description);
      stats=[sprint?'★'.repeat(level.stars)+'☆'.repeat(5-level.stars):level.cars+tr('대',' cars'),t(car.name),city(course)];
-     note=sprint?tr('오른쪽 두 차로 · 맞은편 교통량 ','Oncoming traffic · right lanes ')+(75+5*level.stars)+'%':t(course.subtitle);
+     note=sprint?tr('전설급 최고속도 ','Legend top speed ')+legendSpeed(level.stars)+' km/h · '+tr('맞은편 교통량 ','Oncoming traffic ')+(75+5*level.stars)+'%':t(course.subtitle);
    }
    $('.room-index').textContent=pad(index+1)+'   /   '+pad(items.length)+'     '+category;
    $('.room-hero strong').textContent=main;
@@ -169,7 +170,7 @@ export function createRoom(root,state,actions){
    if(step===1&&sprint){
      const record=document.createElement('strong');
      record.className='room-best';
-     record.textContent=tr('개인 최고 기록','Personal best')+'   '+(best||'—');
+     record.textContent='★'+level.stars+'  '+tr('개인 최고 기록','Personal best')+'   '+(best||'—');
      switcher.replaceChildren(record);
    }else if(step===1){
      switcher.replaceChildren(...[...document.querySelectorAll('#course-filters button')].map(b=>option(t(b.textContent),b.dataset.filter===filter,()=>actions.filter(b))));
@@ -182,8 +183,8 @@ export function createRoom(root,state,actions){
        spin.innerHTML=icon('rotate')+' 360°';
        switcher.append(spin);
        if(sprint){
-         const {tier,paint}=state();
-         const color=option(tier?['STOCK','ION BLUE','PLASMA','GOLD'][paint]+' ↻':tr('완주 시 도색·휠 해금','Finish for paint & rims'),false,actions.paint);
+         const {tier,paintName}=state();
+         const color=option(tier?paintName+' ↻':tr('완주 시 도색·휠 해금','Finish for paint & rims'),false,actions.paint);
          color.disabled=!tier;
          color.removeAttribute('aria-pressed');
          switcher.append(color);

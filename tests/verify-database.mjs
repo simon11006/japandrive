@@ -45,4 +45,23 @@ for(const collection of ['sprintV1','sprintFinishV2'])for(const track of ['neon'
  await check(200,race,null,undefined,raceQuery);
 }
 await check(401,'sprintV1/unknown/'+uid,uid,{tag:'ABC',cs:12000,at:{'.sv':'timestamp'}});
+await check(200,path,uid,{...entry,score:115,tag:'RACER6'});
+await check(401,path,uid,{...entry,score:120,tag:'RACER77'});
+const finish={tag:'RACER6',cs:18000,at:{'.sv':'timestamp'}};
+for(const track of ['neon','blue','pine'])for(let stars=1;stars<=5;stars++){
+ const board='sprintFinishV3/'+track+'/'+stars,own=board+'/'+uid;
+ await check(401,own,null,finish);
+ await check(200,own,uid,finish);
+ await check(401,own,uid,finish);
+ await check(401,own,'other',{...finish,cs:16000});
+ for(const tag of ['','AB!','ABC1234','abc'])await check(401,own,uid,{...finish,cs:16500,tag});
+ await check(200,own,uid,{...finish,cs:16000,tag:'K'});
+ await check(401,board);
+ await check(200,board,null,undefined,raceQuery);
+ await check(401,board,null,undefined,raceQuery.replace('=10','=11'));
+}
+for(const key of ['pine/0','pine/6','pine/01','bad/2']){
+ await check(401,'sprintFinishV3/'+key+'/'+uid,uid,finish);
+ await check(401,'sprintFinishV3/'+key,null,undefined,raceQuery);
+}
 console.log('Realtime Database rules OK');

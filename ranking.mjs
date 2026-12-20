@@ -33,7 +33,7 @@ async function submit(path,tag,score,timed){
 }
 export function sortedEntries(data,timed){
   const field=timed?'cs':'score';
-  return Object.entries(data||{}).filter(([,row])=>row&&typeof row.tag==='string'&&/^[A-Z0-9]{3}$/.test(row.tag)&&Number.isInteger(row[field]))
+  return Object.entries(data||{}).filter(([,row])=>row&&typeof row.tag==='string'&&/^[A-Z0-9]{1,6}$/.test(row.tag)&&Number.isInteger(row[field]))
     .map(([uid,row])=>({uid,tag:row.tag,score:row[field],at:row.at}))
     .sort((a,b)=>(timed?a.score-b.score:b.score-a.score)||a.at-b.at).slice(0,10);
 }
@@ -44,14 +44,18 @@ async function top(path,timed){
   if(!response.ok)throw Object.assign(new Error('Board unavailable'),{status:response.status});
   return sortedEntries(await response.json(),timed);
 }
-export function openRaceRanking(def,seconds,preview=false){
+export function raceBoardPath(track,stars){
+  if(!Number.isInteger(stars)||stars<1||stars>5)throw new RangeError('Invalid difficulty');
+  return 'sprintFinishV3/'+track+'/'+stars;
+}
+export function openRaceRanking(def,level,seconds,preview=false){
   const en=document.documentElement.lang==='en';
-  return openRanking({id:def.id,name:def.name[en?1:0]},null,
+  return openRanking({id:def.id,name:def.name[en?1:0],level},null,
     Number.isFinite(seconds)?Math.round(seconds*100):undefined,preview);
 }
 export function openRanking(course,traffic,score,preview=false){
   const timed=traffic===null;
-  const path=timed?'sprintFinishV2/'+course.id:'keepLeftV1/'+course.id+'/'+traffic.id;
+  const path=timed?raceBoardPath(course.id,course.level.stars):'keepLeftV1/'+course.id+'/'+traffic.id;
   const display=value=>timed?formatTime(value):String(value);
   const tr=(ko,en)=>document.documentElement.lang==='en'?en:ko;
   const node=(tag,text,cls)=>{
@@ -72,7 +76,7 @@ export function openRanking(course,traffic,score,preview=false){
   const panel=node('section',null,'rank-driver'),board=node('section',null,'rank-board');
   const stage=node('div',null,'rank-grid'),head=node('div',null,'rank-head');
   head.append(node('b','KEEP LEFT'),close);
-  panel.append(node('h2',timed?tr('세계 기록','World times'):tr('코스 랭킹','Leaderboard')),node('p',course.name+'  /  '+(timed?tr('전체 완주','Full race'):traffic.name),'rank-course'));
+  panel.append(node('h2',timed?tr('세계 기록','World times'):tr('코스 랭킹','Leaderboard')),node('p',course.name+'  /  '+(timed?'★'.repeat(course.level.stars)+'☆'.repeat(5-course.level.stars)+' '+course.level.name:traffic.name),'rank-course'));
   const title=node('h3','TOP 10');
   board.append(title);
   stage.append(panel,board);
@@ -84,17 +88,8 @@ export function openRanking(course,traffic,score,preview=false){
     const id=++request;
     status.textContent=tr('순위를 불러오는 중…','Loading scores…');
     try{
-      let legacy=false;
-      const rows=preview?[{tag:'KLP',score:timed?12853:150},{tag:'ABC',score:timed?13881:120},{tag:'CAR',score:timed?13881:120}]:await top(path,timed).catch(error=>{
-        if(!timed||![401,403].includes(error.status))throw error;
-        // Never combine short splits and full race times.
-        legacy=true;
-        return top('sprintV1/'+course.id,true);
-      });
+      const rows=preview?[{tag:'KLP',score:timed?12853:150},{tag:'ABC',score:timed?13881:120},{tag:'CAR',score:timed?13881:120}]:await top(path,timed);
       if(request!==id)return;
-      title.textContent=legacy?tr('1구간 TOP 10','Stage 1 TOP 10'):'TOP 10';
-      const form=panel.querySelector('form');
-      if(form)form.style.display=legacy?'none':'';
       list.replaceChildren();
       let rank=0;
       rows.forEach(({tag,score,uid},i)=>{
@@ -106,23 +101,22 @@ export function openRanking(course,traffic,score,preview=false){
         li.append(node('span',String(rank).padStart(2,'0')),node('strong',tag),node('b',display(score)));
         list.append(li);
       });
-      status.textContent=legacy?tr('완주 랭킹 준비 중 · 기존 1구간 기록만 표시합니다.','Full races pending · Showing previous stage 1 times only.'):
-        rows.length?'':tr('첫 기록에 도전하세요.','Set the first score.');
+      status.textContent=rows.length?'':tr('첫 기록에 도전하세요.','Set the first score.');
     }catch{
       if(request===id)status.textContent=tr('순위 서버에 연결할 수 없습니다. 주행은 계속할 수 있어요.','Leaderboard offline. You can still drive.');
     }
   }
   if(Number.isInteger(score)){
     const form=node('form'),tag=node('input'),save=node('button',tr('기록 등록  →','Submit  →'),'primary');
-    Object.assign(tag,{required:true,minLength:3,maxLength:3,pattern:'[A-Za-z0-9]{3}',placeholder:'ABC',autocomplete:'off'});
-    tag.setAttribute('aria-label',tr('영문 또는 숫자 세 자리','Three letters or digits'));
-    tag.oninput=()=>{tag.value=tag.value.toUpperCase()};
+    Object.assign(tag,{required:true,minLength:1,maxLength:6,pattern:'[A-Za-z0-9]{1,6}',placeholder:'DRIVER',autocomplete:'off'});
+    tag.setAttribute('aria-label',tr('영문 또는 숫자 1~6자','1–6 letters or digits'));
+    tag.oninput=()=>{tag.value=tag.value.replace(/[a-z]/g,c=>c.toUpperCase())};
     const total=node('div',null,'rank-score');
     total.append(node('span',timed?tr('완주 기록','Finish time'):tr('내 점수','My score')),node('b',display(score)));
     if(!timed)total.append(node('i','PTS'));
     panel.append(total);
     form.append(tag,save);
-    panel.append(form,node('small',timed?tr('영문·숫자 3자리와 완주 기록이 공개됩니다. 더 빠른 기록만 저장합니다.','Three letters or digits and your course best are public. Only faster times are saved.'):tr('영문·숫자 3자리와 최고 점수가 공개돼요.','Three letters or digits and your score are public. Best score per browser.')),message);
+    panel.append(form,node('small',timed?tr('영문·숫자 1~6자와 완주 기록이 공개됩니다. 더 빠른 기록만 저장합니다.','1–6 letters or digits and your course best are public. Only faster times are saved.'):tr('영문·숫자 1~6자와 최고 점수가 공개돼요.','1–6 letters or digits and your score are public. Best score per browser.')),message);
     form.onsubmit=async e=>{
       e.preventDefault();
       if(save.disabled||preview)return;

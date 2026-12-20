@@ -1,8 +1,23 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {tracks,makeRace,trackPose,sprintPreviewPose,RaceClock} from '../race.mjs';
+import {finishes,legendSpeed,tracks,makeRace,trackPose,sprintPreviewPose,RaceClock} from '../race.mjs';
 import {integrateVehicle,VEHICLES,tuning} from '../vehicles.mjs';
 import {nearestOnSegment} from '../simulation.mjs';
+test('each paint unlock is different across the four vehicles',()=>{
+ for(const tier of [1,2,3])assert.equal(new Set(VEHICLES.map(car=>finishes[car.id][tier][1])).size,4);
+});
+test('legend speed climbs six km/h per star on an open straight',()=>{
+ for(let stars=1;stars<=5;stars++){
+  const w=makeRace({...tracks[0],line:[[0,0],[6400,0]]});
+  w.fork={start:Infinity,end:Infinity};
+  const r=new RaceClock(w,null,stars),legend=r.rivals.find(b=>b.tier===0);
+  r.rivals=[legend];legend.cooldown=999;
+  r.metres=1800;
+  for(let i=0;i<360;i++)r.update(.1,trackPose(w.route,1800+i*4),40);
+  assert.equal(legendSpeed(stars),148+6*stars);
+  assert.ok(Math.abs(legend.speed*3.6-legendSpeed(stars))<.01);
+ }
+});
 for(const def of tracks){
 const world=makeRace(def),{route}=world;
 test(def.id+' last place only locks when the last rival actually finishes',()=>{

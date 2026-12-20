@@ -11,7 +11,13 @@ const styles=[
  {name:'guard',gap:1,trigger:.7,pace:1,corner:1,swap:1.47},
  {name:'hunter',gap:-.5,trigger:.5,pace:1,corner:1,swap:1.26}
 ];
-export const finishes=['','#416aff','#ce32ab','#e3aa34'];
+export const finishes={
+  prius:[['STOCK',''],['ION BLUE','#416aff'],['RUBY','#d72a4b'],['GLACIER','#d5faff']],
+  alphard:[['STOCK',''],['PEARL','#fff6db'],['FOREST','#148069'],['ONYX','#34343d']],
+  i30:[['STOCK',''],['CHERRY','#e72442'],['PLASMA','#ce32ab'],['CITRUS','#ccff34']],
+  trail:[['STOCK',''],['MOSS','#71934b'],['COPPER','#cc6327'],['GOLD','#ffce47']]
+};
+export const legendSpeed=stars=>[154,160,166,172,178][stars-1];
 export function rewards(points,race){
   const earned=40+Math.max(0,21-race.rank)*3+Math.min(40,race.passes*2)+(race.impacts?0:30);
   const total=points+earned;
@@ -350,7 +356,7 @@ export class RaceClock{
       const pursuit=bot.ace&&gap<0&&speed>9;
       const fullThrottle=gap<0&&speed>31;
       const clearRun=!curve||curve.start-bot.progress>70;
-      const top=profile.top/3.6;
+      const top=(bot.tier===0?legendSpeed(this.stars):bot.tier===1?Math.min(profile.top,legendSpeed(this.stars)-5):profile.top)/3.6;
       const cruise=bot.pace*profile.pace*style.pace*(1+(.175-.06*skill)*attack)*(1+adjust)*duel*
         (chase?1.065:1)*(final?1.085:1);
       const mistake=bot.tier>=3&&Math.sin(now*.29+bot.phase)>(bot.tier===4?.94:.986);

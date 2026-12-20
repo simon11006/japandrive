@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cabinState} from '../audio.mjs';
-import {bestEntry,sortedEntries} from '../ranking.mjs';
+import {bestEntry,sortedEntries,raceBoardPath} from '../ranking.mjs';
 import {clock} from '../race.mjs';
 
 test('hybrids stand silent and blend traction motor and combustion',()=>{
@@ -26,13 +26,25 @@ test('automatic shifts drop revs and reverse starts in low gear',()=>{
    assert.ok(cabinState(second,.1,{vehicle,speed:10,brake:1,steer:.08}).scrub>0);
  }
 });
+test('race times use 15 independent boards and accept 1 to 6 letters or digits',()=>{
+ const boards=new Set();
+ for(const course of ['neon','blue','pine'])for(let stars=1;stars<=5;stars++)
+   boards.add(raceBoardPath(course,stars));
+ assert.equal(boards.size,15);
+ for(const stars of [0,6,1.5,undefined])assert.throws(()=>raceBoardPath('pine',stars));
+ for(const timed of [true,false]){
+   const rows=['K','RACER6','KL3','','AB!','TOOLONG'].map(tag=>({tag,cs:16000,score:40}));
+   assert.deepEqual(sortedEntries(rows,timed).map(r=>r.tag),['K','RACER6','KL3']);
+ }
+});
+
 test('rankings retain only improvements, validate tags and cap at ten',()=>{
  for(const timed of [true,false]){
    const old=bestEntry(null,'ABC',13200,1,timed), delta=timed?-1:1;
    assert.equal(bestEntry(old,'AAA',13200,2,timed),undefined);
    assert.equal(bestEntry(old,'AAA',13200-delta,2,timed),undefined);
    const next=bestEntry(old,'B01',13200+delta,2,timed);
-   assert.deepEqual(sortedEntries({old,next,bad:{...next,tag:'ABCD'}},timed).map(x=>x.tag),['B01','ABC']);
+   assert.deepEqual(sortedEntries({old,next,bad:{...next,tag:'ABCDEFG'}},timed).map(x=>x.tag),['B01','ABC']);
    assert.equal(sortedEntries(Array(15).fill(next),timed).length,10);
  }
  assert.equal(clock(119.999),'2:00.00');
