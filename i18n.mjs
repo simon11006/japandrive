@@ -630,7 +630,7 @@ const EN = {
   // manual
   "20대가 결승 순위를 겨룹니다. 카운트다운 후 ↑로 가속하고 ↓로 제동하세요. ← → 키를 길게 누르면 더 꺾입니다.": "Race 19 rivals to the finish. After the countdown use ↑ to accelerate and ↓ to brake. Hold ← or → to steer further.",
   "앞차 뒤에서 달리거나 추월하고, 충돌 없이 코너를 돌거나 청록색 패드를 지나면 충전됩니다. 패드는 35%p 충전과 함께 0.8초간 최대 18 km/h를 더합니다.": "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 0.8 s.",
-  "50%마다 SPACE 또는 BOOST로 2.6초간 가속합니다. 충돌하면 부스터가 꺼집니다.": "Press SPACE or tap BOOST to spend 50% for 2.6 seconds of acceleration. Impacts cancel boost.",
+  "100%에서 버튼이 빛나면 SPACE 또는 BOOST로 2.6초간 가속합니다. 이후 6초간 충전이 멈춥니다. 충돌하면 부스트가 꺼집니다.": "When the button glows at 100%, press SPACE or tap BOOST for 2.6 seconds of acceleration. Charging resumes 6 seconds later. Impacts cancel boost.",
   "왼쪽 지름길과 좁은 구간에 주의하세요. 오른쪽 두 차로에는 맞은편 차량이 옵니다. 도로 이탈 시 3초가 추가됩니다.": "Watch for the inside shortcut and narrowing road. The two right lanes carry oncoming traffic. Leaving the track adds three seconds.",
   "세계 랭킹은 코스와 난이도별로 나뉘며 페널티를 포함한 완주 시간으로 경쟁합니다. 완주 시 순위와 추월, 무충돌 보너스로 XP를 얻고 도색과 휠 색상을 해금합니다.": "World rankings compare full race times including penalties by track and difficulty. Finish to earn XP for position, passing and clean driving. Unlock paint and rim colors.",
   "운전 연습에서는 제동, 레이싱에서는 부스터": "Brake in practice, boost in racing",

@@ -268,12 +268,19 @@ export class RaceClock{
       [bot.grip,bot.damage]=chassis[bot.model];
       bot.topKmh=bot.tier===0?legendSpeed(stars,bot.model):bot.tier===1?Math.min(bot.profile.top,legendSpeed(stars)-5):bot.profile.top;
     }
-    this.charge=50;this.bursts=0;this.impacts=0;this.topSpeed=0;
+    this.charge=100;this.rechargeAt=0;this.bursts=0;this.impacts=0;this.topSpeed=0;
     this.cleanBends=0;this.combo=0;this.longest=0;this.cleanSince=0;
     this.padBoost=0;this.padIndex=0;this.boost=0;this.draft=0;this.passes=0;this.padsHit=0;this.finished=false;
     this.trace=[0];this.best=best;
   }
-  earn(amount){this.charge=Math.min(100,this.charge+amount)}
+  get cooldown(){return Math.max(0,this.rechargeAt-this.time-this.boost)}
+  get boostReady(){
+    return !this.finished&&!this.lastPlaceLocked&&!this.rolling&&!(this.countdown>0)&&!this.offRoad&&
+      this.boost<=0&&this.time>=this.rechargeAt&&this.charge>=100;
+  }
+  earn(amount){
+    if(this.time>=this.rechargeAt)this.charge=Math.min(100,this.charge+amount);
+  }
   get rolling(){return this.rollStart!=null&&this.time<this.rollStart+1.55}
   get flip(){
     if(!this.rolling)return null;
@@ -282,8 +289,10 @@ export class RaceClock{
       offset:this.rollOffset*(1-t)**2};
   }
   fire(){
-    if(this.finished||this.lastPlaceLocked||this.rolling||this.countdown>0||this.offRoad||this.boost>0||this.charge<50)return false;
-    this.charge-=50;this.boost=2.6;this.bursts++;return true;
+    if(!this.boostReady)return false;
+    this.charge=0;this.boost=2.6;this.bursts++;
+    this.rechargeAt=this.time+this.boost+6;
+    return true;
   }
   reportImpact(){
     this.impacts++;this.cleanSince=this.metres;this.combo=0;
@@ -416,7 +425,7 @@ export class RaceClock{
       if(straight&&attackNow&&now>=(bot.cooldown||0)&&bot.speed>13&&
           (!lead||lead.delta>13)&&!mistake){
         bot.burstUntil=now+1.4+skill+(bot.ace?.5:0);
-        bot.cooldown=now+(final?9:hardChase?11:16)+bot.tier*2-5*skill;
+        bot.cooldown=Math.max(bot.burstUntil+6,now+(final?9:hardChase?11:16)+bot.tier*2-5*skill);
       }
       const burst=bot.burstUntil>now;
       const cap=top*(burst?1.1:1);

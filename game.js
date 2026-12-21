@@ -976,16 +976,17 @@ function raceHud(){
   right.firstChild.textContent=clock(race.elapsed);
   right.lastChild.textContent=Math.round(speed*3.6)+' km/h';
   const turbo=$('#turbo');
-  turbo.classList.toggle('ready',race.charge>=50);
-  turbo.querySelector('span').textContent=Math.floor(race.charge)+'%';
+  turbo.classList.toggle('ready',race.boostReady&&!paused&&!done);
+  turbo.querySelector('span').textContent=race.boost>0?race.boost.toFixed(1)+'s':
+    race.cooldown>0?'↻ '+Math.ceil(race.cooldown)+'s':Math.floor(race.charge)+'%';
   turbo.querySelector('i').style.transform='scaleX('+race.charge/100+')';
   const status=race.rolling?raceText("전복 +3초","ROLL +3 s"):race.recovery>race.elapsed?'+3 s':race.powerLoss>.05?'−'+Math.round(race.powerLoss*100)+'% POWER':race.padBoost>0?'PAD BOOST':race.boost>0?'BOOST':
-    race.emptyUntil>t?raceText('50% 필요','NEED 50%'):
+    race.emptyUntil>t?race.cooldown>0?raceText('재충전 대기','COOLING'):raceText('100% 필요','NEED 100%'):
     d>fork.start-100&&d<fork.end-95?raceText('↖ 안쪽 지름길','↖ SHORTCUT'):
     Math.abs(pinch-45-d)<78?raceText('차로 좁아짐','NARROW'):
     def.metres-d<350?'FINAL PUSH':
     race.passUntil>race.elapsed?'PASS ×'+race.combo:
-    race.cleanUntil>t?'CLEAN +14':race.padUntil>t?'CHARGE +35':
+    race.cleanUntil>t?'CLEAN':race.padUntil>t?'PAD BOOST':
     race.draft>.3?'DRAFT':race.slipUntil>t?'SLIPSTREAM':'';
   const stage=race.splitTime==null?'1/2':'2/2';
   $('#race-place small').textContent=status||stage+' · '+distanceText(Math.max(0,def.metres-d));

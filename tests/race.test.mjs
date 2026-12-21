@@ -111,10 +111,10 @@ test('rivals accelerate, overtake and finish independently',()=>{
 });
 test('jumping to finish cannot win and boosts require correct lane',()=>{
  const world=makeRace(tracks[0]),race=new RaceClock(world);
- race.rivals=[];
+ race.rivals=[];race.charge=50;
  race.update(.1,world.route.at(-1));assert.equal(race.finished,false);
  for(let d=0;d<=80;d+=5)race.update(.25,trackPose(world.route,d,2.8));
- assert.equal(race.padsHit,1);assert.equal(race.boost,0);assert.equal(race.charge,85);assert.ok(race.fire());assert.equal(race.charge,35);assert.ok(!race.fire());
+ assert.equal(race.padsHit,1);assert.equal(race.boost,0);assert.equal(race.charge,85);assert.ok(!race.fire());race.earn(15);assert.ok(race.fire());assert.equal(race.charge,0);assert.ok(!race.fire());
  const miss=new RaceClock(world);
  for(let d=0;d<=80;d+=5)miss.update(.25,trackPose(world.route,d,-2.8));
  assert.equal(miss.padsHit,0);
@@ -256,6 +256,17 @@ test('default pack returns from overtakes and runs about five minutes',()=>{
 });
 
 import {rewards,shoulder} from '../race.mjs';
+test('boost consumes a full meter and blocks all charge through the six second cooldown',()=>{
+ const r=new RaceClock(makeRace(tracks[0]));
+ assert.ok(r.boostReady&&r.fire());
+ r.earn(100);assert.equal(r.charge,0);
+ r.time=2.6;r.boost=0;
+ assert.equal(r.cooldown,6);
+ r.time=8.59;r.earn(100);assert.equal(r.charge,0);
+ r.time=8.6;r.earn(99);assert.ok(!r.fire());
+ r.earn(1);assert.ok(r.boostReady&&r.fire());
+ r.reportImpact();r.earn(100);assert.ok(!r.fire());
+});
 test('manual bursts, corner credit and cosmetic progression are isolated per run',()=>{
  const w=makeRace(tracks[0]),r=new RaceClock(w);
  assert.equal(new Set(r.rivals.map(b=>b.style.name)).size,5);
@@ -391,7 +402,7 @@ test('near miss with a visible gap must not trigger impact',()=>{
 test('pad adds a bounded speed impulse for 0.8 s without spending manual charge',()=>{
  const w=makeRace(tracks[0]),r=new RaceClock(w),car=VEHICLES[0];
  r.rivals=[];
- r.metres=w.pads[0].s-1;
+ r.charge=50;r.metres=w.pads[0].s-1;
  const pos=trackPose(w.route,w.pads[0].s+.1,w.pads[0].lane);
  r.update(.05,pos,25);
  assert.equal(r.padBoost,.8);

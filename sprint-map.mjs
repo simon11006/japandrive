@@ -47,6 +47,6 @@ export function drawSprintMap(c,w,h,{track,along,rivals,rank,time,boost,charge,r
   c.fillText(Math.min(100,Math.floor(along/track.def.metres*100))+'%',.035*w,.93*h);
   c.textAlign='right';c.fillText(recovered?'+3 s':boost>0?'BOOST '+boost.toFixed(1):((track.def.metres-along)/1000).toFixed(2)+' km',.965*w,.93*h);
   c.fillStyle='#233951';c.fillRect(w*.25,h*.865,w*.31,h*.046);
-  c.fillStyle=charge>=50?'#d8ff65':'#18dbea';c.fillRect(w*.25,h*.865,w*.31*charge/100,h*.046);
+  c.fillStyle=charge>=100?'#d8ff65':'#18dbea';c.fillRect(w*.25,h*.865,w*.31*charge/100,h*.046);
   c.restore();
 }

@@ -112,7 +112,7 @@ export function createRoom(root,state,actions){
      const mins=Math.floor(course.seconds/60),seconds=course.seconds%60;
      const eta=tr('약 '+mins+'분'+(seconds?' '+seconds+'초':''),'≈ '+mins+'m'+(seconds?' '+seconds+'s':''));
      stats=[(course.metres/1000).toFixed(1)+' km',eta,tr('20대 출전','20 racers')];
-     note=tr('청록 패드 최대 +18 km/h · 50%마다 SPACE / BOOST','Cyan pads up to +18 km/h · SPACE / BOOST at 50%');
+     note=tr('청록 패드 최대 +18 km/h · 100%에서 SPACE / BOOST','Cyan pads up to +18 km/h · SPACE / BOOST at 100%');
    }else if(step===1){
      const country=COUNTRIES[course.country];
      category=(en?country.english:country.name)+'  ·  '+t(course.region.split(' · ')[0]);
