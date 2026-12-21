@@ -853,7 +853,7 @@ function paintTier(){return points>=360?3:points>=180?2:points>0?1:0}
 function saveCareer(){
   try{localStorage.setItem(careerKey,JSON.stringify({points,paints}));return true}catch{return false}
 }
-const racingSpec=model=>({...model,finish:finishes[model.id][paintFor(model)][1]});
+const racingSpec=model=>({...model,racing:true,finish:finishes[model.id][paintFor(model)][1]});
 let raceLevel=raceLevels[2];
 let showcase=null, sprintMenu=false, sprintCar=null;
 function previewSprint(){

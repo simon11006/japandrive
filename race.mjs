@@ -17,7 +17,18 @@ export const finishes={
   i30:[['STOCK',''],['CHERRY','#e72442'],['PLASMA','#ce32ab'],['CITRUS','#ccff34']],
   trail:[['STOCK',''],['MOSS','#71934b'],['COPPER','#cc6327'],['GOLD','#ffce47']]
 };
-export const legendSpeed=stars=>[154,160,166,172,178][stars-1];
+const legendCaps=[154,160,166,168,170];
+export const legendSpeed=(stars,model='wagon')=>legendCaps[stars-1]-(model==='van'?3:0);
+// Lateral grip and susceptibility to impacts, in the same range as player tuning.
+const chassis={
+ coupe:[1.09,1.12],hatch:[1.065,1.24],sedan:[1.025,1.08],wagon:[1,1],
+ suv:[.97,.9],kei:[.96,1.24],van:[.945,.83],pickup:[.935,.75],truck:[.89,.65]
+};
+const lossAt=(vehicle,time)=>vehicle.hitUntil>time?vehicle.hitLoss*(vehicle.hitUntil-time)/1.4:0;
+function damageEngine(vehicle,time,strength,factor){
+  vehicle.hitLoss=Math.max(lossAt(vehicle,time),Math.min(.5,strength*.024)*factor);
+  vehicle.hitUntil=time+1.4;
+}
 export function rewards(points,race){
   const earned=40+Math.max(0,21-race.rank)*3+Math.min(40,race.passes*2)+(race.impacts?0:30);
   const total=points+earned;
@@ -238,7 +249,7 @@ export class RaceClock{
     this.detours=new Map();
     this.stars=stars;this.spacing=trafficSpacing(stars);
     this.skill=(stars-1)/4;
-    this.paceFactor=[.68,.78,.9,.99,1.075][stars-1];
+    this.paceFactor=[.68,.78,.875,.99,1.075][stars-1];
     this.cornerFactor=[.77,.88,1,1.07,1.13][stars-1];
     this.world=world;this.time=0;this.penalty=0;this.metres=0;this.checkpoint=0;
     // Independent straight-line, braking and corner profiles. Stagger the
@@ -253,6 +264,10 @@ export class RaceClock{
       phase:i*2.4,finish:Infinity,progress:7+(18-i)*5.3,
       lane:(i%2?1:-1)*2.2,speed:0,lateralSpeed:0,nextPass:0
     }));
+    for(const bot of this.rivals){
+      [bot.grip,bot.damage]=chassis[bot.model];
+      bot.topKmh=bot.tier===0?legendSpeed(stars,bot.model):bot.tier===1?Math.min(bot.profile.top,legendSpeed(stars)-5):bot.profile.top;
+    }
     this.charge=50;this.bursts=0;this.impacts=0;this.topSpeed=0;
     this.cleanBends=0;this.combo=0;this.longest=0;this.cleanSince=0;
     this.padBoost=0;this.padIndex=0;this.boost=0;this.draft=0;this.passes=0;this.padsHit=0;this.finished=false;
@@ -283,7 +298,7 @@ export class RaceClock{
     }
     return [ahead,behind];
   }
-  get powerLoss(){return this.hitUntil>this.time?this.hitLoss*(this.hitUntil-this.time)/1.4:0}
+  get powerLoss(){return lossAt(this,this.time)}
   get elapsed(){return this.time+this.penalty;}
   get lastPlaceLocked(){
     return !this.finished && this.rivals.length>0 && this.rivals.every(bot=>Number.isFinite(bot.finish));
@@ -356,7 +371,7 @@ export class RaceClock{
       const pursuit=bot.ace&&gap<0&&speed>9;
       const fullThrottle=gap<0&&speed>31;
       const clearRun=!curve||curve.start-bot.progress>70;
-      const top=(bot.tier===0?legendSpeed(this.stars):bot.tier===1?Math.min(profile.top,legendSpeed(this.stars)-5):profile.top)/3.6;
+      const top=bot.topKmh/3.6;
       const cruise=bot.pace*profile.pace*style.pace*(1+(.175-.06*skill)*attack)*(1+adjust)*duel*
         (chase?1.065:1)*(final?1.085:1);
       const mistake=bot.tier>=3&&Math.sin(now*.29+bot.phase)>(bot.tier===4?.94:.986);
@@ -370,9 +385,9 @@ export class RaceClock{
       // Carry the speed earned on the straight into the turn. Match the
       // sustained steering envelope instead of lifting whenever a bend is visible.
       const gripFloor=hardChase?(bot.tier===0?1.32:1.20)+.34*skill:0;
-      const cornerSpeed=curve?curve.limit*Math.max(gripFloor,(chase?1.032:1)*(this.cornerFactor+intensity*(1-skill)*.11)*profile.turn*
+      const cornerSpeed=curve?curve.limit*bot.grip*Math.max(gripFloor,(chase?1.032:1)*(this.cornerFactor+intensity*(1-skill)*.11)*profile.turn*
         style.corner*bot.corner*(1+.085*attack)*(mistake?.81:1)*(final?1.04:1)*(hardChase?1.11:1)):Infinity;
-      const approach=curve?Math.max(0,curve.start-bot.progress-3):0;
+      const approach=curve?Math.max(0,curve.start-bot.progress-3-(1-bot.grip)*40):0;
       const safeSpeed=Math.sqrt(cornerSpeed**2+2*(3.8+skill*2.5+bot.launch)*approach);
       let target=Math.min(top,Math.max(push,cruise,openThrottle?top:0)*(mistake?.9:1),safeSpeed);
       const outside=bot.lane>4.4;
@@ -463,7 +478,7 @@ export class RaceClock{
         if(t===1){bot.lane=bot.swap;bot.swap=0;bot.line=bot.lane;bot.nextPass=now+.65;}
       }else if(!outside&&Number.isFinite(bot.line)){
         const diff=bot.line-oldLane;
-        const maxRate=Math.min(bot.speed*.21,3.6/style.swap);
+        const maxRate=Math.min(bot.speed*.21,3.6*bot.grip/style.swap);
         const rate=Math.max(-maxRate,Math.min(maxRate,diff*2.3));
         const step=Math.sign(diff)*Math.min(Math.abs(diff),Math.abs(rate)*dt);
         const safe=(d,other,width)=>Math.abs(d)>6.5||Math.abs(oldLane+step-other)>=width||
@@ -483,7 +498,7 @@ export class RaceClock{
       bot.braking=bot.speed>target+1;
       const engine=(1.27+.45*this.stars+Math.max(0,this.stars-3)*.78)*bot.launch*profile.launch;
       const accel=Math.max(engine,hardChase?4.5+skill:openThrottle?3.4+skill:0)+bot.draft*1.8+(burst?3.2:0);
-      bot.speed=Math.max(0,bot.speed+Math.max(-dt*7,Math.min(dt*accel,target-bot.speed)));
+      bot.speed=Math.max(0,bot.speed+Math.max(-dt*7,Math.min(dt*accel*(1-lossAt(bot,this.time)),target-bot.speed)));
       let nextD=bot.progress+bot.speed*dt;
       for(const other of this.rivals){
         if(other===bot||other.progress<=bot.progress||Math.abs(bot.lane-other.lane)>2.1||Number.isFinite(other.finish))continue;
@@ -555,8 +570,7 @@ export class RaceClock{
       const impact=!(this.nextHit>this.time)&&strength>1.65;
       if(impact){
         this.reportImpact();this.shake=side*Math.min(.14,.035+strength*.006);
-        this.hitLoss=Math.min(.5,strength*.024)*damage;
-        this.hitUntil=this.time+1.4;
+        damageEngine(this,this.time,strength,damage);
         this.nextHit=this.time+.36;
         this.boost=this.draft=0;
       }
@@ -589,27 +603,39 @@ export class RaceClock{
       const lateral=Math.abs(state.speed*Math.sin(yaw)*state.gear-bot.lateralSpeed);
       const longitudinal=Math.max(0,(state.speed*Math.cos(yaw)*state.gear-bot.speed)*Math.sign(previousGap));
       const leverage=Math.min(1,Math.abs(dx)/width);
-      if(Math.hypot(lateral,longitudinal*(.67+.45*leverage))>threshold)
+      const sideHit=Math.abs(previousGap)<length-.08 && Math.abs(this.previousOffset-bot.lane)>=width-.25;
+      const strength=sideHit?lateral:longitudinal;
+      if(strength>1.65&&!(bot.nextHit>this.time)){
+        damageEngine(bot,this.time,strength,bot.damage);
+        bot.nextHit=this.time+.36;
+        bot.burstUntil=bot.draft=0;
+        bot.cooldown=Math.max(bot.cooldown||0,(this.botClock||0)+1.4);
+      }
+      if(Math.hypot(lateral,longitudinal*(.67+.45*leverage))>threshold){
+        bot.speed*=1-.6*bot.damage;
         return reset(true,Math.sign(dx)||Math.sign(previousGap),false);
+      }
       hit=true;
-      if(Math.abs(previousGap)<length-.08 && Math.abs(this.previousOffset-bot.lane)>=width-.25){
+      if(sideHit){
         const side=Math.sign(this.previousOffset-bot.lane)||1;
         x=bot.lane+side*(width+.05);
         bot.swap=0;bot.line=bot.lane;bot.planAt=this.time+.46;
         impact=contact(side,lateral)||impact;
-        v*=1-.06*damage;
+        const drag=Math.min(.14,lateral*.018);
+        v*=1-drag*damage;
+        bot.speed*=1-drag*bot.damage;
       }else if(previousGap>=0){
         const closing=Math.max(0,v-bot.speed);
         d=bot.progress-length-.03;
         v=Math.max(0,Math.min(v,bot.speed-closing*.12*damage));
-        bot.speed+=closing*.22;
+        bot.speed+=closing*.22*bot.damage;
         impact=contact(1,closing)||impact;
       }else{
         const closing=Math.max(0,bot.speed-v);
         bot.progress=d-length-.03;
-        bot.speed=Math.max(0,Math.min(bot.speed,v-closing*.15));
+        bot.speed=Math.max(0,Math.min(bot.speed,v-closing*.12*bot.damage));
         bot.braking=true;
-        v=Math.min(58,v+closing*.48*damage);
+        v=Math.min(58,v+closing*.22*damage);
         impact=contact(-1,closing)||impact;
       }
     }

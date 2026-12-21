@@ -6,16 +6,16 @@ import {nearestOnSegment} from '../simulation.mjs';
 test('each paint unlock is different across the four vehicles',()=>{
  for(const tier of [1,2,3])assert.equal(new Set(VEHICLES.map(car=>finishes[car.id][tier][1])).size,4);
 });
-test('legend speed climbs six km/h per star on an open straight',()=>{
- for(let stars=1;stars<=5;stars++){
+test('legend speed follows chassis and star limits on an open straight',()=>{
+ for(const model of ['van','wagon'])for(let stars=1;stars<=5;stars++){
   const w=makeRace({...tracks[0],line:[[0,0],[6400,0]]});
   w.fork={start:Infinity,end:Infinity};
-  const r=new RaceClock(w,null,stars),legend=r.rivals.find(b=>b.tier===0);
+  const r=new RaceClock(w,null,stars),legend=r.rivals.find(b=>b.tier===0&&b.model===model);
   r.rivals=[legend];legend.cooldown=999;
   r.metres=1800;
   for(let i=0;i<360;i++)r.update(.1,trackPose(w.route,1800+i*4),40);
-  assert.equal(legendSpeed(stars),148+6*stars);
-  assert.ok(Math.abs(legend.speed*3.6-legendSpeed(stars))<.01);
+  assert.equal(legendSpeed(stars,model),[154,160,166,168,170][stars-1]-(model==="van"?3:0));
+  assert.ok(Math.abs(legend.speed*3.6-legendSpeed(stars,model))<.01);
  }
 });
 for(const def of tracks){
@@ -181,9 +181,24 @@ test('front impact stops penetration, rear impact pushes player forward',()=>{
   r.update(.01,state,state.speed);
   const hit=r.resolveContact(state,VEHICLES[0]);
   assert.ok(hit.impact&&r.shake);
+  assert.ok(bot.hitLoss>0&&r.powerLoss>0&&bot.hitUntil===r.hitUntil);
+  assert.equal(bot.burstUntil,0);
   assert.ok(rear?hit.speed>5:hit.speed<24);
   assert.ok(Math.abs(-hit.y-bot.progress)>=(bot.length+VEHICLES[0].length)/2);
  }
+});
+test('equal-resistance sideswipe slows both cars and cancels both boosts',()=>{
+ const w=makeRace(tracks[0]),r=new RaceClock(w);
+ const bot=r.rivals[0],state={...trackPose(w.route,40,-2.2),speed:20,gear:1,steer:0};
+ r.rivals=[bot];
+ Object.assign(r,{previousAlong:40,along:40,metres:40,offset:-2.2,previousOffset:-2.2,boost:2});
+ Object.assign(bot,{progress:40,lane:-.52,lateralSpeed:-3,speed:20,burstUntil:2});
+ const hit=r.resolveContact(state,VEHICLES[0]);
+ assert.ok(hit.impact&&hit.speed<20);
+ assert.equal(bot.speed,hit.speed);
+ assert.equal(bot.hitLoss,r.hitLoss);
+ assert.equal(r.boost,0);
+ assert.equal(bot.burstUntil,0);
 });
 test('barrier scrape rebounds, departure and severe sideways impact recover',()=>{
  for(const [offset,angle,reset] of [[-3.85,-.12,false],[12.6,.21,false],[-6,0,true],[-3.55,-1,true]]){
@@ -422,7 +437,7 @@ test('after a pass on the right and return at full speed, a trailing legend can 
  w.fork={start:Infinity,end:Infinity};
  const r=new RaceClock(w);
  assert.deepEqual([0,1,2,3,4].map(i=>r.rivals.filter(b=>b.tier===i).length),[2,4,5,5,3]);
- const b=r.rivals.find(b=>b.tier===0);
+ const b=r.rivals.find(b=>b.tier===0&&b.model==='wagon');
  r.rivals=[b];
  const v=tuning.prius.kmh/3.6;
  Object.assign(b,{progress:510,lane:-2.2,speed:32});

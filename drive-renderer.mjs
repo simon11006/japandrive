@@ -21,6 +21,7 @@ import {
 } from "./simulation.mjs";
 import { groundSurface, ribbonSections, surfacePose } from "./road-surface.mjs";
 import { buildCockpit } from "./cockpit.mjs";
+import { racePaint } from './race-livery.mjs';
 import { makeCarModel, disposeCarModel } from "./car-model.mjs";
 import {REGIONAL_SCENERY,regionalGroundColor} from './regional-scenery.mjs';
 import { drawNavOverlay } from "./nav-display.mjs";
@@ -982,7 +983,7 @@ export class DriveRenderer {
     this.scene.remove(this.externalCar);
     disposeCarModel(this.externalCar);
     // Your own car, seen on the title screen and in the door mirrors.
-    this.externalCar = makeCarModel(car.id,car.finish);
+    this.externalCar = makeCarModel(car.id,car.finish,car.racing);
     this.scene.add(this.externalCar);
   }
   setRoadRules(records, roads, focus = this.base) {
@@ -1311,6 +1312,10 @@ export class DriveRenderer {
           const brake = template.userData.lamps.includes(part.material),
             material = brake ? new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped:false }) : part.material.clone();
           const mesh = new THREE.InstancedMesh(part.geometry, material, 128);
+          if(this.course?.race && part.material===template.userData.body){
+            mesh.geometry.setAttribute('klNumber',new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count),1));
+            racePaint(material,true);
+          }
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
           mesh.castShadow = part!==shade;
           mesh.receiveShadow = part!==shade;
@@ -1333,6 +1338,7 @@ export class DriveRenderer {
         surfacePose(this.elevation, car, car.heading, car.length * 0.65, car.width * 0.85),
       );
       for (const part of parts) {
+        const numbers=part.mesh.geometry.getAttribute('klNumber');
         part.mesh.count = part.indicator ? 0 : group.length;
         for (let i = 0; i < group.length; i++) {
           if(part.indicator&&(!group[i].indicator||Math.floor(time*2.8)%2))continue;
@@ -1349,8 +1355,10 @@ export class DriveRenderer {
           if (part.paint || part.brake) {
             color.set(part.brake ? (car.braking ? "#ff3b22" : "#521014") : car.color);
             part.mesh.setColorAt(i, color);
+            if(numbers)numbers.setX(i,car.oncoming?0:car.id+1);
           }
         }
+        if(numbers)numbers.needsUpdate=true;
         part.mesh.instanceMatrix.needsUpdate = true;
         if (part.mesh.instanceColor) part.mesh.instanceColor.needsUpdate = true;
       }

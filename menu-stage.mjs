@@ -215,7 +215,7 @@ export class MenuStage {
         disposeCarModel(this.model);
       }
       this.carId = car.id;
-      this.model = makeCarModel(car.id,car.finish);
+      this.model = makeCarModel(car.id,car.finish,car.racing);
       this.model.position.y = 0.01;
       this.scene.add(this.model);
       for(const wheel of this.model.userData.wheels){

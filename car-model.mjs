@@ -976,7 +976,8 @@ export function disposeCarModel(car) {
   for (const resource of resources) resource.dispose();
 }
 
-export function makeCarModel(id = "prius", paint) {
+import { racePaint } from './race-livery.mjs';
+export function makeCarModel(id = "prius", paint, racing=false) {
   const car = VEHICLES.find((v) => v.id === id) || VEHICLES[0];
   id = car.id;
   const p = PROFILES[id],
@@ -988,6 +989,7 @@ export function makeCarModel(id = "prius", paint) {
     axles = [frontZ,frontZ+car.wheelbase];
   group.name = `${id}-exterior`;
   group.userData.body = m.paint;
+  if(racing)racePaint(m.paint);
   if(paint){
     m.alloy=m.chrome.clone();
     m.alloy.color.set(paint).lerp(new T.Color('#fafafa'),.23);
