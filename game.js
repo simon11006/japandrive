@@ -961,9 +961,22 @@ function burst(){
   if(!race.fire()&&race.boost<=0)race.emptyUntil=race.time+.9;
 }
 bindDriveAction($('#turbo'),burst);
+// Update on simulation frames so the green cue coincides with unlocking the grid.
+function showStartSignal(){
+  const call=$('#race-call');
+  call.hidden=paused||done||(!race.countdown&&race.elapsed>=.85);
+  if(call.hidden)return;
+  const step=Math.ceil(race.countdown);
+  if(step===race.lastSignal)return;
+  race.lastSignal=step;
+  call.dataset.step=step;
+  const label=document.createElement('span');
+  label.textContent=step||'START';
+  call.replaceChildren(label);
+  sound.startSignal(step);
+}
 function raceHud(){
   document.body.classList.toggle('boosting',(race.boost>0||race.padBoost>0)&&!paused&&!done);
-  const call=$('#race-call');
   $('#race-place strong').textContent=race.rank;
   const {fork,pinch,def}=race.world;
   const d=race.metres,t=race.time;
@@ -992,9 +1005,6 @@ function raceHud(){
   $('#race-place small').textContent=status||stage+' · '+distanceText(Math.max(0,def.metres-d));
   $('#race-place i').style.transform='scaleX('+race.metres/race.world.def.metres+')';
   $('#race-place').classList.toggle('leading',race.rank===1);
-  call.classList.toggle('count',race.countdown>0);
-  call.hidden=paused||done||(!race.countdown&&race.elapsed>=.8);
-  call.textContent=race.countdown?Math.ceil(race.countdown):'GO!';
   $('#hint').hidden=true;
 }
 async function startCourse(track=null){
@@ -2592,6 +2602,7 @@ function frameBody(t) {
     if (!paused && !done && (store.hasCoverage(pos, 80) || trainingMode === "parking")) {
       simulationTime += dt;
       if(race)race.countdown=Math.max(0,race.countdown-dt);
+      if(race&&race.time<1)showStartSignal();
       const {gas, brake, steer: steeringInput} = readDrivingControls(keys);
       const turboGas=race?.boost>0&&!brake&&gear>0&&!parkingBrake;
       gasLevel = gas||turboGas ? Math.min(1, Math.max(gasLevel, 0.2) + dt * 1.4) : Math.max(0, gasLevel - dt * 4);

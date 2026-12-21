@@ -129,6 +129,15 @@ export class DriveAudio {
   click(high) {
     this.tone(high ? 2200 : 1650, 0.024, "triangle", 0.038);
   }
+  startSignal(step) {
+    if(step>0){
+      this.tone(554,.30,'triangle',.32);
+      this.tone(1108,.12,'sine',.09);
+    }else{
+      this.tone(1108,.68,'triangle',.32);
+      this.tone(1661,.48,'sine',.14);
+    }
+  }
   chime() {
     this.tone(880, 0.35, "sine", 0.16);
     this.tone(660, 0.45, "sine", 0.14, 0.18);
