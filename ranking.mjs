@@ -1,3 +1,4 @@
+import {tr} from './i18n.mjs';
 import {formatTime} from './race.mjs';
 // Network access is opt-in. Reading the board does not create an account.
 const config={
@@ -49,7 +50,7 @@ export function raceBoardPath(track,stars){
   return 'sprintFinishV3/'+track+'/'+stars;
 }
 export function openRaceRanking(def,level,seconds,preview=false){
-  const en=document.documentElement.lang==='en';
+  const en=document.documentElement.lang!=='ko';
   return openRanking({id:def.id,name:def.name[en?1:0],level},null,
     Number.isFinite(seconds)?Math.round(seconds*100):undefined,preview);
 }
@@ -57,7 +58,7 @@ export function openRanking(course,traffic,score,preview=false){
   const timed=traffic===null;
   const path=timed?raceBoardPath(course.id,course.level.stars):'keepLeftV1/'+course.id+'/'+traffic.id;
   const display=value=>timed?formatTime(value):String(value);
-  const tr=(ko,en)=>document.documentElement.lang==='en'?en:ko;
+  
   const node=(tag,text,cls)=>{
     const el=document.createElement(tag);
     if(text)el.textContent=text;

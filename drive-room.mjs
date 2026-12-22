@@ -1,8 +1,8 @@
-import {t, LANG} from './i18n.mjs';
+import {t, LANG, tr} from './i18n.mjs';
 import {legendSpeed} from './race.mjs';
 import {tuning} from './vehicles.mjs';
 import {COUNTRIES} from './country-profiles.mjs';
-const en=LANG==='en', tr=(ko,english)=>en?english:ko;
+const en=LANG!=='ko';
 const icons={
  course:'M4 20V4m0 1c5-5 11 5 16 0v10c-5 5-11-5-16 0',
  car:'M3 16v-5l2-1 2-5h10l2 5 2 1v5H3zm0 0v3h3v-3m12 0v3h3v-3M5 10h14M6 13h2m8 0h2',
@@ -108,14 +108,14 @@ export function createRoom(root,state,actions){
    let category,description,stats,note;
    if(step===1&&sprint){
      category='APEX SPRINT';
-     description=course.label[en?1:0];
+     description=tr(...course.label);
      const mins=Math.floor(course.seconds/60),seconds=course.seconds%60;
      const eta=tr('약 '+mins+'분'+(seconds?' '+seconds+'초':''),'≈ '+mins+'m'+(seconds?' '+seconds+'s':''));
      stats=[(course.metres/1000).toFixed(1)+' km',eta,tr('20대 출전','20 racers')];
      note=tr('청록 패드 최대 +18 km/h · 100%에서 SPACE / BOOST','Cyan pads up to +18 km/h · SPACE / BOOST at 100%');
    }else if(step===1){
      const country=COUNTRIES[course.country];
-     category=(en?country.english:country.name)+'  ·  '+t(course.region.split(' · ')[0]);
+     category=(tr(country.name,country.english))+'  ·  '+t(course.region.split(' · ')[0]);
      description=t(course.name).split(' · ').slice(1).join(' ');
      stats=['★'.repeat(course.stars)+'☆'.repeat(5-course.stars),(course.distance/1000).toFixed(1)+' km',course.minutes.join('–')+tr('분',' min')];
      note=course.features.slice(0,3).map(f=>t(f)).join('   ·   ');
@@ -126,11 +126,11 @@ export function createRoom(root,state,actions){
      note=view==='exterior'?tr('↔  드래그해서 차량 회전','↔  Drag to rotate'):t(car.description);
      if(sprint){
        const spec=tuning[car.id];
-       description=spec.role[en?1:0];
+       description=tr(...spec.role);
        stats=[spec.kmh+' km/h',tr('코너링 ','Grip ')+spec.grip,tr('충돌 손실 ','Hit loss ')+Math.round(spec.damage*100)+'%'];
      }
    }else{
-     category=sprint?'DIFFICULTY':'TRAFFIC';
+     category=sprint?tr('난이도','Difficulty'):names[2];
      description=t(level.description);
      stats=[sprint?'★'.repeat(level.stars)+'☆'.repeat(5-level.stars):level.cars+tr('대',' cars'),t(car.name),city(course)];
      note=sprint?tr('전설급 최고속도 ','Legend top speed ')+legendSpeed(level.stars)+' km/h · '+tr('맞은편 교통량 ','Oncoming traffic ')+(75+5*level.stars)+'%':t(course.subtitle);

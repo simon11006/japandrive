@@ -10,7 +10,8 @@ const hazardMessages={
   right:'오른쪽에서 차량이 접근합니다. 교차로를 확인하세요.'
 };
 import {LEFT_HAND} from './drive-input.mjs';
-import { startTranslation, t, LANG, setLanguage } from "./i18n.mjs";
+import {installLanguagePicker} from "./languages.mjs";
+import { tr, startTranslation, t, LANG, setLanguage } from "./i18n.mjs";
 import {approachFor,roadJunctions} from './junctions.mjs';
 import {
   REGIONS,
@@ -72,10 +73,7 @@ import {
 
 const $ = (s) => document.querySelector(s);
 startTranslation();
-document.querySelectorAll("[data-set-lang]").forEach((b) => {
-  b.classList.toggle("on", b.dataset.setLang === LANG);
-  b.addEventListener("click", () => b.dataset.setLang !== LANG && setLanguage(b.dataset.setLang));
-});
+installLanguagePicker(LANG,setLanguage);
 const canvas = $("#world"),
   ctx = canvas.getContext("2d"),
   miniCanvas = $("#map"),
@@ -819,8 +817,8 @@ const measuring=new URLSearchParams(location.search).get('telemetry')==='1';
 if(measuring)
   import('./race-check.mjs').then(m=>raceCheck=m.showRaceCheck);
 let race=null,chosenTrack=tracks[0],practiceCar=null;
-const raceText=(ko,en)=>LANG==='en'?en:ko;
-const trackName=def=>def.name[LANG==='en'?1:0];
+const raceText=tr;
+const trackName=def=>def.name[LANG!=='ko'?1:0];
 const bestKey=(def,stars)=>'keep-left-endurance-2-'+def.id+'-'+stars;
 function loadBest(def,stars){
   try{

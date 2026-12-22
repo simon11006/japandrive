@@ -3,12 +3,13 @@ import { readFile, writeFile, mkdir, readdir, cp, rm } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  renderLanding,
+  renderLanding, renderSection,
   renderRobots,
   renderSitemap,
   normalizeSiteUrl,
   seoHead,
 } from "../site-pages.mjs";
+import {sections} from "../guide-pages.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const config = JSON.parse(
   await readFile(join(root, "site.config.json"), "utf8"),
@@ -21,7 +22,26 @@ const verification =
   process.env.GOOGLE_SITE_VERIFICATION ||
   config.searchConsoleVerification ||
   "";
-const preview = !!process.env.CONTEXT && process.env.CONTEXT !== "production";
+const preview = Boolean((process.env.CONTEXT && process.env.CONTEXT !== "production") ||
+  (process.env.CF_PAGES && process.env.CF_PAGES_BRANCH !== "main"));
+const atRoot=siteUrl && new URL(siteUrl).pathname==='/';
+const publisher=process.env.ADSENSE_CLIENT||'';
+if(publisher&&!/^ca-pub-[0-9]{16}$/.test(publisher)) throw Error('Invalid AdSense client');
+const tags=[['naver-site-verification',process.env.NAVER_SITE_VERIFICATION],
+  ['msvalidate.01',process.env.BING_SITE_VERIFICATION],['google-adsense-account',atRoot&&publisher]]
+  .filter(([,token])=>token && !preview).map(([name,token])=>{
+    if(!/^[A-Za-z0-9_.=-]+$/.test(token))throw Error('Invalid '+name);
+    return '<meta name="'+name+'" content="'+token+'">';
+  }).join('\n');
+function finalize(html,path){
+  // Static Pages cannot issue HTTP redirects during a domain migration.
+  if(!preview && pagesBase && siteUrl && new URL(pagesBase).origin!==new URL(siteUrl).origin){
+    const dest=new URL(path,siteUrl).href;
+    const redirect='<script>if(location.hostname==="simon11006.github.io" && location.pathname.startsWith("/japandrive/"))location.replace('+JSON.stringify(dest)+'+location.search+location.hash)</script><noscript><meta http-equiv="refresh" content="0;url='+dest+'"></noscript>';
+    html=html.replace('<head>','<head>'+redirect);
+  }
+  return html.replace('</head>',tags+'</head>');
+}
 const courses = JSON.parse(
   await readFile(join(root, "data/driving-courses.json"), "utf8"),
 ).courses;
@@ -34,13 +54,13 @@ if (!pagesOnly) {
   await mkdir(out, { recursive: true });
   for (const entry of await readdir(root, { withFileTypes: true })) {
     const name = entry.name;
-    const assetDir = ["data", "vendor", "references", "screenshots"].includes(
+    const assetDir = ["languages","data", "vendor", "references", "screenshots"].includes(
       name,
     );
     const runtime =
       !entry.isDirectory() &&
       (/\.(?:html|css|js|mjs|svg)$/.test(name) || name === "manifest.json") &&
-      !["server.mjs", "site-pages.mjs"].includes(name);
+      !["server.mjs", "site-pages.mjs","guide-copy.mjs","guide-pages.mjs"].includes(name);
     if (!assetDir && !runtime) continue;
     await cp(join(root, name), join(out, name), {
       recursive: true,
@@ -55,6 +75,7 @@ if (!pagesOnly) {
   const hash = createHash("sha256");
   const contents = await Promise.all(modules.map(name => readFile(join(out,name))));
   modules.forEach((name,i) => hash.update(name).update(contents[i]));
+  for(const name of (await readdir(join(out,"languages"))).sort()) hash.update(await readFile(join(out,"languages",name)));
   const revision = hash.digest("hex").slice(0,12);
   const imports = Object.fromEntries(modules.map(name => ["./"+name, "./"+name+"?v="+revision]));
   const entry = '<script type="module" src="game.js"></script>';
@@ -80,17 +101,27 @@ if (!pagesOnly) {
       "</head>",
       '<meta name="robots" content="noindex,follow">\n</head>',
     );
-  await writeFile(join(out, "index.html"), game);
+  if(process.env.CF_PAGES) game=game.replace('</head>','<meta name="region-endpoint" content="region"></head>');
+  await writeFile(join(out, "index.html"), finalize(game,''));
+  await writeFile(join(out,'404.html'),'<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>404 | KEEP LEFT</title><h1>404</h1><a href="'+(siteUrl||'/')+'">KEEP LEFT →</a>');
+  if(atRoot&&!preview){
+    await writeFile(join(out,'_redirects'),'/japandrive/ / 301\n/japandrive/* /:splat 301\n');
+    if(publisher)await writeFile(join(out,'ads.txt'),'google.com, '+publisher.slice(3)+', DIRECT, f08c47fec0942fa0\n');
+  }
   await writeFile(join(out, ".nojekyll"), "");
 }
 for (const lang of ["ko", "en"]) {
-  await mkdir(join(out, lang), { recursive: true });
-  await writeFile(
-    join(out, lang, "index.html"),
-    renderLanding({ lang, courses, siteUrl, verification, preview }),
-  );
+  const options={lang,courses,siteUrl,verification,preview};
+  for(const section of sections){
+    const path=lang+'/'+section;
+    await mkdir(join(out,path),{recursive:true});
+    const html=section?renderSection(options,section):renderLanding(options);
+    await writeFile(join(out,path,'index.html'),finalize(html,path));
+  }
 }
-await writeFile(join(out, "robots.txt"), renderRobots(siteUrl, preview));
+const daum=process.env.DAUM_VERIFICATION||'';
+if(daum&&!/^#DaumWebMasterTool:[^\r\n]+$/.test(daum))throw Error('Only the public Daum verification line is accepted');
+await writeFile(join(out, "robots.txt"), renderRobots(siteUrl, preview)+(atRoot&&!preview&&daum?daum+'\n':''));
 const sitemap = renderSitemap(siteUrl);
 if (sitemap && !preview) await writeFile(join(out, "sitemap.xml"), sitemap);
 else await rm(join(out, "sitemap.xml"), { force: true });

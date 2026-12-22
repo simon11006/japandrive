@@ -725,3 +725,15 @@ h3 {
 .racing-intro{background:linear-gradient(110deg,#1a2941,#142134 68%,#1c3246 68%);color:#fff}
 .racing-intro p:not(.eyebrow){max-width:680px;line-height:1.8;color:#d2ddef;margin-bottom:24px}
 .racing-intro h2{color:#fff;margin-bottom:15px;font-style:italic}
+
+.guide,.guide-links{width:min(94%,960px);margin:4vh auto;padding:clamp(14px,3vw,32px)}
+.guide h1{font-size:clamp(30px,5vw,60px);line-height:1.15;letter-spacing:-.04em;margin:1em 0}
+.guide h2{font-size:clamp(21px,3vw,30px);margin:1.4em 0 .5em}
+.guide p{max-width:72ch;color:#c3d3dc;line-height:1.8;word-break:keep-all;overflow-wrap:anywhere}
+.guide a:not(.cta),.guide strong,.guide-links a{color:var(--lime)}
+.guide-links{display:flex;flex-wrap:wrap;gap:12px 24px;background:var(--panel);border-radius:16px;justify-content:center}
+.guide-links a{padding:8px 0}
+.guide article{display:grid;grid-template-columns:1fr 2fr;align-items:center;background:var(--panel);gap:24px;margin:18px auto;padding:24px;border-radius:18px}
+.guide article h2{margin-top:0}
+.guide svg{width:100%;fill:none}
+@media(max-width:650px){.guide article{display:block}.guide svg{max-height:150px}}

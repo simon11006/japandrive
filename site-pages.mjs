@@ -1,4 +1,6 @@
 import { countryProfile } from "./country-profiles.mjs";
+import {guideLinks,sections,renderGuide} from './guide-pages.mjs';
+import {languages} from './languages.mjs';
 import { t } from "./i18n.mjs";
 
 export const escapeHtml = (value) =>
@@ -74,7 +76,7 @@ const COPY = {
     faqs: [
       [
         "기록은 어디에 저장되나요?",
-        "레이싱 최고 기록은 이 브라우저에 저장됩니다. 운전 연습이나 레이싱에서 랭킹에 등록하면 Firebase에 익명 사용자 ID와 코스, 세 글자 이니셜, 등록 시각과 함께 연습 교통량·점수 또는 레이스 완주 시간이 저장됩니다. 상위 기록은 공개 조회되며 응답에 익명 ID와 시각도 포함됩니다. 개인 정보가 들어간 이니셜은 피하세요.",
+        "레이싱 최고 기록은 이 브라우저에 저장됩니다. 운전 연습이나 레이싱에서 랭킹에 등록하면 Firebase에 익명 사용자 ID와 코스, 1~6자리 태그, 등록 시각과 함께 연습 교통량·점수 또는 레이스 완주 시간이 저장됩니다. 상위 기록은 공개 조회되며 응답에 익명 ID와 시각도 포함됩니다. 개인 정보가 들어간 이니셜은 피하세요.",
       ],
       [
         "설치하거나 가입해야 하나요?",
@@ -153,7 +155,7 @@ const COPY = {
     faqs: [
       [
         "Where are my records stored?",
-        "Race bests are saved in this browser. Submitting a practice score or race time to Firebase records an anonymous user ID, course, three-character tag, submission time and either traffic level and score or race time. Top records are public, including the anonymous ID and time in the response. Avoid personal information in your tag.",
+        "Race bests are saved in this browser. Submitting a practice score or race time to Firebase records an anonymous user ID, course, 1–6 character tag, submission time and either traffic level and score or race time. Top records are public, including the anonymous ID and time in the response. Avoid personal information in your tag.",
       ],
       [
         "Do I need to install anything or sign up?",
@@ -222,8 +224,8 @@ export function seoHead({
 ${
   base
     ? `<link rel="canonical" href="${e(url)}"><meta property="og:url" content="${e(url)}"><meta property="og:image" content="${e(image)}"><meta property="og:image:alt" content="KEEP LEFT gameplay">
-${["ko", "en"].map((l) => `<link rel="alternate" hreflang="${l}" href="${e(new URL(l + "/", base).href)}">`).join("\n")}
-<link rel="alternate" hreflang="x-default" href="${e(new URL("en/", base).href)}">`
+${["ko", "en"].map((l) => `<link rel="alternate" hreflang="${l}" href="${e(new URL(l + "/" + path.slice(3), base).href)}">`).join("\n")}
+<link rel="alternate" hreflang="x-default" href="${e(new URL("en/" + path.slice(3), base).href)}">`
     : ""
 }
 ${verification ? `<meta name="google-site-verification" content="${e(verification)}">` : ""}`;
@@ -244,7 +246,7 @@ export function renderLanding({
     "@type": "VideoGame",
     name: "KEEP LEFT",
     description: c.description,
-    inLanguage: ["ko", "en"],
+    inLanguage: Object.keys(languages),
     genre: ["Driving simulation", "Racing"],
     gamePlatform: "Web browser",
     isAccessibleForFree: true,
@@ -273,16 +275,17 @@ export function renderLanding({
 <main><section class="landing-hero"><img class="hero-shot" src="../screenshots/drive-world-014.jpg" width="1440" height="900" alt="${e(c.image)}" fetchpriority="high"><div class="hero-shade"></div><div class="hero-copy"><p class="eyebrow">${c.eyebrow}</p><h1>${c.headline}</h1><p class="lede">${c.lede}</p><div class="hero-actions"><a class="cta" href="${play}">${c.play} <span>→</span></a><a class="quiet-link" href="#courses">${c.browse} ↓</a></div><small class="beta"><i></i>${c.beta}</small></div><div class="hero-caption">IN-GAME FOOTAGE / KEEP LEFT</div></section>
 <div class="quick-facts"><div><strong>03</strong><span>${c.countries}</span></div><div><strong>${courses.length}</strong><span>${c.courses}</span></div><div><strong>10</strong><span>${c.minutes}</span></div><div class="fact-note">JAPAN / AUSTRALIA / NEW ZEALAND</div></div>
 <section class="section racing-intro"><p class="eyebrow">APEX SPRINT　/　TIME ATTACK</p><h2>${c.raceTitle}</h2><p>${c.raceCopy}</p><a class="cta" href="${play}&amp;mode=race">${c.racePlay} →</a></section>
-<section id="courses" class="section courses-section"><div class="section-heading"><div><p class="eyebrow">CHOOSE YOUR DRIVE</p><h2>${c.choose}</h2><p>${c.chooseText}</p></div><span class="course-count">${c.courseCount(courses.length)}</span></div><div class="road-grid">${cards}</div></section>
+${guideLinks(lang)}<section id="courses" class="section courses-section"><div class="section-heading"><div><p class="eyebrow">CHOOSE YOUR DRIVE</p><h2>${c.choose}</h2><p>${c.chooseText}</p></div><span class="course-count">${c.courseCount(courses.length)}</span></div><div class="road-grid">${cards}</div></section>
 <section class="section experience"><p class="eyebrow">THE DRIVE</p><h2>${c.featuresTitle}</h2><div class="feature-grid">${c.features.map(([n, title, body]) => `<article><span class="feature-number">${n}</span><h3>${title}</h3><p>${body}</p></article>`).join("")}</div></section>
 <section class="section details-section"><div><p class="eyebrow">PLAY YOUR WAY</p><h2>${c.devices}</h2><p>${c.deviceText}</p><div class="key-art" aria-hidden="true"><span>←</span><span>↑<br>↓</span><span>→</span><b>C</b><b>V</b></div></div><div class="scope"><h3>${c.scopeTitle}</h3><p>${c.scopeText}</p><p>${c.scopeNote}</p></div></section>
 <section class="section faq"><h2>${c.faqTitle}</h2>${c.faqs.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</section><section class="final-invite"><h2>${c.ready}</h2><a class="cta" href="${play}">${c.play} <span>→</span></a></section></main>
 <footer class="site-footer"><strong>KEEP LEFT</strong><p>${c.credit}</p><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a><a href="https://github.com/simon11006/japandrive">${c.source} ↗</a></footer></body></html>`;
 }
+export function renderSection(options,section){return renderGuide(options,section,seoHead,routeSvg,escapeHtml)}
 export function renderSitemap(siteUrl) {
   const base = normalizeSiteUrl(siteUrl);
   if (!base) return null;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>${escapeHtml(base)}</loc></url>${["ko/", "en/"].map((path) => `<url><loc>${escapeHtml(new URL(path, base).href)}</loc>${["ko", "en", "x-default"].map((lang) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${escapeHtml(new URL((lang === "ko" ? "ko" : "en") + "/", base).href)}"/>`).join("")}</url>`).join("")}</urlset>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>${escapeHtml(base)}</loc></url>${sections.flatMap(section=>["ko/"+section,"en/"+section]).map((path) => `<url><loc>${escapeHtml(new URL(path, base).href)}</loc>${["ko", "en", "x-default"].map((lang) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${escapeHtml(new URL((lang === "ko" ? "ko" : "en") + "/" + path.slice(3), base).href)}"/>`).join("")}</url>`).join("")}</urlset>\n`;
 }
 export function renderRobots(siteUrl = "", preview = false) {
   const base = normalizeSiteUrl(siteUrl),

@@ -105,3 +105,23 @@ test('search pages expose both game modes and the sitemap includes the game',()=
   }
   assert.ok(renderSitemap(siteUrl).includes('<loc>'+siteUrl+'</loc>'));
 });
+
+test('all guides have reciprocal localized links, canonical URLs and playable courses',async()=>{
+  const {sections}=await import('../guide-pages.mjs');
+  const {renderSection}=await import('../site-pages.mjs');
+  const siteUrl='https://owner.github.io/game/';
+  const sitemap=renderSitemap(siteUrl);
+  assert.equal(new Set(sections).size,18);
+  assert.equal(sitemap.match(/<loc>/g).length,37);
+  for(const lang of ['ko','en']){
+    const ids=[];
+    for(const section of sections.slice(1)){
+      const html=renderSection({courses,lang,siteUrl},section);
+      assert.ok(html.includes('rel="canonical" href="'+siteUrl+lang+'/'+section+'"'));
+      for(const l of ['en','ko'])assert.ok(html.includes('hreflang="'+l+'" href="'+siteUrl+l+'/'+section+'"'));
+      assert.ok(!html.includes('undefined'));
+      ids.push(...Array.from(html.matchAll(/&amp;course=([a-z0-9-]+)/g),m=>m[1]));
+    }
+    assert.deepEqual(ids.sort(),courses.map(c=>c.id).sort());
+  }
+});

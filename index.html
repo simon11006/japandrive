@@ -10,7 +10,7 @@
     <link rel="icon" type="image/svg+xml" href="app-icon.svg" />
     <link rel="manifest" href="manifest.json" />
     <title>KEEP LEFT · 좌측통행 운전 연습과 레이싱 게임</title>
-    <meta name="description" content="일본·호주·뉴질랜드 좌측통행과 주차를 연습하거나 에이펙스 스프린트에서 AI 차량 19대와 경주하세요. 한국어와 영어로 즐기는 무료 브라우저 게임." />
+    <meta name="description" content="일본·호주·뉴질랜드 좌측통행과 주차를 연습하거나 에이펙스 스프린트에서 AI 차량 19대와 경주하세요. 12개 언어 메뉴를 제공하는 무료 브라우저 게임." />
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="responsive-drive.css" />
     <link rel="stylesheet" href="score-ui.css" />
@@ -19,7 +19,16 @@
     <link rel="stylesheet" href="result-compact.css" />
     <link rel="stylesheet" href="drive-stage.css?v=31" />
     <link rel="stylesheet" href="drive-room.css?v=27" />
-  </head>
+  <style>
+body .lang-switch,body.on-title .title-lang{border:none;background:#0c1829e8}
+.lang-switch select{appearance:none;background:none;color:white;padding:8px 28px 8px 12px;max-width:175px;font:600 14px system-ui;border:none;cursor:pointer}
+.lang-switch option{background:white;color:#142232}
+.lang-switch:after{content:"⌄";align-self:center;margin-left:-21px;width:21px;pointer-events:none;color:#cbfa73}
+body.driving .lang-switch{display:none}
+@media(max-width:650px){.lang-switch select{max-width:124px;font-size:12px}}
+html[lang=ar] :is(.menu-item span,.menu-hint,.title-tagline){direction:rtl;letter-spacing:normal}
+</style>
+</head>
   <body>
     <canvas id="scene" aria-label="좌측통행 3D 운전 화면"></canvas><canvas id="world" hidden></canvas>
     <button id="mobile-fullscreen" data-fullscreen aria-label="전체화면으로 전환">⛶ 전체화면</button>
@@ -28,13 +37,13 @@
     <header>
       <a class="brand" href="./">KL <span>KEEP LEFT</span></a>
       <div class="header-right">
-        <span class="lang-switch" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">EN</button></span><span class="badge">테스트 0.34</span><button id="fullscreen" data-fullscreen>전체 화면</button
+        <span class="lang-switch" role="group" aria-label="Language">🌐</span><span class="badge">테스트 0.34</span><button id="fullscreen" data-fullscreen>전체 화면</button
         ><button id="view-open">시야 설정</button><button id="help-open">설명서 <kbd>H</kbd></button><button id="menu" hidden>코스 변경</button>
       </div>
     </header>
     <section id="splash" class="splash title-screen">
       <div class="title-shade" aria-hidden="true"></div>
-      <span class="lang-switch title-lang" role="group" aria-label="Language"><button data-set-lang="ko">한국어</button><button data-set-lang="en">English</button></span>
+      <span class="lang-switch title-lang" role="group" aria-label="Language">🌐</span>
       <div class="title-letterbox top" aria-hidden="true"></div>
       <div class="title-letterbox bottom" aria-hidden="true"></div>
       <div class="title-logo">
@@ -450,5 +459,6 @@
     </div>
     <output id="telemetry" class="sr-only" aria-live="off"></output>
     <script type="module" src="game.js"></script>
-  </body>
+  <noscript><a href="./ko/">한국어</a> <a href="./en/">English</a></noscript>
+</body>
 </html>

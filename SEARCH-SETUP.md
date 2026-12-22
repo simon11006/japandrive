@@ -19,13 +19,27 @@ GitHub 프로젝트 경로의 robots.txt는 도메인 최상위 robots.txt를 �
 - `robots.txt`, 대표 주소(canonical), 상호 `hreflang`, XML 사이트맵 생성기.
 - Netlify deploy preview는 `noindex` 처리. 개발 테스트와 지도 원자료는 정적 배포에서 제외.
 
-## 공식 주소를 정한 뒤
+## 언어와 색인
 
-1. `site.config.json`의 `siteUrl`에 HTTPS 기본 주소를 입력하거나 배포 환경 변수 `SITE_URL`을 설정합니다. 경로가 있는 주소도 지원합니다. Netlify 자동 `URL` 값을 공식 주소로 간주하지 않습니다.
-2. Search Console에서 직접 발급한 소유 확인 토큰을 `searchConsoleVerification` 또는 `GOOGLE_SITE_VERIFICATION`에 입력할 수 있습니다. 토큰을 임의로 생성하지 않습니다. DNS 소유 확인을 사용하면 이 값은 불필요합니다.
-3. 다시 배포합니다. Netlify는 `netlify.toml`에 지정한 명령을 사용하고, GitHub Pages는 저장소 변수 `SITE_URL`, `GOOGLE_SITE_VERIFICATION`을 사용할 수 있습니다. 두 배포가 같은 `site.config.json`을 사용하면 canonical도 같은 공식 주소로 통일됩니다.
-4. 실제 대표 사이트의 두 소개 페이지, canonical·hreflang, `robots.txt`와 `sitemap.xml`을 확인합니다. Search Console에서 소유 확인 후 사이트맵 제출·URL 검사를 진행합니다.
-5. 대표 주소가 확정되면 다른 공개 주소는 필요에 따라 리디렉션하거나 보조 테스트 배포로 운영합니다. 이번 변경에서 기존 GitHub Pages나 Netlify 배포를 중단하지 않았습니다.
+게임 메뉴는 한국어와 영어, 일본어, 중국어 간체, 스페인어, 프랑스어, 포르투갈어, 러시아어, 힌디어, 벵골어, 인도네시아어, 아랍어를 지원합니다. 추가 언어는 Argos Translate 모델로 오프라인 번역 후 주요 메뉴를 교정했습니다. 일부 안내에는 영어가 남아 있습니다. 공개 전 현지 사용자 검수를 권장합니다.
+
+언어 링크, 직접 저장한 언어, 호스트의 접속 국가, 기기의 도시 시간대 순으로 확인합니다. 여러 언어가 가능한 지역에서는 브라우저 언어가 일치할 때만 사용하고 모호하면 영어를 적용합니다. GitHub Pages에는 국가 정보가 없어 기기 설정으로 추정합니다. Auto는 저장값을 지웁니다.
+
+색인 대상은 루트와 한국어·영어별 소개 1개, 국가 3개, 도시·지역 10개, 가이드·개인정보·약관·문의 4개씩 총 37개입니다. 언어, 모드, 코스 매개변수는 루트를 대표 주소로 사용합니다. 안내 페이지는 방문자 지역에 따라 이동하지 않습니다.
+
+## 도메인 이전과 검색 등록
+
+1. 새 도메인과 HTTPS를 먼저 준비합니다. Cloudflare Pages에서는 main, Node 22, 빌드 명령 `node scripts/build-site.mjs`, 출력 폴더 `_site`를 지정합니다. Functions가 활성화된 경우 /region 응답과 캐시 방지 설정을 확인합니다. 테스트 브랜치는 색인에서 제외합니다.
+2. 새 호스트의 SITE_URL을 최종 HTTPS 주소로 설정하고 경로, 게임, 랭킹, 언어, 사이트맵을 확인합니다. Firebase에서 새 호스트의 익명 인증과 기록 등록도 확인합니다.
+3. 새 주소 확인 후에만 GitHub 저장소 변수 SITE_URL을 변경합니다. 다른 호스트로 이전하면 기존 GitHub Pages의 각 HTML이 같은 경로로 이동하며 쿼리와 해시를 보존합니다. 새 도메인 루트의 _redirects는 /japandrive/ 경로를 제거합니다. 별도 도메인 별칭은 호스트에서 대표 주소로 경로와 쿼리를 보존하는 301을 설정하세요. [Cloudflare 리디렉션](https://developers.cloudflare.com/pages/configuration/redirects/)
+4. [네이버](https://searchadvisor.naver.com/)의 NAVER_SITE_VERIFICATION과 [Bing](https://www.bing.com/webmasters/)의 BING_SITE_VERIFICATION에 발급 태그의 content 값만 각각 설정합니다. [다음](https://webmaster.daum.net/)은 DAUM_VERIFICATION에 #DaumWebMasterTool: 로 시작하는 공개 확인 줄만 넣습니다. PIN이나 계정 암호는 입력하지 않습니다. 다음 확인 줄은 도메인 루트에만 생성합니다.
+5. 배포 후 각 도구에서 소유 확인을 완료하고 사이트맵 제출을 지원하는 곳에는 sitemap.xml을 제출합니다. [다음 검색등록](https://register.search.daum.net/)도 별도로 확인합니다. 기존과 새 주소에서 대표 URL과 리디렉션을 점검합니다.
+
+## 광고 신청 전
+
+- 실제 운영자 정보와 비공개 문의 수단을 확정해 문의 페이지와 개인정보 처리방침을 갱신하세요. 현재 문의는 공개 GitHub 이슈입니다. 광고 도입 전 쿠키, 제3자 제공자, 동의와 거부 방법을 명시하고 해당 지역의 [Google 동의 관리 요건](https://support.google.com/adsense/answer/13554116)을 확인하세요.
+- [AdSense 사이트 연결](https://support.google.com/adsense/answer/12169212)에 사용할 게시자 ID를 ADSENSE_CLIENT에 ca-pub-와 16자리 숫자 형태로 설정합니다. 루트 배포에서 확인용 메타 태그와 ads.txt가 생성됩니다. 실제 광고 코드는 포함하지 않았습니다.
+- ads.txt 공개 응답과 사이트 연결을 확인하고 심사를 요청하세요. 승인 후에도 조작부와 겹치거나 의도하지 않은 클릭을 유발하는 광고는 피하세요. 검색 노출과 승인은 보장되지 않습니다.
 
 ## 로컬/빌드 확인
 

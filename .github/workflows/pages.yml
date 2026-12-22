@@ -58,6 +58,10 @@ jobs:
         env:
           SITE_URL: ${{ vars.SITE_URL }}
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          NAVER_SITE_VERIFICATION: ${{ vars.NAVER_SITE_VERIFICATION }}
+          BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION }}
+          DAUM_VERIFICATION: ${{ vars.DAUM_VERIFICATION }}
+          ADSENSE_CLIENT: ${{ vars.ADSENSE_CLIENT }}
         run: node scripts/build-site.mjs
       - uses: actions/upload-pages-artifact@v3
         with:

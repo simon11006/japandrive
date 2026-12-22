@@ -1,4 +1,4 @@
-// Korean / English. Korean is the source language in the code; English is a
+// Regional packs use English as their fallback. Korean is the source language in the code; English is a
 // dictionary of whole strings plus patterns for sentences that contain
 // numbers or names. Any text that appears on screen is translated as it is
 // inserted (MutationObserver), and canvas drawings call t() directly.
@@ -13,25 +13,36 @@ const saved = (() => {
     return null;
   }
 })();
-export function chooseLanguage(requested, preference, zone, locale) {
-  for (const lang of [requested, preference]) {
-    if (lang === 'ko' || lang === 'en') return lang;
-  }
-  if (zone) return zone === 'Asia/Seoul' || zone === 'ROK' ? 'ko' : 'en';
-  return /^ko\b/i.test(locale || '') ? 'ko' : 'en';
-}
+import {chooseLanguage, detectCountry, languages} from './languages.mjs';
+export {chooseLanguage};
 function deviceZone() {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone; }
   catch { return undefined; }
 }
+const country=globalThis.window && ![requestedLanguage,saved].some(k=>Object.hasOwn(languages,k)) ? await detectCountry() : '';
 export const LANG = globalThis.window
-  ? chooseLanguage(requestedLanguage, saved, deviceZone(), globalThis.navigator?.language)
+  ? chooseLanguage(requestedLanguage, saved, deviceZone(), globalThis.navigator?.language,country)
   : 'ko';
+let dictionary={};
+if(!['en','ko'].includes(LANG)){
+  try {
+    const url=new URL('./languages/'+LANG+'.json',import.meta.url);
+    url.search=new URL(import.meta.url).search;
+    dictionary=await (await fetch(url,{signal:AbortSignal.timeout(5000)})).json();
+  } catch { console.warn('Language pack unavailable. Using English.'); }
+}
+function localize(value){
+  if(typeof value!=='string') return value;
+  const key=value.trim();
+  if(key.includes(' · ') && !Object.hasOwn(dictionary,key)) return value.split(' · ').map(localize).join(' · ');
+  return Object.hasOwn(dictionary,key)?value.replace(key,()=>dictionary[key]):value;
+}
+export function tr(ko,en){ return LANG==='ko'?ko:localize(en); }
 export function setLanguage(lang) {
   try {
-    localStorage.setItem("keep-left-lang", lang);
+    if(lang==="auto") localStorage.removeItem("keep-left-lang"); else localStorage.setItem("keep-left-lang", lang);
   } catch {}
-  const url=new URL(location.href);url.searchParams.set('lang',lang);location.assign(url.href);
+  const url=new URL(location.href);if(lang==='auto') url.searchParams.delete('lang'); else url.searchParams.set('lang',lang);if(url.href===location.href)return location.reload();location.assign(url.href);
 }
 
 const EN = {
@@ -779,7 +790,8 @@ const PATTERNS = [
 ];
 
 export function t(text, language=LANG) {
-  if (language !== "en" || text == null) return text;
+  if (language === "ko" || text == null) return text;
+  if(language!=="en") return localize(t(text,"en"));
   const s = String(text);
   const key = s.trim().replace(/\s+/g, " ");
   if (!key || !/[\uac00-\ud7a3]/.test(key)) return s;
@@ -826,8 +838,8 @@ function translateNode(node) {
 
 export function startTranslation() {
   document.documentElement.lang = LANG;
-  const about=document.querySelector('#game-about');if(about)about.href=`./${LANG}/`;
-  if (LANG !== "en") return;
+  const about=document.querySelector('#game-about');if(about)about.href=LANG==="ko"?"./ko/":"./en/";
+  if (LANG === "ko") return;
   document.title = t(document.title);
   translateNode(document.body);
   new MutationObserver((records) => {
