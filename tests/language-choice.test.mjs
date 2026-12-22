@@ -37,3 +37,24 @@ test('regional dictionaries cover the main controls',async()=>{
     for(const v of Object.values(pack))assert.doesNotMatch(v,/[<>&"]/);
   }
 });
+
+test('all fixed Korean UI strings, course names and racing controls have entries',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const {languages}=await import('../languages.mjs');
+  const {t}=await import('../i18n.mjs');
+  const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
+  const html=(await read('index.html')).split('<noscript>')[0];
+  const labels=html.split(/<[^>]*>/).map(x=>x.trim().replace(/\s+/g,' ')).filter(k=>/[가-힣]/.test(k)&&!/^테스트 [\d.]+$/.test(k));
+  const courses=JSON.parse(await read('data/driving-courses.json')).courses;
+  const keys=new Set([...labels,...courses.map(c=>c.name)].map(k=>t(k,'en')).filter(k=>k!=='.'));
+  for(const key of keys)assert.doesNotMatch(key,/[가-힣]/);
+  for(const match of html.matchAll(/data-copy="[^"]+?\|([^"]+)"/g))keys.add(match[1]);
+  for(const code of Object.keys(languages)){
+    if(['en','ko'].includes(code))continue;
+    const d=JSON.parse(await read('languages/'+code+'.json'));
+    for(const key of [...keys,'START','RANK','PAD BOOST','Leaderboard','Rankings','World times','Advice','Earned','Deductions','Language','Now','Next']){
+      assert.ok(d[key]?.trim(),code+' missing '+key);
+    }
+    for(const course of courses)assert.equal(d[t(course.name,'en')].split(' · ').length,2);
+  }
+});

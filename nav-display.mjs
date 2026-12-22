@@ -236,19 +236,19 @@ export function drawNavOverlay(c, w, h, info = {}) {
     c.fillText(t(info.instruction || ""), banner + 18, banner * 0.8);
   } else {
     const distance=info.toTurn<=8&&info.maneuver?.type==='turn'?'지금':metres(info.toTurn??0);
-    const primary=close?[distance,info.action].filter(Boolean).join('  '):distance;
+    const primary=close?[distance,info.action].filter(Boolean).map(v=>t(v)).join('  '):distance;
     fit(c, primary, w-banner-30, Math.round(banner * 0.42));
-    c.fillText(t(primary), banner + 18, banner * 0.5);
+    c.fillText(t(primary), banner + 18, banner * 0.5, w-banner-30);
     const line = info.lesson || [info.action, info.street].filter(Boolean).join(" · ");
     fit(c, line, w - banner - 30, Math.round(banner * 0.21), "normal");
-    c.fillText(t(line), banner + 18, banner * 0.84);
+    c.fillText(t(line), banner + 18, banner * 0.84, w-banner-30);
   }
   if(info.then&&!info.parking){
     const y=banner,small=Math.round(h*.085),width=Math.round(w*.34);
     c.fillStyle=NAV_COLORS.bannerDark;c.fillRect(0,y,width,small);
     drawTurnIcon(c,small/2,y+small/2,small*.65,info.then.maneuver);
-    c.fillStyle='#fff';c.textAlign='left';fit(c,`이어서 ${metres(info.then.distance)}`,width-small-10,small*.46);
-    c.fillText(t(`이어서 ${metres(info.then.distance)}`),small+4,y+small*.69);
+    c.fillStyle='#fff';c.textAlign='left';fit(c,`${t('이어서')} ${metres(info.then.distance)}`,width-small-10,small*.46);
+    c.fillText(t(`${t('이어서')} ${metres(info.then.distance)}`),small+4,y+small*.69);
   }
   // Arrival bar.
   const bar = Math.round(h * 0.17),
@@ -272,7 +272,7 @@ export function drawNavOverlay(c, w, h, info = {}) {
   c.textAlign = "right";
   c.fillStyle = "#5f6368";
   fit(c, info.destination || "", w * 0.32, Math.round(bar * 0.26), "normal");
-  c.fillText(t(info.destination || ""), w - 18, top + bar * 0.6);
+  c.fillText(t(info.destination || ""), w - 18, top + bar * 0.6, w*.32);
   // Speed limit sign, Japanese style (red ring), bottom-left above the bar.
   if (info.limit) {
     const r = Math.round(h * 0.075),

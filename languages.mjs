@@ -43,16 +43,16 @@ export async function detectCountry(){
   } catch {return '';}
 }
 
-export function installLanguagePicker(current,selectLanguage){
+export function installLanguagePicker(current,selectLanguage,auto,label){
   for(const host of document.querySelectorAll('.lang-switch')){
     const picker=document.createElement('select');
-    picker.setAttribute('aria-label','Language / 언어');
+    picker.setAttribute('aria-label',label);
     for(const [code,label] of Object.entries(languages)){
       const option=new Option(label,code,false,current===code);
       option.lang=code;
       picker.add(option);
     }
-    picker.add(new Option('◎ Auto','auto'));
+    picker.add(new Option('◎ '+auto,'auto'));
     for(const event of ['keydown','keyup','click','pointerdown']) picker.addEventListener(event,e=>e.stopPropagation());
     picker.onchange=()=>selectLanguage(picker.value);
     host.replaceChildren(picker);

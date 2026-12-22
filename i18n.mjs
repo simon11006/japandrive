@@ -34,8 +34,35 @@ if(!['en','ko'].includes(LANG)){
 function localize(value){
   if(typeof value!=='string') return value;
   const key=value.trim();
-  if(key.includes(' · ') && !Object.hasOwn(dictionary,key)) return value.split(' · ').map(localize).join(' · ');
-  return Object.hasOwn(dictionary,key)?value.replace(key,()=>dictionary[key]):value;
+  if(!key || (LANG==='ko'||LANG==='en'))return value;
+  if(Object.hasOwn(dictionary,key))return value.replace(key,()=>dictionary[key]);
+  const word=k=>dictionary[k]||k;
+  const rules=[
+    [/^([0-9.,–]+) (left|right) turns$/,(_,n,d)=>word(d==='left'?'Turn left':'Turn right')+' ×'+n],
+    [/^([0-9.,–]+) (min|cars|pts)$/,(_,n,u)=>n+' '+word(u)],
+    [/^(Test|Estimated|Arrive|Difficulty|Step|Route|forward|back|up|down) (.+)$/,(_,k,x)=>word(k)+' '+localize(x)],
+    [/^([0-9:]+) \/ est\. (.+)$/,(_,clock,time)=>clock+' / '+word('Estimated')+' '+localize(time)],
+    [/^In ([\d.,]+ ?k?m), (.+)$/,(_,m,turn)=>m+' · '+localize(turn[0].toUpperCase()+turn.slice(1))],
+    [/^(.+) to go on the route$/,(_,x)=>word('Distance')+' '+x],
+    [/^Over the (.+) limit$/,(_,x)=>word('Speed limit')+' '+x],
+    [/^Speed camera in (.+)$/,(_,x)=>word('Speed camera')+' '+x],
+    [/^(Left|Right) turn ahead$/,(_,d)=>word('Turn '+d.toLowerCase())+' ↑'],
+    [/^signal with ([ZX])\.$/,(_,k)=>word('Turn signal')+' '+k],
+    [/^Signal at least 30 m before a (left|right) turn\.$/,(_,d)=>word('Turn '+d)+' · 30 m · '+word('Turn signal')],
+    [/^([+−-]?\d+) pts$/,(_,n)=>n+' '+word('pts')],
+    [/^(.+) car park$/,(_,x)=>localize(x)+' · '+word('Parking')],
+    [/^(.+) →$/,(_,x)=>localize(x)+' →'],
+    [/^⚠ (.+)$/,(_,x)=>'⚠ '+localize(x)],
+    [/^(Earned|Deductions) (.+) pts$/,(_,k,n)=>word(k)+' '+n+' '+word('pts')],
+    [/^(\d+) min (\d+) s$/,(_,m,s)=>m+':'+s.padStart(2,'0')],
+    [/^(.+) starting point$/,(_,x)=>word('Departure')+' · '+localize(x)],
+    [/^(.+) \/ (.+)$/,(_,a,b)=>localize(a)+' / '+localize(b)],
+    [/^(\d+)×$/,(_,n)=>n+"×"],
+    [/^slow down\.$/,()=>word('Slow down')]
+  ];
+  for(const [pattern,format] of rules)if(pattern.test(key))return value.replace(key,()=>key.replace(pattern,format));
+  if(key.includes(' · ')) return value.split(' · ').map(localize).join(' · ');
+  return value;
 }
 export function tr(ko,en){ return LANG==='ko'?ko:localize(en); }
 export function setLanguage(lang) {
@@ -46,6 +73,57 @@ export function setLanguage(lang) {
 }
 
 const EN = {
+  "언어":"Language",
+  "운전석 시야와 좌석 위치를 조절합니다.":"Fit the driving seat to you",
+  "조작 방법과 도로 규칙, 점수 안내":"Controls, starting and parking, Japanese road rules and penalties.",
+  "이전 차량":"Previous car",
+  "다음 차량":"Next car",
+  "선택한 드라이브 코스 지도":"Course map",
+  "드라이브 준비":"Drive setup",
+  "주차 브레이크":"Parking brake",
+  "시간대별 표지 확인":"Check signs",
+  "연습용 제한속도":"Practice speed limit",
+  "단속 구간을 포함해 도로에 표시된 제한속도를 지켜 주세요.":"Observe posted speed limits.",
+  "랭킹 등록":"Rankings",
+  "더 넓은 화면에서 운전하기": "Drive on a wider screen",
+  "이 브라우저에서는 전체화면 전환을 지원하지 않습니다.": "This browser does not support full screen.",
+  "iPhone·iPad에서는 Safari의 공유 메뉴에서": "On iPhone or iPad open the Safari share menu and choose",
+  "홈 화면에 추가": "Add to Home Screen",
+  "한 뒤 아이콘으로 실행하세요. 가로로 돌리면 앞 도로와 조작 버튼을 더 넓게 볼 수 있습니다.": "then launch from the icon. Rotate the device for more space.",
+  "정차 후 처리 · Enter": "Stop first · Enter",
+  "조향": "Steering",
+  "주차": "Parking",
+  "일반 요금소에서 정차 후 통행권 받기 / 모의 요금 정산": "Stop at the toll booth to collect a ticket or pay the simulated toll.",
+  "초록색 P 주차면 안에 차체 전체를 넣고, 제동을 눌러 1초 동안 완전히 멈추면 완료입니다. 전진·후진 모두 가능합니다.": "Stop fully inside the green P bay and hold the brake for one second. You may enter forwards or in reverse.",
+  "기어 변경:": "Changing gears",
+  "완전히 멈추고": "Stop completely and hold",
+  "또는 제동 버튼을 누른 채": "or the brake button while pressing",
+  "R에서는 내비 화면이 후방카메라로 바뀝니다. 빨간 선은 약 0.5m, 노란 선은 약 1m입니다.": "In reverse the screen shows the rear camera. The red line is about 0.5 m away and the yellow line about 1 m.",
+  "교차로 안내:": "Junctions",
+  "흰 정지선 앞에서 신호를 확인하세요. 민트색 점선은 코스의 회전 방향을 알려주는 게임용 유도선입니다. 신호 주기는 짧은 연습 코스에 맞춰 조정되어 있습니다.": "Check the signal before the white stop line. Mint dashes show your turn. Signal cycles are shortened for practice.",
+  "일본의 우회전 신호:": "Right turns in Japan",
+  "일반 녹색 신호에서는 대향 직진·좌회전 차량을 확인하고 우회전합니다. 빨간 등 아래 녹색 → 화살표가 켜지면 화살표 방향으로 진행할 수 있습니다. 게임의 화살표 신호는 녹색 → 황색 → 빨강+우회전 화살표 → 황색 → 전방향 빨강 순서입니다.": "On green watch for oncoming traffic going straight or turning left. A green arrow below red permits travel in its direction. The game cycles through green, amber, red with a right arrow, amber and all red.",
+  "일본 경찰청 지침": "Japan National Police Agency guidance",
+  "고속도로:": "Motorways",
+  "입구와 출구 요금소를 모두 통과합니다. ETC는 20 km/h 이하로 감속한 뒤 차단기 개방을 확인하세요. 일반 차로에서는 정차 후": "Pass the entry and exit tolls. In ETC lanes slow to 20 km/h or less and check that the gate opens. In regular lanes stop and use",
+  "또는 화면 버튼으로 통행권·모의 정산을 처리합니다.": "or the screen button to collect a ticket or pay.",
+  "빨간불에는 정지합니다. 노란불에는 안전하게 정지할 수 있는 경우 정지선 앞에 멈춥니다. 녹색 화살표가 켜지면 그 방향으로 진행할 수 있습니다.": "Stop at red. At amber stop before the line if safe. A green arrow permits movement in its direction.",
+  "빨간 점멸은 일시정지 후 안전 확인, 노란 점멸은 주변 교통에 주의하며 진행합니다.": "At flashing red stop and check for traffic. At flashing amber proceed with caution.",
+  "보행자:": "Pedestrians",
+  "일본 경찰청 보행자 우선 안내": "Japan National Police Agency guidance on pedestrian priority",
+  "도로의 속도 표지를 확인하세요. 지도에 등록된 값은 화면에 표시하며, 미확인 구간은 '표지 확인'으로 나옵니다.": "Check roadside speed signs. The display shows mapped limits where available.",
+  "코스 준비:": "Course preparation",
+  "짧은 코스는 저장된 도로·경로를 사용합니다. 외부 지도 서비스의 경로 계산을 기다릴 필요가 없습니다. 준비 오류가 나면 새로고침해 파일을 다시 불러오세요.": "Short courses use saved roads and routes without waiting for a map service.",
+  "코스 선택:": "Course selection",
+  "도심·자연·고속도로 필터를 사용하고 카드를 옆으로 넘겨 보세요. 지역과 예상 시간은 각 코스에 표시됩니다.": "Filter by city, nature or motorway and swipe through the courses.",
+  "코스는 실제 지도를 참고해 만든 짧은 운전 연습용 구간입니다. 보행자·경찰관 배치와 일부 횡단보도는 운전 판단을 연습하도록 구성한 상황입니다. E58 코스는 실제 고속도로 선형을 일부 사용하고 진입·출구·요금소를 연습용으로 재구성했습니다. 실제 여행 경로 안내용이 아닙니다.": "Courses are short simulations based on real maps. Pedestrians, police and some crossings are staged. The E58 course includes simulated entrances, exits and tolls. Do not use it for navigation.",
+  "선택한 코스의 도로와 주차장을 불러오는 중…": "Loading roads and parking…",
+  "선택": "Select",
+  "결정": "Confirm",
+  "뒤로": "Back",
+  "순위": "Rank",
+  "전진": "Drive",
+  "후진": "Reverse",
   ...WORLD_EN,
   "그래픽 품질":"Graphics quality", "저사양":"Low", "표준":"Standard", "고화질":"High",
   "시야 설정에서 그래픽 품질을 저사양으로 변경하세요.":"Select Low graphics quality in View settings.",
@@ -205,6 +283,7 @@ const EN = {
   "왼쪽 차로와 진행 방향을 확인하세요": "Check the left lane and travel direction",
   "테스트 0.9": "Test 0.9",
   "P 목표 주차": "P PARK HERE",
+  "이어서":"Next",
   "지금": "Now",
   "지금 좌회전": "Turn left now",
   "지금 우회전": "Turn right now",
@@ -807,11 +886,17 @@ export function t(text, language=LANG) {
   return s;
 }
 
+// The observer only translates source strings. Translated text, key caps and
+// public leaderboard tags must never be interpreted as new dictionary keys.
+function translateText(node){
+  if(!/[가-힣]/.test(node.nodeValue)||node.parentElement?.closest('kbd,option,[data-copy]'))return;
+  const next=t(node.nodeValue);
+  if(next!==node.nodeValue)node.nodeValue=next;
+}
 const ATTRS = ["placeholder", "aria-label", "title", "data-hint", "alt"];
 function translateNode(node) {
   if (node.nodeType === 3) {
-    const next = t(node.nodeValue);
-    if (next !== node.nodeValue) node.nodeValue = next;
+    translateText(node);
     return;
   }
   if (node.nodeType !== 1 || node.closest?.("[data-lang]:not([data-lang=en])")) return;
@@ -824,8 +909,7 @@ function translateNode(node) {
   const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (n.nodeType === 3) {
-      const next = t(n.nodeValue);
-      if (next !== n.nodeValue) n.nodeValue = next;
+      translateText(n);
     } else
       for (const a of ATTRS)
         if (n.hasAttribute(a)) {
@@ -838,6 +922,10 @@ function translateNode(node) {
 
 export function startTranslation() {
   document.documentElement.lang = LANG;
+  for(const el of document.querySelectorAll('[data-copy]')) {
+    const [ko,en]=el.dataset.copy.split('|');
+    el.textContent=tr(ko,en);
+  }
   const about=document.querySelector('#game-about');if(about)about.href=LANG==="ko"?"./ko/":"./en/";
   if (LANG === "ko") return;
   document.title = t(document.title);

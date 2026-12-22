@@ -1,3 +1,4 @@
+import {tr} from './i18n.mjs';
 // A one-screen summary; the complete ledger is available in a separate scroll area.
 export function renderDriveResult(
   root,
@@ -37,7 +38,7 @@ export function renderDriveResult(
   );
   totals.append(score, ledger);
   if(onRank){
-    const rank=el('button','🏆 '+(document.documentElement.lang==='en'?'Rankings':'랭킹 등록'),'open-ranking');
+    const rank=el('button','🏆 '+tr('랭킹 등록','Rankings'),'open-ranking');
     rank.onclick=onRank;
     totals.append(rank);
   }

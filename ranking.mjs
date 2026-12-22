@@ -50,8 +50,8 @@ export function raceBoardPath(track,stars){
   return 'sprintFinishV3/'+track+'/'+stars;
 }
 export function openRaceRanking(def,level,seconds,preview=false){
-  const en=document.documentElement.lang!=='ko';
-  return openRanking({id:def.id,name:def.name[en?1:0],level},null,
+
+  return openRanking({id:def.id,name:tr(...def.name),level},null,
     Number.isFinite(seconds)?Math.round(seconds*100):undefined,preview);
 }
 export function openRanking(course,traffic,score,preview=false){
@@ -78,7 +78,7 @@ export function openRanking(course,traffic,score,preview=false){
   const stage=node('div',null,'rank-grid'),head=node('div',null,'rank-head');
   head.append(node('b','KEEP LEFT'),close);
   panel.append(node('h2',timed?tr('세계 기록','World times'):tr('코스 랭킹','Leaderboard')),node('p',course.name+'  /  '+(timed?'★'.repeat(course.level.stars)+'☆'.repeat(5-course.level.stars)+' '+course.level.name:traffic.name),'rank-course'));
-  const title=node('h3','TOP 10');
+  const title=node('h3',tr('상위 10명','TOP 10'));
   board.append(title);
   stage.append(panel,board);
   dialog.append(head,stage);
@@ -109,12 +109,12 @@ export function openRanking(course,traffic,score,preview=false){
   }
   if(Number.isInteger(score)){
     const form=node('form'),tag=node('input'),save=node('button',tr('기록 등록  →','Submit  →'),'primary');
-    Object.assign(tag,{required:true,minLength:1,maxLength:6,pattern:'[A-Za-z0-9]{1,6}',placeholder:'DRIVER',autocomplete:'off'});
+    Object.assign(tag,{required:true,minLength:1,maxLength:6,pattern:'[A-Za-z0-9]{1,6}',placeholder:'ABC123',autocomplete:'off'});
     tag.setAttribute('aria-label',tr('영문 또는 숫자 1~6자','1–6 letters or digits'));
     tag.oninput=()=>{tag.value=tag.value.replace(/[a-z]/g,c=>c.toUpperCase())};
     const total=node('div',null,'rank-score');
     total.append(node('span',timed?tr('완주 기록','Finish time'):tr('내 점수','My score')),node('b',display(score)));
-    if(!timed)total.append(node('i','PTS'));
+    if(!timed)total.append(node('i',tr('점','pts')));
     panel.append(total);
     form.append(tag,save);
     panel.append(form,node('small',timed?tr('영문·숫자 1~6자와 완주 기록이 공개됩니다. 더 빠른 기록만 저장합니다.','1–6 letters or digits and your course best are public. Only faster times are saved.'):tr('영문·숫자 1~6자와 최고 점수가 공개돼요.','1–6 letters or digits and your score are public. Best score per browser.')),message);

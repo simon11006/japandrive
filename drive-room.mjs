@@ -14,7 +14,7 @@ const icons={
 };
 export const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[name]+'"/></svg>';
 const pad=n=>String(n).padStart(2,'0');
-const city=c=>Array.isArray(c.name)?c.name[en?1:0]:t(c.name).split(' · ')[0];
+const city=c=>Array.isArray(c.name)?tr(...c.name):t(c.name).split(' · ')[0];
 const names=[tr('코스','Course'),tr('차량','Car'),tr('교통량','Traffic')];
 function lineMap(canvas,bundle){
  const ctx=canvas.getContext('2d');
@@ -39,7 +39,7 @@ export function createRoom(root,state,actions){
  const $=q=>root.querySelector(q);
  root.setAttribute('aria-label',tr('드라이브 준비','Drive setup'));
  const button=(id,label,svg='')=>'<button type="button" id="room-'+id+'" aria-label="'+label+'">'+(svg?icon(svg):label)+'</button>';
- root.innerHTML='<div class="room-head">'+button('back',tr('타이틀 화면','Main menu'),'back')+'<b>KEEP <i>LEFT</i></b><span> / '+tr('운전 연습','Driving practice')+'</span><div></div>'+button('rank','TOP 10')+button('help',tr('조작법','Controls'))+'</div>'+
+ root.innerHTML='<div class="room-head">'+button('back',tr('타이틀 화면','Main menu'),'back')+'<b>KEEP <i>LEFT</i></b><span> / '+tr('운전 연습','Driving practice')+'</span><div></div>'+button('rank',tr('상위 10명','TOP 10'))+button('help',tr('조작법','Controls'))+'</div>'+
  '<div class="room-gesture"></div><div class="room-hero" aria-live="polite"><div class="room-index"></div><strong></strong><div class="room-name"></div><div class="room-stats"></div><div class="room-note"></div></div>'+
  '<canvas class="room-trace" aria-hidden="true"></canvas><div class="room-switch"></div>'+
  '<div class="room-console"><div class="room-strip">'+button('prev',tr('이전','Previous'),'prev')+'<div class="room-choices"></div>'+button('next',tr('다음','Next'),'next')+'</div>'+
@@ -83,7 +83,7 @@ export function createRoom(root,state,actions){
      root.dataset.mode=mode;
      root.setAttribute('aria-label',sprint?tr('레이스 준비','Race setup'):tr('드라이브 준비','Drive setup'));
      $('.room-head span').textContent=' / '+(sprint?'APEX SPRINT':tr('운전 연습','Driving practice'));
-     const rank=$('#room-rank'),label=sprint?tr('완주 세계 랭킹','World times'):'TOP 10';
+     const rank=$('#room-rank'),label=sprint?tr('완주 세계 랭킹','World times'):tr('상위 10명','TOP 10');
      rank.innerHTML=icon('cup')+label;rank.setAttribute('aria-label',label);
      tabs[2].querySelector('small').textContent=sprint?tr('난이도','Difficulty'):names[2];
      $('#room-go').setAttribute('aria-label',sprint?tr('레이스 시작','Start race'):tr('출발','Drive'));
@@ -155,7 +155,7 @@ export function createRoom(root,state,actions){
      choices.replaceChildren(...items.map((item,i)=>{
        const b=option('',item===current,()=>actions.pick(item));
        const n=document.createElement('small'),name=document.createElement('b');
-       n.textContent=step===1?(sprint?'SPRINT':item.country)+'  /  '+pad(i+1):step===2?'KL  /  '+pad(i+1):sprint?'★'.repeat(i+1)+'☆'.repeat(4-i):'▰ '.repeat(i+1);
+       n.textContent=step===1?(sprint?tr('경주','SPRINT'):item.country)+'  /  '+pad(i+1):step===2?'KL  /  '+pad(i+1):sprint?'★'.repeat(i+1)+'☆'.repeat(4-i):'▰ '.repeat(i+1);
        name.textContent=step===1?city(item):step===2?item.english:t(item.name);
        if(step===1&&!sprint){
          b.title=t(item.name);

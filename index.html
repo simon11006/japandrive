@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="menu-actions.css" />
     <link rel="stylesheet" href="result-compact.css" />
     <link rel="stylesheet" href="drive-stage.css?v=31" />
-    <link rel="stylesheet" href="drive-room.css?v=27" />
+    <link rel="stylesheet" href="drive-room.css?v=28" />
   <style>
 body .lang-switch,body.on-title .title-lang{border:none;background:#0c1829e8}
 .lang-switch select{appearance:none;background:none;color:white;padding:8px 28px 8px 12px;max-width:175px;font:600 14px system-ui;border:none;cursor:pointer}
@@ -37,24 +37,24 @@ html[lang=ar] :is(.menu-item span,.menu-hint,.title-tagline){direction:rtl;lette
     <header>
       <a class="brand" href="./">KL <span>KEEP LEFT</span></a>
       <div class="header-right">
-        <span class="lang-switch" role="group" aria-label="Language">🌐</span><span class="badge">테스트 0.34</span><button id="fullscreen" data-fullscreen>전체 화면</button
+        <span class="lang-switch" role="group" aria-label="언어">🌐</span><span class="badge">테스트 0.34</span><button id="fullscreen" data-fullscreen>전체 화면</button
         ><button id="view-open">시야 설정</button><button id="help-open">설명서 <kbd>H</kbd></button><button id="menu" hidden>코스 변경</button>
       </div>
     </header>
     <section id="splash" class="splash title-screen">
       <div class="title-shade" aria-hidden="true"></div>
-      <span class="lang-switch title-lang" role="group" aria-label="Language">🌐</span>
+      <span class="lang-switch title-lang" role="group" aria-label="언어">🌐</span>
       <div class="title-letterbox top" aria-hidden="true"></div>
       <div class="title-letterbox bottom" aria-hidden="true"></div>
       <div class="title-logo">
-        <small class="title-eyebrow"><i></i> LEFT-SIDE DRIVING</small>
+        <small class="title-eyebrow"><i></i> <span data-copy="좌측통행|LEFT-SIDE DRIVING">LEFT-SIDE DRIVING</span></small>
         <h1>KEEP<span>LEFT<span class="title-arrow" aria-hidden="true">↖</span></span></h1>
         <p class="title-tagline">좌측통행 운전 연습 · 레이싱 게임</p>
       </div>
       <button hidden id="press-start" class="press-start"><span>드라이브를 시작하세요 <b>→</b></span><small>아무 키나 누르거나 터치하세요</small></button>
       <nav id="title-menu" class="title-menu" aria-label="메인 메뉴" hidden>
-        <button id="play" class="menu-item" data-hint="코스와 차량을 고르고, 나만의 드라이브를 시작하세요."><i>DRIVE</i><span>운전 연습</span><em>→</em></button>
-        <button id="race-play" class="menu-item" data-hint="20대 출전 · 결승선을 먼저 통과하세요!"><i>SPRINT</i><span>레이싱 게임</span><em>»</em></button>
+        <button id="play" class="menu-item" data-hint="코스와 차량을 고르고, 나만의 드라이브를 시작하세요."><i data-copy="연습|DRIVE">DRIVE</i><span>운전 연습</span><em>→</em></button>
+        <button id="race-play" class="menu-item" data-hint="20대 출전 · 결승선을 먼저 통과하세요!"><i data-copy="경주|SPRINT">SPRINT</i><span>레이싱 게임</span><em>»</em></button>
         <button id="quick-play" class="menu-item secondary" data-hint="모토부 · 첫 드라이브 / 6–8분 / 바로 출발"><span>빠른 출발</span></button>
         <button id="title-view" class="menu-item secondary" data-hint="운전석 시야와 좌석 위치를 조절합니다."><span>시야 설정</span></button>
         <button id="splash-help" class="menu-item secondary" data-hint="조작 방법과 도로 규칙, 점수 안내"><span>플레이 가이드</span></button>
@@ -62,14 +62,14 @@ html[lang=ar] :is(.menu-item span,.menu-hint,.title-tagline){direction:rtl;lette
         <p id="menu-hint" class="menu-hint" aria-live="polite"></p>
       </nav>
       <div class="title-garage"><button id="title-prev" aria-label="이전 차량">‹</button><span id="title-model" aria-live="polite"></span><button id="title-next" aria-label="다음 차량">›</button></div>
-      <aside class="stage-card"><small>DRIVE  /  01</small><strong>JAPAN　 AUSTRALIA　 NZ</strong><span id="course-total">3개국 · 19개 코스 · 5–10분</span><a id="game-about" href="./ko/">게임 소개 ↗</a><canvas id="intro-map" hidden aria-label="선택한 드라이브 코스 지도"></canvas></aside>
+      <aside class="stage-card"><small><span data-copy="운전|DRIVE"></span> / 01</small><strong><span data-copy="일본|Japan"></span> · <span data-copy="호주|Australia"></span> · <span data-copy="뉴질랜드|New Zealand"></span></strong><span id="course-total">3개국 · 19개 코스 · 5–10분</span><a id="game-about" href="./ko/">게임 소개 ↗</a><canvas id="intro-map" hidden aria-label="선택한 드라이브 코스 지도"></canvas></aside>
       <footer class="title-footer">
         <div class="title-loading">
           <p id="intro-status" role="status">드라이브 코스를 불러오는 중…</p>
           <div class="load-bar" aria-hidden="true"><i></i></div>
         </div>
         <span class="title-keys"><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 결정 <kbd>Esc</kbd> 뒤로</span>
-        <span class="title-version">TEST 0.34</span>
+        <span class="title-version"><span data-copy="테스트|Test">TEST</span> 0.34</span>
       </footer>
     </section>
     <main id="drive-room" aria-label="드라이브 준비" hidden></main>
@@ -234,8 +234,8 @@ html[lang=ar] :is(.menu-item span,.menu-hint,.title-tagline){direction:rtl;lette
     <output id="control-feedback" role="status" aria-live="polite" hidden></output>
     <div id="touch-controls" aria-label="터치 운전 조작" hidden>
       <div class="touch-tools">
-        <button data-action="blink-left" data-shortcut="Z">◀ 깜빡이</button><button data-action="gear" data-shortcut="C">D / R</button><button data-action="brake" data-shortcut="V" aria-label="주차 브레이크">주차 <kbd>V</kbd></button
-        ><button data-action="nav" data-shortcut="M">내비 확대</button><button data-action="blink-right" data-shortcut="X">깜빡이 ▶</button><button data-action="pause" data-shortcut="P">일시정지</button>
+        <button data-action="blink-left" data-shortcut="Z" aria-label="◀ 깜빡이">◀</button><button data-action="gear" data-shortcut="C">D / R</button><button data-action="brake" data-shortcut="V" aria-label="주차 브레이크">주차 <kbd>V</kbd></button
+        ><button data-action="nav" data-shortcut="M" aria-label="내비 확대">⤢</button><button data-action="blink-right" data-shortcut="X" aria-label="깜빡이 ▶">▶</button><button data-action="pause" data-shortcut="P" aria-label="일시정지">Ⅱ</button>
       </div>
       <div class="touch-steer">
         <button data-key="KeyA" data-shortcut="←" aria-label="왼쪽 조향">◀</button
@@ -258,7 +258,7 @@ html[lang=ar] :is(.menu-item span,.menu-hint,.title-tagline){direction:rtl;lette
       <div><strong></strong><span> / 20</span><small></small></div>
       <div class="split"><b></b><em></em></div><i></i>
     </div>
-    <button id="turbo" hidden><b>BOOST</b> <span></span><i></i></button>
+    <button id="turbo" hidden><b data-copy="부스트|BOOST">BOOST</b> <span></span><i></i></button>
     <div id="race-call" hidden></div>
     <div id="result" hidden></div>
     <a class="attribution" href="https://github.com/simon11006/japandrive/blob/main/WORLD-SCENERY.md" target="_blank" rel="noopener"
@@ -269,7 +269,7 @@ html[lang=ar] :is(.menu-item span,.menu-hint,.title-tagline){direction:rtl;lette
         <small>설명서 · MANUAL</small>
         <h2>KEEP LEFT 설명서</h2>
         <nav class="manual-tabs">
-          <button data-tab="sprint">SPRINT</button><button data-tab="keys" class="active">조작키</button><button data-tab="start">출발과 주차</button
+          <button data-tab="sprint" data-copy="레이스|SPRINT">SPRINT</button><button data-tab="keys" class="active">조작키</button><button data-tab="start">출발과 주차</button
           ><button data-tab="rules">도로 규칙</button><button data-tab="score">운전 점수</button
           ><button data-tab="trouble">문제 해결</button>
         </nav>

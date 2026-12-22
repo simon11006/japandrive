@@ -73,7 +73,7 @@ import {
 
 const $ = (s) => document.querySelector(s);
 startTranslation();
-installLanguagePicker(LANG,setLanguage);
+installLanguagePicker(LANG,setLanguage,tr('자동','Auto'),tr('언어','Language'));
 const canvas = $("#world"),
   ctx = canvas.getContext("2d"),
   miniCanvas = $("#map"),
@@ -818,7 +818,7 @@ if(measuring)
   import('./race-check.mjs').then(m=>raceCheck=m.showRaceCheck);
 let race=null,chosenTrack=tracks[0],practiceCar=null;
 const raceText=tr;
-const trackName=def=>def.name[LANG!=='ko'?1:0];
+const trackName=def=>tr(...def.name);
 const bestKey=(def,stars)=>'keep-left-endurance-2-'+def.id+'-'+stars;
 function loadBest(def,stars){
   try{
@@ -935,8 +935,8 @@ function finishRace(){
     localStorage.setItem(bestKey(race.world.def,race.stars),JSON.stringify({time:race.elapsed,trace:race.trace}));
     stored=true;
   }catch{}
-  put('p',raceText('결승 통과','Finish')+'   ·   '+clock(race.elapsed)+'   ·   '+(measuring?'TEST':stored?raceText('개인 신기록!','Personal best!'):record?raceText('저장 불가','Not saved'):'PB '+clock(race.best.time)));
-  put('small',raceText('추월 '+race.passes+'회 · 부스터 '+race.bursts+'회 · 최장 무충돌 ',race.passes+' passes · '+race.bursts+' boosts · Clean ')+Math.floor(race.longest)+' m · '+Math.round(race.topSpeed*3.6)+' km/h');
+  put('p',raceText('결승 통과','Finish')+'   ·   '+clock(race.elapsed)+'   ·   '+(measuring?'TEST':stored?raceText('개인 신기록!','Personal best!'):record?raceText('저장 불가','Not saved'):tr('개인 최고 기록','Personal best')+' '+clock(race.best.time)));
+  put('small',raceText('추월 '+race.passes+'회 · 부스터 '+race.bursts+'회 · 최장 무충돌 ',race.passes+' '+tr('추월','passes')+' · '+race.bursts+' '+tr('부스트','boosts')+' · '+tr('무충돌','Clean')+' ')+Math.floor(race.longest)+' m · '+Math.round(race.topSpeed*3.6)+' km/h');
   const reward=put('div','+'+prize.earned+' XP   /   '+points+' XP   ·   '+(unlocked?
     raceText('도색·휠 해금 ','Paint & rims unlocked ')+finishes[car.id][prize.tier][0]:
     prize.tier<3?raceText('다음 도색까지 ','Next paint ')+((prize.tier===1?180:360)-points)+' XP':raceText('모든 도색 해금','All paints unlocked')));
@@ -969,8 +969,9 @@ function showStartSignal(){
   race.lastSignal=step;
   call.dataset.step=step;
   const label=document.createElement('span');
-  label.textContent=step||'START';
+  label.textContent=step||tr('출발','START');
   call.replaceChildren(label);
+  if(!step && label.offsetWidth>innerWidth*.76)label.style.fontSize=(76*innerWidth/100/label.offsetWidth)+'em';
   sound.startSignal(step);
 }
 function raceHud(){
@@ -991,14 +992,14 @@ function raceHud(){
   turbo.querySelector('span').textContent=race.boost>0?race.boost.toFixed(1)+'s':
     race.cooldown>0?'↻ '+Math.ceil(race.cooldown)+'s':Math.floor(race.charge)+'%';
   turbo.querySelector('i').style.transform='scaleX('+race.charge/100+')';
-  const status=race.rolling?raceText("전복 +3초","ROLL +3 s"):race.recovery>race.elapsed?'+3 s':race.powerLoss>.05?'−'+Math.round(race.powerLoss*100)+'% POWER':race.padBoost>0?'PAD BOOST':race.boost>0?'BOOST':
+  const status=race.rolling?raceText("전복 +3초","ROLL +3 s"):race.recovery>race.elapsed?'+3 s':race.powerLoss>.05?'−'+Math.round(race.powerLoss*100)+'% '+tr('출력','POWER'):race.padBoost>0?tr('가속 패드','PAD BOOST'):race.boost>0?tr('부스트','BOOST'):
     race.emptyUntil>t?race.cooldown>0?raceText('재충전 대기','COOLING'):raceText('100% 필요','NEED 100%'):
     d>fork.start-100&&d<fork.end-95?raceText('↖ 안쪽 지름길','↖ SHORTCUT'):
     Math.abs(pinch-45-d)<78?raceText('차로 좁아짐','NARROW'):
-    def.metres-d<350?'FINAL PUSH':
-    race.passUntil>race.elapsed?'PASS ×'+race.combo:
-    race.cleanUntil>t?'CLEAN':race.padUntil>t?'PAD BOOST':
-    race.draft>.3?'DRAFT':race.slipUntil>t?'SLIPSTREAM':'';
+    def.metres-d<350?tr('마지막 질주','FINAL PUSH'):
+    race.passUntil>race.elapsed?tr('추월','PASS')+' ×'+race.combo:
+    race.cleanUntil>t?tr('무충돌','CLEAN'):race.padUntil>t?tr('가속 패드','PAD BOOST'):
+    race.draft>.3?tr('추격','DRAFT'):race.slipUntil>t?tr('슬립스트림','SLIPSTREAM'):'';
   const stage=race.splitTime==null?'1/2':'2/2';
   $('#race-place small').textContent=status||stage+' · '+distanceText(Math.max(0,def.metres-d));
   $('#race-place i').style.transform='scaleX('+race.metres/race.world.def.metres+')';
@@ -1019,7 +1020,7 @@ async function startCourse(track=null){
     for(const id of ['#nav','#hud','#hint','#menu'])$(id).hidden=false;
     for(const id of ['#drive-room','#result','#splash'])$(id).hidden=true;
     setTitle(false);document.body.classList.remove('in-menu');document.body.classList.add('driving');window.scrollTo(0,0);
-    $('#course-drive-name').textContent=`${courseLocation(selectedCourse)} / ${selectedCourse.name.split(' · ').at(-1)}`;
+    $('#course-drive-name').textContent=`${t(courseLocation(selectedCourse))} / ${t(selectedCourse.name).split(' · ').at(-1)}`;
   }catch(error){
     if(!track)roomError=raceText('출발 준비 실패 · 코스를 다시 선택하세요','Cannot start. Select the course again.');
     if(track){console.error(error);roomError=raceText('레이스를 준비하지 못했습니다. 다시 시도하세요.','Race failed to load. Please retry.');exitRace();}
@@ -1794,7 +1795,7 @@ function hud() {
     parkingDistance: toPark,
   };
   if(race){
-    $('#instruction').textContent=navInfo.instruction='FINISH  ·  '+distanceText(progress.remaining);
+    $('#instruction').textContent=navInfo.instruction=tr('결승','FINISH')+'  ·  '+ distanceText(progress.remaining);
     navInfo.action=raceText('트랙 주행','Follow track');
     navInfo.maneuver={type:'continue'};
     navInfo.destination=trackName(race.world.def);
@@ -2823,7 +2824,7 @@ function frameBody(t) {
     if(roomTab!==2)showcase.t+=dt;
     const s=({neon:760,blue:1040,pine:290})[def.id]+(showcase.t*19)%1200;
     const pose=sprintPreviewPose(route,s);
-    const previewNav={action:trackName(def),street:'APEX SPRINT',destination:'FINISH',remainingMeters:def.metres-s,
+    const previewNav={action:trackName(def),street:'APEX SPRINT',destination:tr('결승','FINISH'),remainingMeters:def.metres-s,
       routeIndex:Math.floor(s/10),toTurn:def.metres-s,maneuver:{type:'continue'}};
     driver.render({intro:true,menuStep:roomTab,garageView,garageYaw,preview:true,position:pose,heading:pose.heading,cameraHeading:pose.cameraHeading,
       navInfo:previewNav,drawNavigation:(ctx,w,h,scale)=>drawMap(ctx,w,h,scale,{
