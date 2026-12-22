@@ -46,7 +46,7 @@ test('all fixed Korean UI strings, course names and racing controls have entries
   const html=(await read('index.html')).split('<noscript>')[0];
   const labels=html.split(/<[^>]*>/).map(x=>x.trim().replace(/\s+/g,' ')).filter(k=>/[가-힣]/.test(k)&&!/^테스트 [\d.]+$/.test(k));
   const courses=JSON.parse(await read('data/driving-courses.json')).courses;
-  const keys=new Set([...labels,...courses.map(c=>c.name)].map(k=>t(k,'en')).filter(k=>k!=='.'));
+  const keys=new Set([...labels,...courses.flatMap(c=>[c.name,...c.features])].map(k=>t(k,'en')).filter(k=>k!=='.'));
   for(const key of keys)assert.doesNotMatch(key,/[가-힣]/);
   for(const match of html.matchAll(/data-copy="[^"]+?\|([^"]+)"/g))keys.add(match[1]);
   for(const code of Object.keys(languages)){

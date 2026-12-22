@@ -86,6 +86,7 @@ export function setLanguage(lang) {
 }
 
 const EN = {
+  "구릉 주차장": "Hillside car park",
   "언어":"Language",
   "운전석 시야와 좌석 위치를 조절합니다.":"Fit the driving seat to you",
   "조작 방법과 도로 규칙, 점수 안내":"Controls, starting and parking, Japanese road rules and penalties.",
