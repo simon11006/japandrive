@@ -11,7 +11,7 @@ const hazardMessages={
 };
 import {LEFT_HAND} from './drive-input.mjs';
 import {installLanguagePicker} from "./languages.mjs";
-import { tr, startTranslation, t, LANG, setLanguage } from "./i18n.mjs";
+import { raceStats, tr, startTranslation, t, LANG, setLanguage } from "./i18n.mjs";
 import {approachFor,roadJunctions} from './junctions.mjs';
 import {
   REGIONS,
@@ -936,7 +936,7 @@ function finishRace(){
     stored=true;
   }catch{}
   put('p',raceText('결승 통과','Finish')+'   ·   '+clock(race.elapsed)+'   ·   '+(measuring?'TEST':stored?raceText('개인 신기록!','Personal best!'):record?raceText('저장 불가','Not saved'):tr('개인 최고 기록','Personal best')+' '+clock(race.best.time)));
-  put('small',raceText('추월 '+race.passes+'회 · 부스터 '+race.bursts+'회 · 최장 무충돌 ',race.passes+' '+tr('추월','passes')+' · '+race.bursts+' '+tr('부스트','boosts')+' · '+tr('무충돌','Clean')+' ')+Math.floor(race.longest)+' m · '+Math.round(race.topSpeed*3.6)+' km/h');
+  put('small',raceStats(race.passes,race.bursts,Math.floor(race.longest))+' · '+Math.round(race.topSpeed*3.6)+' km/h');
   const reward=put('div','+'+prize.earned+' XP   /   '+points+' XP   ·   '+(unlocked?
     raceText('도색·휠 해금 ','Paint & rims unlocked ')+finishes[car.id][prize.tier][0]:
     prize.tier<3?raceText('다음 도색까지 ','Next paint ')+((prize.tier===1?180:360)-points)+' XP':raceText('모든 도색 해금','All paints unlocked')));
@@ -983,8 +983,8 @@ function raceHud(){
   // Estimated interval at current player speed. Show metres at low speed.
   const gap=x=>!Number.isFinite(x)?'—':speed<8?Math.round(x)+' m':x/speed<.05?'<0.1s':'~'+(x/speed).toFixed(1)+'s';
   const [left,right]=$('#race-place').querySelectorAll('.split');
-  left.firstChild.textContent=raceText('앞차 ','AHEAD ')+gap(front);
-  left.lastChild.textContent=raceText('뒤차 ','BACK ')+gap(back);
+  left.firstChild.textContent=raceText('앞차','AHEAD')+' '+gap(front);
+  left.lastChild.textContent=raceText('뒤차','BACK')+' '+gap(back);
   right.firstChild.textContent=clock(race.elapsed);
   right.lastChild.textContent=Math.round(speed*3.6)+' km/h';
   const turbo=$('#turbo');
@@ -1763,7 +1763,7 @@ function hud() {
     signalColor = nearbySignal ? signalPhase(nearbySignal.signal, nearbySignal.approach?.heading??heading, simulationTime) : "none";
   if (parkingNearby)
     $("#instruction").textContent =
-      status.inside ? "제동을 눌러 완전히 멈추면 주차 완료" : "초록색 P 주차면 안에 차 전체를 넣으세요";
+      status.inside ? "브레이크를 밟아 완전히 멈추세요" : "초록색 P 주차 칸 안에 차를 완전히 넣으세요";
   const korean = (t = "") => t.replace(/県道(\d+)号線/g, "현도 $1호선").replace(/国道(\d+)号線/g, "국도 $1호선");
   const remainingSeconds =
     routeInfo?.duration && routeInfo?.distance ? (routeInfo.duration * progress.remaining) / routeInfo.distance : null;
@@ -1776,8 +1776,8 @@ function hud() {
     then:then?.maneuver.type==='turn'&&then.atDistance-next.atDistance<80?{maneuver:then.maneuver,distance:then.atDistance-next.atDistance}:null,
     action: direction,
     lesson: laneAdvice || (gear>0&&driver?.encounters?.approaching({...pos,heading,length:car.length})?'횡단보도 · 보행자가 건넌 뒤 출발':'') || (toTurn<65&&next?.maneuver.modifier?.includes('right')
-      ? (nearbySignal&&signalRightArrow(nearbySignal.signal,nearbySignal.approach?.heading??heading,simulationTime)?'우회전 화살표 · 진행 방향 확인':'우회전 · 대향차 확인 후 왼쪽 차로')
-      : toTurn<65&&next?.maneuver.modifier?.includes('left')?'좌회전 · 왼쪽 가장자리를 따라 천천히':''),
+      ? (nearbySignal&&signalRightArrow(nearbySignal.signal,nearbySignal.approach?.heading??heading,simulationTime)?'우회전 화살표 · 진행 방향 확인':'우회전 · 맞은편 차에 양보 후 왼쪽 차로로')
+      : toTurn<65&&next?.maneuver.modifier?.includes('left')?'좌회전 · 왼쪽으로 붙어 서행하세요':''),
     alert:!!laneAdvice,
     street: korean(next?.name || ""),
     toTurn,
@@ -1817,7 +1817,7 @@ function hud() {
             ? status.ready
               ? "주차면 안입니다 · 1초 동안 정차를 유지하세요"
               : status.inside
-                ? "제동을 눌러 완전히 멈추면 주차가 완료됩니다."
+                ? "브레이크를 밟고 완전히 멈추면 주차가 완료됩니다."
                 : "차량 전체가 주차 구역 안에 들어가야 합니다."
             : parkingBrake
               ? releaseParkingHint()
@@ -1931,7 +1931,7 @@ function monitorRules(dt) {
   showReward(scoreCard.observeRoute({travelled:progress.travelled,dt,time:simulationTime,speed,
     eligible:gear>0&&speed>.5&&!speeding&&laneState.correct&&!inLot&&!inJunction&&progress.distance<5}));
   const wrong=laneState.wrong&&speed>.5;
-  laneAdvice=wrong?'왼쪽 차로와 진행 방향을 확인하세요':'';
+  laneAdvice=wrong?'진행 방향을 확인하고 왼쪽 차로로 진입하세요':'';
   if(lane.road.id==='practice-acceleration'&&!wrong){
     const end=lane.road.points.at(-1),remaining=Math.ceil(distance(pos,end)/10)*10;
     laneAdvice=blinker===1?raceText('오른쪽 미러·사각지대 확인 후 합류','Check mirror and blind spot, merge right'):

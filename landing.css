@@ -737,3 +737,8 @@ h3 {
 .guide article h2{margin-top:0}
 .guide svg{width:100%;fill:none}
 @media(max-width:650px){.guide article{display:block}.guide svg{max-height:150px}}
+
+.guide-links [aria-current=page]{color:white;text-decoration:underline;text-underline-offset:.35em}
+.guide.international img{display:block;margin:32px 0;width:100%;height:auto;border-radius:14px}
+.guide.international h1{line-height:1.25;letter-spacing:normal;overflow-wrap:anywhere}
+html:is([lang=ar],[lang=bn],[lang=hi]) :is(h1,h2,h3,.cta,.place,.road-body a){letter-spacing:normal;line-height:1.45}

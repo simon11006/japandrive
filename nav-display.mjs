@@ -266,9 +266,10 @@ export function drawNavOverlay(c, w, h, info = {}) {
   c.fillStyle = "#3c4043";
   const detail = [info.remainingMeters != null ? metres(info.remainingMeters) : null, info.eta ? `${info.eta} 도착` : null]
     .filter(Boolean)
+    .map(part => t(part))
     .join(" · ");
   fit(c, t(detail), w * 0.36, Math.round(bar * 0.3), "normal");
-  c.fillText(t(detail), 34 + minutesWidth, top + bar * 0.6);
+  c.fillText(t(detail), 34 + minutesWidth, top + bar * 0.6, w * 0.36);
   c.textAlign = "right";
   c.fillStyle = "#5f6368";
   fit(c, info.destination || "", w * 0.32, Math.round(bar * 0.26), "normal");

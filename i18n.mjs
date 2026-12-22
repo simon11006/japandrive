@@ -34,15 +34,23 @@ if(!['en','ko'].includes(LANG)){
 function localize(value){
   if(typeof value!=='string') return value;
   const key=value.trim();
-  if(!key || (LANG==='ko'||LANG==='en'))return value;
+  if(!key || !dictionary.inDistance || (LANG==='ko'||LANG==='en'))return value;
   if(Object.hasOwn(dictionary,key))return value.replace(key,()=>dictionary[key]);
   const word=k=>dictionary[k]||k;
   const rules=[
+    [/^In ([\d.,]+ ?k?m), ([^·]+?)(?: · (.+))?$/,(_,m,turn,street)=>{
+      const action=turn.charAt(0).toUpperCase()+turn.slice(1);
+      const label=word(action);
+      const localized=['fr','es','pt','ru','id'].includes(LANG)?label.charAt(0).toLowerCase()+label.slice(1):label;
+      return word('inDistance').replace('{m}',m).replace('{turn}',localized)+(street?' · '+street:'');
+    }],
+    [/^Arrive (\d\d:\d\d)$/,(_,time)=>word('etaTime').replace('{time}',time)],
+    [/^Over the (\d+) km\/h limit · slow down\.$/,(_,n)=>word('overLimit').replace('{n}',n)],
+    [/^([0-9.,–]+) min$/,(_,n)=>n+(['zh','ja'].includes(LANG)?'':' ')+word('min')],
     [/^([0-9.,–]+) (left|right) turns$/,(_,n,d)=>word(d==='left'?'Turn left':'Turn right')+' ×'+n],
     [/^([0-9.,–]+) (min|cars|pts)$/,(_,n,u)=>n+' '+word(u)],
     [/^(Test|Estimated|Arrive|Difficulty|Step|Route|forward|back|up|down) (.+)$/,(_,k,x)=>word(k)+' '+localize(x)],
     [/^([0-9:]+) \/ est\. (.+)$/,(_,clock,time)=>clock+' / '+word('Estimated')+' '+localize(time)],
-    [/^In ([\d.,]+ ?k?m), (.+)$/,(_,m,turn)=>m+' · '+localize(turn[0].toUpperCase()+turn.slice(1))],
     [/^(.+) to go on the route$/,(_,x)=>word('Distance')+' '+x],
     [/^Over the (.+) limit$/,(_,x)=>word('Speed limit')+' '+x],
     [/^Speed camera in (.+)$/,(_,x)=>word('Speed camera')+' '+x],
@@ -63,6 +71,11 @@ function localize(value){
   for(const [pattern,format] of rules)if(pattern.test(key))return value.replace(key,()=>key.replace(pattern,format));
   if(key.includes(' · ')) return value.split(' · ').map(localize).join(' · ');
   return value;
+}
+export function raceStats(p,b,d){
+  const template=LANG==='ko'?'추월 {p}회 · 부스트 {b}회 · 최장 무충돌 거리 {d} m':
+    dictionary.raceStats||'Overtakes: {p} · Boosts: {b} · Longest clean run: {d} m';
+  return template.replace('{p}',p).replace('{b}',b).replace('{d}',d);
 }
 export function tr(ko,en){ return LANG==='ko'?ko:localize(en); }
 export function setLanguage(lang) {
@@ -246,15 +259,15 @@ const EN = {
   "안전한 차로 주행 50m": "50 m of safe lane driving",
   "좌회전 후 왼쪽 차로 진입": "Correct lane after a left turn",
   "우회전 후 왼쪽 차로 진입": "Correct lane after a right turn",
-  "신호 대기 후 출발": "Waiting for a permissive signal",
+  "신호 대기 후 출발": "Waited for the green light",
   "일시정지 준수": "Complete stop at a stop sign",
   "보행자에게 양보": "Yielding to pedestrians",
-  "목표 주차 완료": "Target bay parking complete",
+  "목표 주차 완료": "Parked in the marked bay",
   "회전 후 차로 확인 필요": "Check your lane after turning",
   "제한속도와 진행 방향을 지키며 올바른 차로로 주행했습니다.": "You kept to the correct lane, direction and speed limit.",
   "방향지시등을 켜고 좌회전한 뒤 왼쪽 차로로 진입했습니다.": "You indicated before turning left and entered the left-hand lane.",
   "방향지시등을 켜고 우회전한 뒤 왼쪽 차로로 진입했습니다.": "You indicated before turning right and entered the left-hand lane.",
-  "정지선 앞에서 멈춰 기다린 뒤 진행 가능한 신호에 출발했습니다.": "You stopped before the line and waited for a permissive signal.",
+  "정지선 앞에서 멈춰 기다린 뒤 진행 가능한 신호에 출발했습니다.": "You stopped before the line and waited for the light to turn green.",
   "일시정지 표지 앞에서 완전히 멈춘 뒤 출발했습니다.": "You stopped fully at the stop sign before continuing.",
   "횡단보도 앞에서 멈추고 보행자가 모두 건넌 뒤 진행했습니다.": "You stopped before the crossing and let pedestrians finish crossing.",
   "차량 전체를 목표 주차면 안에 넣고 완전히 정차했습니다.": "You brought the whole car to a stop inside the target bay.",
@@ -280,7 +293,7 @@ const EN = {
   "횡단보도 보행자 우선 · 건너는 사람이 모두 지나갈 때까지 기다리세요.": "Pedestrians first · wait until everyone has crossed.",
   "횡단보도에서 보행자에게 양보하세요.": "Yield to pedestrians at the crossing.",
   "보행자와 너무 가깝습니다. 완전히 정지해 보행자가 지나가게 하세요.": "Too close to a pedestrian. Stop and let them pass.",
-  "왼쪽 차로와 진행 방향을 확인하세요": "Check the left lane and travel direction",
+  "진행 방향을 확인하고 왼쪽 차로로 진입하세요": "Check your direction and keep left",
   "테스트 0.9": "Test 0.9",
   "P 목표 주차": "P PARK HERE",
   "이어서":"Next",
@@ -291,13 +304,13 @@ const EN = {
   "제동을 누른 채 다른 손가락으로 D 또는 R을 누르세요.": "Keep holding the brake and tap D or R with another finger.",
   "제동 버튼을 누른 채 다른 손가락으로 D 또는 R을 누르세요.": "Keep holding the brake and tap D or R with another finger.",
   "먼저 제동 버튼으로 완전히 정차한 뒤 기어를 바꿔 주세요.": "Use the brake to stop completely before changing gear.",
-  "초록색 P 주차면 안에 차 전체를 넣으세요": "Place the whole car inside the green P bay",
-  "제동을 눌러 완전히 멈추면 주차 완료": "Hold the brake to stop and finish parking",
-  "제동을 눌러 완전히 멈추면 주차가 완료됩니다.": "Hold the brake to stop and finish parking.",
+  "초록색 P 주차 칸 안에 차를 완전히 넣으세요": "Park fully inside the green bay marked P",
+  "브레이크를 밟아 완전히 멈추세요": "Brake to a complete stop",
+  "브레이크를 밟고 완전히 멈추면 주차가 완료됩니다.": "Come to a complete stop to finish parking.",
   "주차면 안입니다 · 1초 동안 정차를 유지하세요": "Inside the bay · hold still for one second",
-  "우회전 · 대향차 확인 후 왼쪽 차로": "Right turn · yield, then enter the left lane",
+  "우회전 · 맞은편 차에 양보 후 왼쪽 차로로": "Turn right · give way to oncoming traffic first",
   "우회전 화살표 · 진행 방향 확인": "Right arrow · check the turn direction",
-  "좌회전 · 왼쪽 가장자리를 따라 천천히": "Left turn · keep close to the left edge",
+  "좌회전 · 왼쪽으로 붙어 서행하세요": "Turn left · keep left and take it slowly",
   "녹색 우회전 화살표입니다. 우회전 차량만 진행 방향을 확인하세요.": "Green right arrow. Check the direction before turning right.",
   "목표 주차면 진입 · 완전 정차 완료. 점수는 게임의 연습 평가입니다.": "Target bay reached and stopped. This score is a practice assessment.",
   "KEEP LEFT: Japan Drive · 일본 첫 운전 연습": "KEEP LEFT: Japan Drive · Your first drive in Japan",
@@ -598,8 +611,8 @@ const EN = {
   "중앙선 없는 생활도로 · 2026.09 시행": "Residential road without centre line · from Sep 2026",
   "현장 제한속도 표지를 확인하세요": "Check the posted speed limit",
   "제한속도 초과": "Speeding",
-  "신호 위반": "Red light",
-  "역주행·대향차로 주행": "Wrong way / wrong side",
+  "신호 위반": "Red light violation",
+  "역주행·대향차로 주행": "Driving on the wrong side",
   "일시정지 미준수": "Stop sign not obeyed",
   "차량·시설 접촉": "Contact with car/structure",
   "단속카메라 통과 중 속도 초과": "Speeding at camera",
@@ -926,7 +939,7 @@ export function startTranslation() {
     const [ko,en]=el.dataset.copy.split('|');
     el.textContent=tr(ko,en);
   }
-  const about=document.querySelector('#game-about');if(about)about.href=LANG==="ko"?"./ko/":"./en/";
+  const about=document.querySelector('#game-about');if(about)about.href="./"+LANG+"/";
   if (LANG === "ko") return;
   document.title = t(document.title);
   translateNode(document.body);

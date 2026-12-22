@@ -1,5 +1,6 @@
 import { countryProfile } from "./country-profiles.mjs";
 import {guideLinks,sections,renderGuide} from './guide-pages.mjs';
+import {intros} from './intro-copy.mjs';
 import {languages} from './languages.mjs';
 import { t } from "./i18n.mjs";
 
@@ -26,7 +27,7 @@ const COPY = {
     description:
       "일본·호주·뉴질랜드 19개 코스에서 좌측통행과 주차를 연습하세요. 에이펙스 스프린트에서는 도심 야경, 해안, 숲길을 달리며 AI 차량 19대와 경쟁합니다. 설치 없이 즐기는 무료 웹게임.",
     eyebrow: "좌측통행 운전 연습",
-    headline: "낯선 길도,<br><em>왼쪽으로.</em>",
+    headline: "왼쪽 차로에서<br><em>첫 드라이브</em>",
     lede: "복잡한 도시부터 조용한 해안 마을까지.<br>한 번에 10분 이내, 새로운 길에 익숙해지는 드라이브.",
     play: "무료로 플레이",
     browse: "코스 둘러보기",
@@ -104,7 +105,7 @@ const COPY = {
     description:
       "Practise driving on the left and parking on 19 routes in Japan, Australia and New Zealand. Race 19 rivals on three closed tracks. Play free in your browser.",
     eyebrow: "LEFT-SIDE DRIVING PRACTICE",
-    headline: "New roads.<br><em>Keep left.</em>",
+    headline: "Learn to drive<br><em>on the left.</em>",
     lede: "From busy city blocks to quiet coastal towns.<br>Get familiar with the left side, one short drive at a time.",
     play: "Play for free",
     browse: "Explore courses",
@@ -203,6 +204,11 @@ function routeSvg(course) {
     z = points.at(-1) || a;
   return `<svg viewBox="0 0 320 176" aria-hidden="true"><path class="map-grid" d="M0 44H320M0 88H320M0 132H320M80 0V176M160 0V176M240 0V176"/><path class="route-shadow" d="${path}"/><path class="route-line" d="${path}"/><circle cx="${a[0]}" cy="${a[1]}" r="5" class="route-start"/><circle cx="${z[0]}" cy="${z[1]}" r="5" class="route-end"/></svg>`;
 }
+const locales={ko:'ko_KR',en:'en_GB',ja:'ja_JP',zh:'zh_CN',es:'es_ES',fr:'fr_FR',pt:'pt_BR',ar:'ar_SA',hi:'hi_IN',bn:'bn_BD',ru:'ru_RU',id:'id_ID'};
+export const variants=section=>section?['ko','en']:Object.keys(languages);
+function languageLinks(lang){
+  return '<nav class="guide-links" aria-label="Languages">'+variants('').map(code=>'<a href="../'+code+'/" lang="'+code+'" dir="auto"'+(code===lang?' aria-current="page"':'')+'>'+languages[code].split(' ').slice(1).join(' ')+'</a>').join('')+'</nav>';
+}
 export function seoHead({
   lang,
   title,
@@ -219,12 +225,12 @@ export function seoHead({
   return `<meta name="description" content="${e(description)}">
 <meta name="robots" content="${preview ? "noindex,follow" : "index,follow,max-image-preview:large"}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="KEEP LEFT">
-<meta property="og:title" content="${e(title)}"><meta property="og:description" content="${e(description)}"><meta property="og:locale" content="${lang === "ko" ? "ko_KR" : "en_US"}">
+<meta property="og:title" content="${e(title)}"><meta property="og:description" content="${e(description)}"><meta property="og:locale" content="${locales[lang]}">
 <meta name="twitter:card" content="summary_large_image">
 ${
   base
     ? `<link rel="canonical" href="${e(url)}"><meta property="og:url" content="${e(url)}"><meta property="og:image" content="${e(image)}"><meta property="og:image:alt" content="KEEP LEFT gameplay">
-${["ko", "en"].map((l) => `<link rel="alternate" hreflang="${l}" href="${e(new URL(l + "/" + path.slice(3), base).href)}">`).join("\n")}
+${variants(path.slice(3)).map((l) => `<link rel="alternate" hreflang="${l}" href="${e(new URL(l + "/" + path.slice(3), base).href)}">`).join("\n")}
 <link rel="alternate" hreflang="x-default" href="${e(new URL("en/" + path.slice(3), base).href)}">`
     : ""
 }
@@ -279,13 +285,34 @@ ${guideLinks(lang)}<section id="courses" class="section courses-section"><div cl
 <section class="section experience"><p class="eyebrow">THE DRIVE</p><h2>${c.featuresTitle}</h2><div class="feature-grid">${c.features.map(([n, title, body]) => `<article><span class="feature-number">${n}</span><h3>${title}</h3><p>${body}</p></article>`).join("")}</div></section>
 <section class="section details-section"><div><p class="eyebrow">PLAY YOUR WAY</p><h2>${c.devices}</h2><p>${c.deviceText}</p><div class="key-art" aria-hidden="true"><span>←</span><span>↑<br>↓</span><span>→</span><b>C</b><b>V</b></div></div><div class="scope"><h3>${c.scopeTitle}</h3><p>${c.scopeText}</p><p>${c.scopeNote}</p></div></section>
 <section class="section faq"><h2>${c.faqTitle}</h2>${c.faqs.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("")}</section><section class="final-invite"><h2>${c.ready}</h2><a class="cta" href="${play}">${c.play} <span>→</span></a></section></main>
-<footer class="site-footer"><strong>KEEP LEFT</strong><p>${c.credit}</p><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a><a href="https://github.com/simon11006/japandrive">${c.source} ↗</a></footer></body></html>`;
+${languageLinks(lang)}<footer class="site-footer"><strong>KEEP LEFT</strong><p>${c.credit}</p><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a><a href="https://github.com/simon11006/japandrive">${c.source} ↗</a></footer></body></html>`;
+}
+export function renderInternational(options,pack){
+  const {lang,courses,siteUrl}=options;
+  const [heading,description,practice,racing,play,race,choose]=intros[lang];
+  const title=heading+' | KEEP LEFT',e=escapeHtml;
+  const start='../?lang='+lang;
+  const schema={'@context':'https://schema.org','@type':'VideoGame',name:'KEEP LEFT',description,
+    inLanguage:variants(''),gamePlatform:'Web browser',isAccessibleForFree:true,
+    ...(siteUrl?{url:new URL(lang+'/',siteUrl).href,image:new URL('screenshots/drive-world-014.jpg',siteUrl).href}:{})};
+  const cards=courses.map(c=>{
+    const name=pack[t(c.name,'en')],country=pack[countryProfile(c.country).english];
+    if(!name||!country)throw Error(lang+' missing '+c.id);
+    return '<article class="road-card"><div class="route-art">'+routeSvg(c)+'</div><div class="road-body"><p class="place">'+e(country)+'</p><h3>'+e(name)+'</h3><p>'+c.minutes.join('–')+' '+e(pack.min)+' · '+(c.distance/1000).toFixed(1)+' km · '+'★'.repeat(c.stars)+'</p><a href="'+start+'&amp;course='+c.id+'">'+e(play)+' ↗</a></div></article>';
+  }).join('');
+  return '<!doctype html><html lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(title)+'</title>'+seoHead({...options,title,description})+'<link rel="icon" href="../app-icon.svg"><link rel="stylesheet" href="../landing.css"><script type="application/ld+json">'+JSON.stringify(schema)+'</script></head><body><main><div class="guide international"><a href="'+start+'">KEEP LEFT ↗</a><h1>'+e(heading)+'</h1><p>'+e(description)+'</p><a class="cta" href="'+start+'">'+e(play)+' →</a><img src="../screenshots/drive-world-014.jpg" alt="KEEP LEFT" width="1440" height="900"><h2>'+e(pack['Driving practice'])+'</h2><p>'+e(practice)+'</p><h2>APEX SPRINT</h2><p>'+e(racing)+'</p><a class="cta" href="'+start+'&amp;mode=race">'+e(race)+' →</a></div><section class="section"><h2>'+e(choose)+'</h2><div class="road-grid">'+cards+'</div></section></main>'+languageLinks(lang)+'<footer class="guide-links"><a href="../en/privacy/" lang="en" hreflang="en"><span lang="'+lang+'">'+e(pack.privacyLink)+'</span> (EN)</a><a href="../en/terms/" lang="en" hreflang="en"><span lang="'+lang+'">'+e(pack.termsLink)+'</span> (EN)</a><a href="../en/contact/" lang="en" hreflang="en"><span lang="'+lang+'">'+e(pack.contactLink)+'</span> (EN)</a><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></footer></body></html>';
 }
 export function renderSection(options,section){return renderGuide(options,section,seoHead,routeSvg,escapeHtml)}
 export function renderSitemap(siteUrl) {
   const base = normalizeSiteUrl(siteUrl);
   if (!base) return null;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>${escapeHtml(base)}</loc></url>${sections.flatMap(section=>["ko/"+section,"en/"+section]).map((path) => `<url><loc>${escapeHtml(new URL(path, base).href)}</loc>${["ko", "en", "x-default"].map((lang) => `<xhtml:link rel="alternate" hreflang="${lang}" href="${escapeHtml(new URL((lang === "ko" ? "ko" : "en") + "/" + path.slice(3), base).href)}"/>`).join("")}</url>`).join("")}</urlset>\n`;
+  const entries=sections.flatMap(section=>{
+    const codes=variants(section);
+    const link=lang=>escapeHtml(new URL(lang+'/'+section,base).href);
+    const alternates=[...codes,'x-default'].map(code=>'<xhtml:link rel="alternate" hreflang="'+code+'" href="'+link(code==='x-default'?'en':code)+'"/>').join('');
+    return codes.map(lang=>'<url><loc>'+link(lang)+'</loc>'+alternates+'</url>');
+  });
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>'+escapeHtml(base)+'</loc></url>\n'+entries.join('\n')+'</urlset>\n';
 }
 export function renderRobots(siteUrl = "", preview = false) {
   const base = normalizeSiteUrl(siteUrl),

@@ -46,7 +46,7 @@ export function renderGuide(options,section,seoHead,routeSvg,e){
  }else{
    const [code,country]=Object.entries(countries).find(([,c])=>c[0]===slug);
    const city=list(code).find(c=>c[0]===area);
-   heading=(city||country)[i+1]+pick(' 좌측통행 운전 연습',' driving practice');
+   heading=pick(country[1]+(city?' '+city[1]:'')+' 좌측통행 운전 연습',(city?city[2]+', ':'')+country[2]+' – Practice driving on the left');
    description=city?drills[city[3][0]][i]:country[i+3];
    if(city)crumb='<a href="../">'+country[i+1]+'</a> / ';
    contents=city?'':'<p>'+description+'</p>';
@@ -54,9 +54,10 @@ export function renderGuide(options,section,seoHead,routeSvg,e){
      if(!city)contents+='<h2><a href="'+item[0]+'/">'+item[i+1]+' →</a></h2><p>'+drills[item[3][0]][i]+'</p>';
      else for(const id of item[3]){
        const c=courses.find(c=>c.id===id);
-       contents+='<article>'+routeSvg(c)+'<div><h2>'+e(t(c.name,lang))+'</h2><strong>'+('★'.repeat(c.stars))+' · '+c.minutes.join('–')+pick('분',' min')+' · '+(c.distance/1000).toFixed(1)+' km · '+pick('신호 ', 'Signals ')+c.signals+'</strong><p>'+drills[id][i]+'</p><a class="cta" href="'+root+'?lang='+lang+'&amp;course='+id+'">'+pick('이 코스 운전하기','Drive this course')+' →</a></div></article>';
+       contents+='<article>'+routeSvg(c)+'<div><h2>'+e(t(c.name,lang))+'</h2><strong>'+('★'.repeat(c.stars))+' · '+c.minutes.join('–')+pick('분',' min')+' · '+(c.distance/1000).toFixed(1)+' km · '+pick('신호 ', 'Signals ')+c.signals+'</strong><p>'+drills[id][i]+'</p><p>'+c.features.slice(0,4).map(f=>e(t(f,lang))).join(' · ')+'</p><a class="cta" href="'+root+'?lang='+lang+'&amp;course='+id+'">'+pick('이 코스 운전하기','Drive this course')+' →</a></div></article>';
      }
    }
+   if(city) contents+='<nav class="guide-links">'+list(code).filter(item=>item!==city&&item[0]!==area).map(item=>'<a href="../'+item[0]+'/">'+item[i+1]+'</a>').join('')+'</nav>';
    contents+='<p>'+pick('실제 지역을 참고해 압축한 게임 코스입니다. 교통량과 신호에 따라 주행 시간이 달라집니다.','Courses condense real locations for play. Traffic and signals affect your time.')+'</p>';
  }
  const title=heading+' | KEEP LEFT';

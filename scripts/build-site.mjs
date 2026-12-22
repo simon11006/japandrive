@@ -3,7 +3,7 @@ import { readFile, writeFile, mkdir, readdir, cp, rm } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  renderLanding, renderSection,
+  renderLanding, renderSection, renderInternational, variants,
   renderRobots,
   renderSitemap,
   normalizeSiteUrl,
@@ -35,11 +35,11 @@ const tags=[['naver-site-verification',process.env.NAVER_SITE_VERIFICATION],
   }).join('\n');
 function finalize(html,path){
   // Static Pages cannot issue HTTP redirects during a domain migration.
-  if(!preview && pagesBase && siteUrl && new URL(pagesBase).origin!==new URL(siteUrl).origin){
+  if(!preview && !pagesOnly && pagesBase && siteUrl && !process.env.CF_PAGES && pagesBase!==siteUrl && !siteUrl.startsWith(pagesBase)){
     const dest=new URL(path,siteUrl).href;
     const redirect='<script>if(location.hostname==="simon11006.github.io" && location.pathname.startsWith("/japandrive/"))location.replace('+JSON.stringify(dest)+'+location.search+location.hash)</script><noscript><meta http-equiv="refresh" content="0;url='+dest+'"></noscript>';
     html=html.replace('<head>','<head>'+redirect);
-  }
+  } else if(!pagesOnly&&!preview)html=html.replace('</head>','<script>if(location.pathname.endsWith("/index.html"))location.replace(location.origin+location.pathname.slice(0,-10)+location.search+location.hash)</script></head>');
   return html.replace('</head>',tags+'</head>');
 }
 const courses = JSON.parse(
@@ -60,7 +60,7 @@ if (!pagesOnly) {
     const runtime =
       !entry.isDirectory() &&
       (/\.(?:html|css|js|mjs|svg)$/.test(name) || name === "manifest.json") &&
-      !["server.mjs", "site-pages.mjs","guide-copy.mjs","guide-pages.mjs"].includes(name);
+      !["server.mjs", "site-pages.mjs","guide-copy.mjs","guide-pages.mjs","intro-copy.mjs"].includes(name);
     if (!assetDir && !runtime) continue;
     await cp(join(root, name), join(out, name), {
       recursive: true,
@@ -105,17 +105,19 @@ if (!pagesOnly) {
   await writeFile(join(out, "index.html"), finalize(game,''));
   await writeFile(join(out,'404.html'),'<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>404 | KEEP LEFT</title><h1>404</h1><a href="'+(siteUrl||'/')+'">KEEP LEFT →</a>');
   if(atRoot&&!preview){
-    await writeFile(join(out,'_redirects'),'/japandrive/ / 301\n/japandrive/* /:splat 301\n');
+    await writeFile(join(out,'_redirects'),'/japandrive / 301\n/japandrive/ / 301\n/japandrive/* /:splat 301\n');
     if(publisher)await writeFile(join(out,'ads.txt'),'google.com, '+publisher.slice(3)+', DIRECT, f08c47fec0942fa0\n');
   }
   await writeFile(join(out, ".nojekyll"), "");
 }
-for (const lang of ["ko", "en"]) {
+for (const lang of variants("")) {
   const options={lang,courses,siteUrl,verification,preview};
+  const pack=["ko","en"].includes(lang)?null:JSON.parse(await readFile(join(root,"languages",lang+".json"),"utf8"));
   for(const section of sections){
+    if(!variants(section).includes(lang))continue;
     const path=lang+'/'+section;
     await mkdir(join(out,path),{recursive:true});
-    const html=section?renderSection(options,section):renderLanding(options);
+    const html=section?renderSection(options,section):pack?renderInternational(options,pack):renderLanding(options);
     await writeFile(join(out,path,'index.html'),finalize(html,path));
   }
 }
@@ -126,5 +128,5 @@ const sitemap = renderSitemap(siteUrl);
 if (sitemap && !preview) await writeFile(join(out, "sitemap.xml"), sitemap);
 else await rm(join(out, "sitemap.xml"), { force: true });
 console.log(
-  `Built ${courses.length} courses + Korean/English introductions. ${siteUrl ? "Canonical host: " + siteUrl : "Official URL unset: canonical/hreflang/sitemap activation deferred."}`,
+  `Built ${courses.length} courses + 12 language introductions. ${siteUrl ? "Canonical host: " + siteUrl : "Official URL unset: canonical/hreflang/sitemap activation deferred."}`,
 );

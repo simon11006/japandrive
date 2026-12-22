@@ -112,7 +112,7 @@ test('all guides have reciprocal localized links, canonical URLs and playable co
   const siteUrl='https://owner.github.io/game/';
   const sitemap=renderSitemap(siteUrl);
   assert.equal(new Set(sections).size,18);
-  assert.equal(sitemap.match(/<loc>/g).length,37);
+  assert.equal(sitemap.match(/<loc>/g).length,47);
   for(const lang of ['ko','en']){
     const ids=[];
     for(const section of sections.slice(1)){
@@ -123,5 +123,28 @@ test('all guides have reciprocal localized links, canonical URLs and playable co
       ids.push(...Array.from(html.matchAll(/&amp;course=([a-z0-9-]+)/g),m=>m[1]));
     }
     assert.deepEqual(ids.sort(),courses.map(c=>c.id).sort());
+  }
+});
+
+test('all twelve introductions link only to published translations and playable routes',async()=>{
+  const {variants,renderInternational}=await import('../site-pages.mjs');
+  const siteUrl='https://example.org/game/';
+  const codes=variants('');
+  assert.equal(codes.length,12);
+  for(const lang of codes){
+    const opts={lang,siteUrl,courses};
+    const pack=['ko','en'].includes(lang)?null:JSON.parse(await readFile(new URL('../languages/'+lang+'.json',import.meta.url)));
+    const html=pack?renderInternational(opts,pack):renderLanding(opts);
+    assert.ok(html.includes('rel="canonical" href="'+siteUrl+lang+'/"'));
+    assert.equal(html.match(/<link rel="alternate" hreflang=/g).length,13);
+    for(const code of codes)assert.ok(html.includes('hreflang="'+code+'" href="'+siteUrl+code+'/"'));
+    assert.ok(html.includes('hreflang="x-default" href="'+siteUrl+'en/"'));
+    for(const c of courses)assert.ok(html.includes('?lang='+lang+'&amp;course='+c.id+'"'),lang+' '+c.id);
+    assert.doesNotMatch(html,/undefined|world\. kgm|语Name/);
+    if(pack){
+      for(const [name,fields] of Object.entries({inDistance:['m','turn'],overLimit:['n'],etaTime:['time'],raceStats:['p','b','d']})){
+        for(const field of fields)assert.ok(pack[name].includes('{'+field+'}'),lang+' '+name);
+      }
+    }
   }
 });
