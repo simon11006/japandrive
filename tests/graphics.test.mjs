@@ -51,6 +51,31 @@ import {WheelTravel} from '../wheel-travel.mjs';
 import {makeCarModel} from '../car-model.mjs';
 import * as T from '../vendor/three.module.js';
 
+test('race plates face outwards and keep the door number when grid order changes',()=>{
+ const renderer=Object.assign(Object.create(DriveRenderer.prototype),{
+   travel:new WheelTravel(),trafficBatches:new Map(),trafficGroup:new T.Group(),
+   signalHeads:[],contact:null,base:{x:0,y:0},elevation:()=>0,course:{race:true}
+ });
+ const cars=Object.entries(fleet).flatMap(([model,[length,width]])=>
+   [0,18,3].map(id=>({model,length,width,id,oncoming:id===3,color:'#fff',x:0,y:id*10,heading:0})));
+ for(const t of [0,1]){
+   renderer.syncTraffic(t?cars.reverse():cars,t);
+   for(const parts of renderer.trafficBatches.values()){
+     const numbered=parts.filter(p=>p.mesh.geometry.hasAttribute('klNumber'));
+     assert.equal(numbered.length,2);
+     for(const part of numbered)
+       assert.deepEqual([...part.mesh.geometry.attributes.klNumber.array.slice(0,3)],t?[0,19,1]:[1,19,0]);
+     const {position,uv}=numbered.find(p=>!p.paint).mesh.geometry.attributes;
+     for(const i of [0,6]){
+       const side=i?1:-1;
+       assert.ok(position.getZ(i)*side>0);
+       assert.ok((position.getX(i+1)-position.getX(i))*side>0);
+       assert.ok(uv.getX(i)<uv.getX(i+1));
+     }
+   }
+ }
+});
+
 test('wheel transforms roll with signed travel and stay fixed on parked cars and during pauses',()=>{
  const renderer=Object.assign(Object.create(DriveRenderer.prototype),{
    travel:new WheelTravel(),trafficBatches:new Map(),trafficGroup:new T.Group(),

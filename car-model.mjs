@@ -1348,11 +1348,12 @@ export function makeCarModel(id = "prius", paint, racing=false) {
     group.add(mirror);
     group.userData.mirrors.push(mirror);
   }
-  const plateMat = new T.MeshStandardMaterial({
+  const plateMat = racing ? new T.MeshBasicMaterial({toneMapped:false}) : new T.MeshStandardMaterial({
     color: "#e4e8e2",
     roughness: 0.43,
     map: plateTexture(id),
   });
+  if(racing)racePaint(plateMat,false,true);
   for (const rear of [false,true]) {
     const y = rear ? {prius:.63,alphard:.93,trail:.51,i30:.49}[id]
                    : {prius:.366,alphard:.54,trail:.431,i30:.378}[id];
@@ -1361,7 +1362,7 @@ export function makeCarModel(id = "prius", paint, racing=false) {
     box(
       group,
       "registration-plate-frame",
-      [0.35, 0.182, 0.024],
+      racing?[.58,.344,.024]:[0.35, 0.182, 0.024],
       [0, y, z],
       m.piano,
       0.009,
@@ -1369,7 +1370,7 @@ export function makeCarModel(id = "prius", paint, racing=false) {
     const plate = mesh(
       group,
       "display-plate",
-      new T.PlaneGeometry(0.33, 0.165),
+      racing?new T.PlaneGeometry(.56,.326):new T.PlaneGeometry(0.33, 0.165),
       plateMat,
     );
     plate.position.set(0, y, z + (rear ? 0.014 : -0.014));

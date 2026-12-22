@@ -21,7 +21,7 @@ import {
 } from "./simulation.mjs";
 import { groundSurface, ribbonSections, surfacePose } from "./road-surface.mjs";
 import { buildCockpit } from "./cockpit.mjs";
-import { racePaint } from './race-livery.mjs';
+import { racePaint, gridPlates } from './race-livery.mjs';
 import { makeCarModel, disposeCarModel } from "./car-model.mjs";
 import {REGIONAL_SCENERY,regionalGroundColor} from './regional-scenery.mjs';
 import { drawNavOverlay } from "./nav-display.mjs";
@@ -1302,6 +1302,7 @@ export class DriveRenderer {
       if (!parts) {
         const template = makeTrafficCar(kind, "#ffffff",!this.course?.country||this.course.country==="JP");
         const [length,width]=fleet[kind];
+        if(this.course?.race)template.add(gridPlates(length));
         const shade=new THREE.Mesh(new THREE.PlaneGeometry(width*1.46,length*1.19),
           new THREE.MeshBasicMaterial({map:this.contact,transparent:true,depthWrite:false,opacity:.8}));
         shade.rotation.x=-Math.PI/2;shade.position.y=.024;template.add(shade);
@@ -1312,9 +1313,10 @@ export class DriveRenderer {
           const brake = template.userData.lamps.includes(part.material),
             material = brake ? new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped:false }) : part.material.clone();
           const mesh = new THREE.InstancedMesh(part.geometry, material, 128);
-          if(this.course?.race && part.material===template.userData.body){
+          const plates=part.name==='race-plates';
+          if(this.course?.race && (plates||part.material===template.userData.body)){
             mesh.geometry.setAttribute('klNumber',new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count),1));
-            racePaint(material,true);
+            racePaint(material,true,plates);
           }
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
           mesh.castShadow = part!==shade;
@@ -1352,10 +1354,10 @@ export class DriveRenderer {
             matrix.multiply(new THREE.Matrix4().makeTranslation(car.indicator*fleet[kind][1]*.36,0,0));
             part.mesh.setMatrixAt(part.mesh.count++,matrix);
           }else part.mesh.setMatrixAt(i, matrix);
+          if(numbers)numbers.setX(i,!car.oncoming&&!car.parked&&Number.isInteger(car.id)?car.id+1:0);
           if (part.paint || part.brake) {
             color.set(part.brake ? (car.braking ? "#ff3b22" : "#521014") : car.color);
             part.mesh.setColorAt(i, color);
-            if(numbers)numbers.setX(i,car.oncoming?0:car.id+1);
           }
         }
         if(numbers)numbers.needsUpdate=true;

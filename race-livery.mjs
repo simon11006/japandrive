@@ -1,4 +1,4 @@
-import { CanvasTexture } from './vendor/three.module.js';
+import { CanvasTexture, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial } from './vendor/three.module.js';
 
 // One shared, padded number sheet. The grid keeps the same number after overtaking.
 let atlas;
@@ -19,18 +19,47 @@ function numbers(){
   return atlas;
 }
 
+// Combine both bumper plates in one draw. Reverse X at the front so
+// each number reads left-to-right when viewed from outside the car.
+export function gridPlates(length){
+  const geo=new BufferGeometry(),positions=[],uv=[];
+  for(const side of [-1,1]){
+    const z=side*(length/2+(side>0?.039:.069));
+    const y=side>0?.50:.48;
+    for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+      positions.push(side*(u-.5)*.60,y+(v-.5)*.35,z);
+      uv.push(u,v);
+    }
+  }
+  geo.setAttribute('position',new Float32BufferAttribute(positions,3));
+  geo.setAttribute('uv',new Float32BufferAttribute(uv,2));
+  const pair=new Mesh(geo,new MeshBasicMaterial({toneMapped:false}));
+  pair.name='race-plates';
+  return pair;
+}
+
 // Project into body space so the graphics follow the curves without floating
 // geometry or extra draws. Number zero is reserved for ordinary road traffic.
-export function racePaint(material,grid=false){
-  material.customProgramCacheKey=()=>grid?'kl-grid':'kl-player';
+export function racePaint(material,grid=false,plate=false){
+  material.customProgramCacheKey=()=>(grid?'kl-grid':'kl-player')+(plate?'-plate':'');
   material.onBeforeCompile=shader=>{
     shader.uniforms.klDigits={value:numbers()};
     const vary='varying vec3 klBody; varying float klId;\n';
     shader.vertexShader=vary+(grid?'attribute float klNumber;\n':'')+
       shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-        klBody=position;
+        klBody=${plate?'vec3(uv,0.0)':'position'};
         klId=${grid?'klNumber':'20.0'};
       `);
+    if(plate){
+      shader.fragmentShader=vary+'uniform sampler2D klDigits;\n'+
+        shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+          if(klId<0.5)discard;
+          vec2 tile=vec2(mod(klId-1.0,5.0),3.0-floor((klId-1.0)/5.0));
+          float digit=texture2D(klDigits,(tile+klBody.xy)/vec2(5.0,4.0)).r;
+          diffuseColor.rgb=mix(vec3(.004,.009,.018),vec3(1.0,.99,.84),digit);
+        `);
+      return;
+    }
     shader.fragmentShader=vary+`
       uniform sampler2D klDigits;
       float klBand(float d,float width){
