@@ -43,7 +43,7 @@ export function createRoom(root,state,actions){
  '<div class="room-gesture"></div><div class="room-hero" aria-live="polite"><div class="room-index"></div><strong></strong><div class="room-name"></div><div class="room-stats"></div><div class="room-note"></div></div>'+
  '<canvas class="room-trace" aria-hidden="true"></canvas><div class="room-switch"></div>'+
  '<div class="room-console"><div class="room-strip">'+button('prev',tr('이전','Previous'),'prev')+'<div class="room-choices"></div>'+button('next',tr('다음','Next'),'next')+'</div>'+
- '<div class="room-dock">'+names.map((name,i)=>'<button data-room="'+(i+1)+'">'+icon(['course','car','traffic'][i])+'<span><small>'+name+'</small><b></b></span></button>').join('')+button('go',tr('출발','Drive'))+'</div></div>';
+ '<div class="room-dock">'+names.map((name,i)=>'<button data-room="'+(i+1)+'">'+icon(['course','car','traffic'][i])+'<span><small>'+name+'</small><b></b></span></button>').join('')+button('go',tr('출발','Drive now'))+'</div></div>';
  $('#room-rank').insertAdjacentHTML('afterbegin',icon('cup'));
  $('#room-back').onclick=actions.back;
  $('#room-help').onclick=actions.help;
@@ -86,7 +86,7 @@ export function createRoom(root,state,actions){
      const rank=$('#room-rank'),label=sprint?tr('완주 세계 랭킹','World times'):tr('상위 10명','TOP 10');
      rank.innerHTML=icon('cup')+label;rank.setAttribute('aria-label',label);
      tabs[2].querySelector('small').textContent=sprint?tr('난이도','Difficulty'):names[2];
-     $('#room-go').setAttribute('aria-label',sprint?tr('레이스 시작','Start race'):tr('출발','Drive'));
+     $('#room-go').setAttribute('aria-label',sprint?tr('레이스 시작','Start race'):tr('출발','Drive now'));
    }
    if(!course){
      $('#room-go').disabled=true;
@@ -147,7 +147,7 @@ export function createRoom(root,state,actions){
    });
    const go=$('#room-go');
    go.disabled=!ready||busy;
-   go.innerHTML=(!ready||busy?tr('준비 중','Loading'):sprint?tr('레이스 시작','Start race'):tr('출발','Drive'))+icon('go');
+   go.innerHTML=(!ready||busy?tr('준비 중','Loading'):sprint?tr('레이스 시작','Start race'):tr('출발','Drive now'))+icon('go');
    $('#room-rank').disabled=!ready;
    const id=step+':'+filter;
    if(cache!==id){

@@ -60,7 +60,7 @@ if (!pagesOnly) {
     const runtime =
       !entry.isDirectory() &&
       (/\.(?:html|css|js|mjs|svg)$/.test(name) || name === "manifest.json") &&
-      !["server.mjs", "site-pages.mjs","guide-copy.mjs","guide-pages.mjs","intro-copy.mjs"].includes(name);
+      !["server.mjs", "site-pages.mjs","guide-copy.mjs","guide-pages.mjs","intro-copy.mjs","regional-copy.mjs"].includes(name);
     if (!assetDir && !runtime) continue;
     await cp(join(root, name), join(out, name), {
       recursive: true,
@@ -117,7 +117,7 @@ for (const lang of variants("")) {
     if(!variants(section).includes(lang))continue;
     const path=lang+'/'+section;
     await mkdir(join(out,path),{recursive:true});
-    const html=section?renderSection(options,section):pack?renderInternational(options,pack):renderLanding(options);
+    const html=section?renderSection({...options,pack},section):pack?renderInternational(options,pack):renderLanding(options);
     await writeFile(join(out,path,'index.html'),finalize(html,path));
   }
 }

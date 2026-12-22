@@ -112,7 +112,7 @@ test('all guides have reciprocal localized links, canonical URLs and playable co
   const siteUrl='https://owner.github.io/game/';
   const sitemap=renderSitemap(siteUrl);
   assert.equal(new Set(sections).size,18);
-  assert.equal(sitemap.match(/<loc>/g).length,47);
+  assert.equal(sitemap.match(/<loc>/g).length,177);
   for(const lang of ['ko','en']){
     const ids=[];
     for(const section of sections.slice(1)){
@@ -147,4 +147,35 @@ test('all twelve introductions link only to published translations and playable 
       }
     }
   }
+});
+
+test('country and city pages keep language, course IDs and language switches in sync', async()=>{
+  const {sections}=await import('../guide-pages.mjs');
+  const {renderSection,variants}=await import('../site-pages.mjs');
+  const siteUrl='https://owner.github.io/game/';
+  for(const lang of variants('')){
+    const pack=['ko','en'].includes(lang)?null:JSON.parse(await readFile(new URL('../languages/'+lang+'.json',import.meta.url)));
+    const seen=[];
+    for(const section of sections.filter(s=>/^(japan|australia|new-zealand)\//.test(s))){
+      const html=renderSection({lang,courses,pack,siteUrl},section);
+      assert.ok(html.includes('lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"'));
+      assert.ok(html.includes('rel="canonical" href="'+siteUrl+lang+'/'+section+'"'));
+      assert.equal(html.match(/rel="alternate" hreflang=/g).length,13);
+      for(const other of variants('')){
+        assert.ok(html.includes('hreflang="'+other+'" href="'+siteUrl+other+'/'+section+'"'));
+        assert.ok(html.includes('/'+other+'/'+section+'" lang="'+other+'"'));
+      }
+      assert.doesNotMatch(html,/undefined|world\. kgm|语Name|\[object Object\]/);
+      if(lang!=='ko')assert.doesNotMatch(html.replaceAll('한국어',''),/[가-힣]/);
+      if(section.split('/').length===3){
+        assert.ok(html.includes('?lang='+lang+'&amp;course='));
+        for(const [,code,id] of html.matchAll(/\?lang=(\w+)&amp;course=([\w-]+)/g)){
+          assert.equal(code,lang);
+          seen.push(id);
+        }
+      }
+    }
+    assert.deepEqual(seen.sort(),courses.map(c=>c.id).sort());
+  }
+  for(const section of ['privacy/','guide/','terms/','contact/'])assert.deepEqual(variants(section),['ko','en']);
 });

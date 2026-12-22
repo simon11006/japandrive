@@ -1,5 +1,5 @@
 import { countryProfile } from "./country-profiles.mjs";
-import {guideLinks,sections,renderGuide} from './guide-pages.mjs';
+import {guideLinks,sections,renderGuide,variants,languageLinks} from './guide-pages.mjs';
 import {intros} from './intro-copy.mjs';
 import {languages} from './languages.mjs';
 import { t } from "./i18n.mjs";
@@ -205,10 +205,7 @@ function routeSvg(course) {
   return `<svg viewBox="0 0 320 176" aria-hidden="true"><path class="map-grid" d="M0 44H320M0 88H320M0 132H320M80 0V176M160 0V176M240 0V176"/><path class="route-shadow" d="${path}"/><path class="route-line" d="${path}"/><circle cx="${a[0]}" cy="${a[1]}" r="5" class="route-start"/><circle cx="${z[0]}" cy="${z[1]}" r="5" class="route-end"/></svg>`;
 }
 const locales={ko:'ko_KR',en:'en_GB',ja:'ja_JP',zh:'zh_CN',es:'es_ES',fr:'fr_FR',pt:'pt_BR',ar:'ar_SA',hi:'hi_IN',bn:'bn_BD',ru:'ru_RU',id:'id_ID'};
-export const variants=section=>section?['ko','en']:Object.keys(languages);
-function languageLinks(lang){
-  return '<nav class="guide-links" aria-label="Languages">'+variants('').map(code=>'<a href="../'+code+'/" lang="'+code+'" dir="auto"'+(code===lang?' aria-current="page"':'')+'>'+languages[code].split(' ').slice(1).join(' ')+'</a>').join('')+'</nav>';
-}
+export {variants};
 export function seoHead({
   lang,
   title,
@@ -300,7 +297,7 @@ export function renderInternational(options,pack){
     if(!name||!country)throw Error(lang+' missing '+c.id);
     return '<article class="road-card"><div class="route-art">'+routeSvg(c)+'</div><div class="road-body"><p class="place">'+e(country)+'</p><h3>'+e(name)+'</h3><p>'+c.minutes.join('–')+' '+e(pack.min)+' · '+(c.distance/1000).toFixed(1)+' km · '+'★'.repeat(c.stars)+'</p><a href="'+start+'&amp;course='+c.id+'">'+e(play)+' ↗</a></div></article>';
   }).join('');
-  return '<!doctype html><html lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(title)+'</title>'+seoHead({...options,title,description})+'<link rel="icon" href="../app-icon.svg"><link rel="stylesheet" href="../landing.css"><script type="application/ld+json">'+JSON.stringify(schema)+'</script></head><body><main><div class="guide international"><a href="'+start+'">KEEP LEFT ↗</a><h1>'+e(heading)+'</h1><p>'+e(description)+'</p><a class="cta" href="'+start+'">'+e(play)+' →</a><img src="../screenshots/drive-world-014.jpg" alt="KEEP LEFT" width="1440" height="900"><h2>'+e(pack['Driving practice'])+'</h2><p>'+e(practice)+'</p><h2>APEX SPRINT</h2><p>'+e(racing)+'</p><a class="cta" href="'+start+'&amp;mode=race">'+e(race)+' →</a></div><section class="section"><h2>'+e(choose)+'</h2><div class="road-grid">'+cards+'</div></section></main>'+languageLinks(lang)+'<footer class="guide-links"><a href="../en/privacy/" lang="en" hreflang="en"><span lang="'+lang+'">'+e(pack.privacyLink)+'</span> (EN)</a><a href="../en/terms/" lang="en" hreflang="en"><span lang="'+lang+'">'+e(pack.termsLink)+'</span> (EN)</a><a href="../en/contact/" lang="en" hreflang="en"><span lang="'+lang+'">'+e(pack.contactLink)+'</span> (EN)</a><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></footer></body></html>';
+  return '<!doctype html><html lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(title)+'</title>'+seoHead({...options,title,description})+'<link rel="icon" href="../app-icon.svg"><link rel="stylesheet" href="../landing.css"><script type="application/ld+json">'+JSON.stringify(schema)+'</script></head><body><main><div class="guide international"><a href="'+start+'">KEEP LEFT ↗</a><h1>'+e(heading)+'</h1><p>'+e(description)+'</p><a class="cta" href="'+start+'">'+e(play)+' →</a><img src="../screenshots/drive-world-014.jpg" alt="KEEP LEFT" width="1440" height="900"><h2>'+e(pack['Driving practice'])+'</h2><p>'+e(practice)+'</p><h2>APEX SPRINT</h2><p>'+e(racing)+'</p><a class="cta" href="'+start+'&amp;mode=race">'+e(race)+' →</a></div>'+guideLinks(lang,'',pack)+'<section class="section"><h2>'+e(choose)+'</h2><div class="road-grid">'+cards+'</div></section></main>'+languageLinks(lang)+'<footer class="guide-links"><a href="../en/privacy/" lang="en" hreflang="en"><span lang="'+lang+'">'+e(pack.privacyLink)+'</span> (EN)</a><a href="../en/terms/" lang="en" hreflang="en"><span lang="'+lang+'">'+e(pack.termsLink)+'</span> (EN)</a><a href="../en/contact/" lang="en" hreflang="en"><span lang="'+lang+'">'+e(pack.contactLink)+'</span> (EN)</a><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></footer></body></html>';
 }
 export function renderSection(options,section){return renderGuide(options,section,seoHead,routeSvg,escapeHtml)}
 export function renderSitemap(siteUrl) {

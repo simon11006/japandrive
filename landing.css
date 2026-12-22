@@ -742,3 +742,9 @@ h3 {
 .guide.international img{display:block;margin:32px 0;width:100%;height:auto;border-radius:14px}
 .guide.international h1{line-height:1.25;letter-spacing:normal;overflow-wrap:anywhere}
 html:is([lang=ar],[lang=bn],[lang=hi]) :is(h1,h2,h3,.cta,.place,.road-body a){letter-spacing:normal;line-height:1.45}
+
+.guide h1,.guide article div,.guide .cta,.guide-links a{min-width:0;overflow-wrap:anywhere}
+.guide .cta{white-space:normal;max-width:100%;text-align:center}
+.guide article strong{line-height:1.65}
+html:is([lang=ja],[lang=zh]) .guide p{word-break:normal}
+html:is([lang=ar],[lang=bn],[lang=hi]) .guide h1{letter-spacing:normal;line-height:1.4}
