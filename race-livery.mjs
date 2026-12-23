@@ -191,23 +191,16 @@ export function raceAero(kind,width,length,height,belt,roofEnd){
       block(.022,.117,.245,s*distance,.196,rear-.057,edge,-.09);
     block(.15,.057,length*.39,s*(width/2-.072),.209,0);
   }
-  if(kind==='truck'){
-    // Cargo side ribs remain visible between the two team stripes.
-    for(const s of [-1,1]){
-      block(.025,.148,3.27,s*(width/2-.009),1.74,.79);
-      block(.025,.043,3.27,s*(width/2-.009),1.61,.79,light);
-    }
-  }else{
+  if(kind!=='truck'){
     const [level,depth,riser]=({
       prius:[1.237,rear-.185,.205],i30:[1.435,1.441,.10],
       alphard:[1.875,2.215,0],trail:[1.466,rear-.181,.182],
-      coupe:[belt+.14,rear-.18,0],sedan:[belt+.173,rear-.183,.205],
+      coupe:[belt+.289,rear-.18,.194],sedan:[belt+.272,rear-.183,.201],
       pickup:[belt+.363,rear-.187,.196]
-    })[kind]||[height-.018,roofEnd+.073,0];
+    })[kind]||[height-.038,roofEnd+.046,0];
     const pickup=kind==='pickup'||kind==='trail';
     const wingWidth=pickup?width-.052:span;
-    if(kind!=='coupe'&&kind!=='hatch')
-      block(wingWidth,.046,.238,0,level,depth,carbon,-.12);
+    block(wingWidth,.046,.238,0,level,depth,carbon,-.12);
     block(wingWidth,.018,.026,0,level+.028,depth+.108,edge);
     for(const s of [-1,1]){
       if(riser)block(.047,riser+.02,.126,s*(pickup?width/2-.084:.49),level-riser/2,depth,carbon,-.16);

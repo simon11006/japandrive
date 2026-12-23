@@ -48,8 +48,71 @@ test('parked cars leave the target, neighbouring cars and approach clear',async(
 
 import {DriveRenderer} from '../drive-renderer.mjs';
 import {WheelTravel} from '../wheel-travel.mjs';
+import {makeRaceBody} from '../race-body.mjs';
 import {makeCarModel} from '../car-model.mjs';
 import * as T from '../vendor/three.module.js';
+
+test('race bodies keep grounded wheels, valid close and distant indices, glass and brake lamps',()=>{
+ for(const kind of Object.keys(fleet)){
+   const car=makeRaceBody(kind),[length,width]=fleet[kind];
+   const axles=car.children.filter(m=>m.userData.rollingRadius);
+   assert.equal(axles.length,2);
+   assert.equal(axles[0].geometry,axles[1].geometry);
+   assert.ok(car.children.length<=7,'share panels by finish');
+   assert.ok(car.children.some(m=>m.material===car.userData.glass));
+   assert.ok(car.children.some(m=>car.userData.lamps.includes(m.material)));
+   let full=0,far=0;
+   for(const mesh of car.children){
+     const geo=mesh.geometry,positions=geo.attributes.position.count;
+     for(const attr of Object.values(geo.attributes)){
+       assert.equal(attr.count,positions);
+       assert.ok(attr.array.every(Number.isFinite),kind);
+     }
+     assert.ok(geo.index.array.every(i=>i<positions));
+     assert.equal(geo.userData.nearCount%3,0);
+     assert.equal(geo.index.count%3,0);
+     full+=geo.userData.nearCount;
+     far+=geo.index.count-geo.userData.nearCount;
+     geo.computeBoundingBox();
+     const bounds=geo.boundingBox.clone().translate(mesh.position);
+     assert.ok(bounds.min.z>=-length/2-.07&&bounds.max.z<=length/2+.07,kind);
+     assert.ok(bounds.min.x>=-width/2-.25&&bounds.max.x<=width/2+.25,kind);
+     if(mesh.userData.rollingRadius)assert.ok(Math.abs(bounds.min.y)<.001,kind);
+   }
+   assert.ok(far>0&&far<full*.55);
+ }
+});
+
+test('race detail follows the closest car of each kind and retains wheel spin and brake response',()=>{
+ const renderer=Object.assign(Object.create(DriveRenderer.prototype),{
+   travel:new WheelTravel(),trafficBatches:new Map(),trafficGroup:new T.Group(),quality:1,
+   signalHeads:[],contact:null,base:{x:0,y:0},elevation:()=>0,course:{race:true}
+ });
+ const [length,width]=fleet.coupe;
+ const car={model:'coupe',length,width,x:0,heading:0,color:'#ff4200',id:0,y:0};
+ const step=(t,y,eye,braking)=>{
+   renderer.travel.beginFrame();
+   renderer.syncTraffic([{...car,y,braking},{...car,y:130,id:1}],t,{x:0,y:eye});
+ };
+ step(0,0,0,false);
+ const parts=renderer.trafficBatches.get('coupe');
+ const body=parts.find(p=>p.paint).mesh.geometry;
+ const lamp=parts.find(p=>p.brake).mesh;
+ const axle=parts.find(p=>p.radius);
+ assert.equal(body.drawRange.start,0);
+ step(.05,-.37,-90,true);
+ assert.equal(body.drawRange.start,body.userData.nearCount);
+ assert.equal(body.drawRange.count+body.drawRange.start,body.index.count);
+ const pose=new T.Matrix4(),lit=new T.Color(),dim=new T.Color();
+ lamp.getColorAt(0,lit);
+ lamp.getColorAt(1,dim);
+ assert.ok(lit.r>dim.r);
+ axle.mesh.getMatrixAt(0,pose);
+ assert.ok(Math.abs(pose.elements[5]-Math.cos(.37/axle.radius))<1e-5);
+ step(.1,-.74,130,false);
+ assert.equal(body.drawRange.start,0);
+ assert.equal(body.drawRange.count,body.userData.nearCount);
+});
 
 test('race plates face outwards and keep the door number when grid order changes',()=>{
  const renderer=Object.assign(Object.create(DriveRenderer.prototype),{

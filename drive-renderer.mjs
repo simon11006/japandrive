@@ -21,6 +21,7 @@ import {
 } from "./simulation.mjs";
 import { groundSurface, ribbonSections, surfacePose } from "./road-surface.mjs";
 import { buildCockpit } from "./cockpit.mjs";
+import { makeRaceBody, raceReflections } from './race-body.mjs';
 import { racePaint, gridPlates, raceAero } from './race-livery.mjs';
 import { makeCarModel, disposeCarModel } from "./car-model.mjs";
 import {REGIONAL_SCENERY,regionalGroundColor} from './regional-scenery.mjs';
@@ -1289,7 +1290,7 @@ export class DriveRenderer {
       wheel.rotation.set(-driven/wheel.position.y,wheel.position.z<0?-(state.steer||0):0,0,'YXZ');
     }
   }
-  syncTraffic(cars, time) {
+  syncTraffic(cars, time, eye) {
     // Batch each shared body part so dense traffic also works on small screens.
     const matrix = new THREE.Matrix4(),
       rotation = new THREE.Quaternion(),
@@ -1300,7 +1301,9 @@ export class DriveRenderer {
       if(!group.length&&!this.trafficBatches.has(kind))continue;
       let parts = this.trafficBatches.get(kind);
       if (!parts) {
-        const template = makeTrafficCar(kind, "#ffffff",!this.course?.country||this.course.country==="JP");
+        const template = this.course?.race
+          ? makeRaceBody(kind)
+          : makeTrafficCar(kind,"#ffffff",!this.course?.country||this.course.country==="JP");
         const [length,width]=fleet[kind];
         if(this.course?.race){
           const [,,height,belt,,roofEnd]=fleet[kind];
@@ -1321,6 +1324,9 @@ export class DriveRenderer {
             mesh.geometry.setAttribute('klNumber',new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count),1));
             racePaint(material,true,plates);
           }
+          const glazing=part.material===template.userData.glass;
+          if(this.course?.race&&(glazing||part.material===template.userData.body))
+            raceReflections(material,glazing);
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
           mesh.castShadow = part!==shade;
           mesh.receiveShadow = part!==shade;
@@ -1338,13 +1344,19 @@ export class DriveRenderer {
         });
         this.trafficBatches.set(kind, parts);
       }
+      // Keep every car of a kind at full detail while any is close.
+      const detailRange=[18,36,65][this.quality??1];
+      const distant=eye&&this.course?.race&&group.every(car=>
+        (car.x-eye.x)**2+(car.y-eye.y)**2>detailRange**2);
       const travel=group.map(car=>car.parked?0:this.travel.sample(car.id,car,time));
       const spin=new THREE.Matrix4();
       const poses = group.map((car) =>
         surfacePose(this.elevation, car, car.heading, car.length * 0.65, car.width * 0.85),
       );
       for (const part of parts) {
-        const numbers=part.mesh.geometry.getAttribute('klNumber');
+        const geo=part.mesh.geometry,near=geo.userData.nearCount;
+        if(near)geo.setDrawRange(distant?near:0,distant?geo.index.count-near:near);
+        const numbers=geo.getAttribute('klNumber');
         part.mesh.count = part.indicator||part.aero ? 0 : group.length;
         for (let i = 0; i < group.length; i++) {
           if(part.indicator&&(!group[i].indicator||Math.floor(time*2.8)%2))continue;
@@ -1362,7 +1374,8 @@ export class DriveRenderer {
           }else part.mesh.setMatrixAt(part.aero?part.mesh.count++:i, matrix);
           if(numbers)numbers.setX(i,racer?car.id+1:0);
           if (part.paint || part.brake) {
-            color.set(part.brake ? (car.braking ? "#ff3b22" : "#521014") : car.color);
+            const tailLight=this.course?.race?"#bf1621":"#521014";
+            color.set(part.brake ? (car.braking ? "#ff3b22" : tailLight) : car.color);
             part.mesh.setColorAt(i, color);
           }
         }
@@ -1487,7 +1500,7 @@ export class DriveRenderer {
     if (this.surface) this.setTerrain(state.position);
     if (state.tolls) updateTollObjects(this,state.tolls);
     this.syncWheels(state);
-    this.syncTraffic([...(state.traffic||[]),...(this.parkedCars||[])], state.time);
+    this.syncTraffic([...(state.traffic||[]),...(this.parkedCars||[])], state.time,state.position);
     this.peopleModels?.update(this.encounters?[...this.encounters.people,...this.encounters.officers,...this.encounters.strollers]:[],this,state.time,state.position);
     if(studio){
       this.menuStage??=new MenuStage(this.scene.environment);
