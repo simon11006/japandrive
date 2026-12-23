@@ -9,6 +9,13 @@ const pi=Math.PI;
 // pieces into the same buffers, keeping one instanced draw per finish.
 class Panels {
   xyz=[]; rgb=[]; indices=[]; distant=[];
+  constructor(road=false){this.road=road}
+  // Keep fine details in the near draw range only.
+  closeUp(draw){
+    const count=this.distant.length;
+    draw();
+    this.distant.length=count;
+  }
   patch(cols,rows,point,reverse=false,finish){
     const start=this.xyz.length/3;
     const color=typeof finish==='string'?new T.Color(finish):finish;
@@ -31,7 +38,9 @@ class Panels {
       }
     };
     connect(this.indices,1,1);
-    connect(this.distant,cols>=8?2:1,rows>=4?2:1);
+    const dx=this.road&&cols>=12?3:cols>=8?2:1;
+    const dy=this.road&&rows>=9?3:rows>=4?2:1;
+    connect(this.distant,dx,dy);
   }
   solid(shape,color){
     const start=this.xyz.length/3;
@@ -71,11 +80,18 @@ const profiles={
 };
 
 export function makeRaceBody(kind){
+  return makeVehicleBody(kind);
+}
+
+// Shared shell for the track and the road. Road fittings replace the race
+// bumpers, lights, trim and wheel package without duplicating the skin.
+export function makeVehicleBody(kind,{color='#ffffff',streetTrim}={}){
+  const road=!!streetTrim;
   const [length,width,height,belt,nose,roofEnd,tail]=fleet[kind];
   const [radius,track,rake,rise]=profiles[kind];
   const pickup=kind==='pickup',truck=kind==='truck',fastback=kind==='sedan'||kind==='coupe';
   const tall=kind==='van'||kind==='kei'||truck;
-  const body=new Panels(),trim=new Panels(),glass=new Panels(),brakes=new Panels();
+  const body=new Panels(road),trim=new Panels(road),glass=new Panels(road),brakes=new Panels(road),signals=new Panels();
   const L=length/2,W=width/2,axle=track*L,arch=radius+.022;
   const shoulder=z=>belt+rise*(z/length+.5)
     -(tall?.06:.113)*Math.max(0,-z/L)**3+.022*Math.exp(-(((Math.abs(z)-axle)/.38)**2));
@@ -124,7 +140,7 @@ export function makeRaceBody(kind){
         return [x-s*.19*v,y-.012*v,z];
       },s>0,dark);
       // Calipers stay with the chassis, between the brake disc and spokes.
-      trim.box('#de4021',s*(W-.023),radius+.016,a-Math.sign(a)*radius*.465,.011,radius*.466,radius*.152);
+      trim.closeUp(()=>trim.box(road?graphite:'#de4021',s*(W-.023),radius+.016,a-Math.sign(a)*radius*.465,.011,radius*.466,radius*.152));
     }
     // Fine shut lines and recessed handles, on the same skin as the doors.
     const doors=truck?[-1.1]:kind==='coupe'?[.40]:pickup?[-.49,.31]:[.02,axle-arch-.095];
@@ -135,7 +151,7 @@ export function makeRaceBody(kind){
         return [s*(edgeWidth(d,y)+.004),y,d];
       },s>0,graphite);
       const y=shoulder(z)-.105;
-      trim.box(dark,s*(edgeWidth(z-.08,y)+.003),y,z-.08,.019,.029,.147);
+      trim.box(road?metal:dark,s*(edgeWidth(z-.08,y)+.003),y,z-.08,.019,.029,.147);
     }
   }
   // Rounded bumper returns, deck and bonnet share a common perimeter.
@@ -149,7 +165,8 @@ export function makeRaceBody(kind){
   }
   body.patch(24,14,(u,v)=>{
     const q=across(u),z=mix(-limit,limit,v);
-    return [q*edgeWidth(z,shoulder(z)),shoulder(z)+.044*(1-q*q),z];
+    const bed=road&&pickup?unit((z-length*tail)/.35)*.078*(1-q*q):0;
+    return [q*edgeWidth(z,shoulder(z)),shoulder(z)+.044*(1-q*q)-bed,z];
   },true);
   trim.box(seal,0,.198,0,width-.33,.022,length-.38);
 
@@ -198,7 +215,7 @@ export function makeRaceBody(kind){
     const mz=front*length+.28,my=shoulder(mz)+.088;
     trim.box(dark,s*(W-.013),my-.023,mz,.24,.044,.067);
     trim.solid(new T.SphereGeometry(1,10,6).scale(.133,.058,.084).translate(s*(W+.102),my+.024,mz),dark);
-    trim.solid(new T.SphereGeometry(1,10,4).scale(.094,.037,.012).translate(s*(W+.102),my+.022,mz+.074),metal);
+    trim.closeUp(()=>trim.solid(new T.SphereGeometry(1,10,4).scale(.094,.037,.012).translate(s*(W+.102),my+.022,mz+.074),metal));
   }
   const screen=(d,q,v,offset=0)=>{
     const [a,b,w]=cabin(v),z=d<0?a:b;
@@ -208,7 +225,7 @@ export function makeRaceBody(kind){
   for(const d of [-1,1]){
     glass.patch(12,8,(u,v)=>screen(d,2*u-1,v),d<0,glassTint);
     for(const t of [0,.92])trim.patch(12,1,(u,v)=>screen(d,2*u-1,t+.08*v,.004),d<0,seal);
-    if(d<0){
+    if(d<0&&!road){
       trim.patch(16,2,(u,v)=>screen(-1,1.89*(u-.5),.823+.13*v,.006),true,dark);
       trim.patch(16,1,(u,v)=>screen(-1,1.885*(u-.5),.815+.012*v,.008),true,metal);
     }
@@ -242,7 +259,7 @@ export function makeRaceBody(kind){
       return cap(d,q,t,offset);
     },s!==d,color);
   }
-  for(const s of [-1,1]){
+  function raceBumper(s){
     const y=shoulder(limit)-.143;
     const upright=kind==='van'||kind==='kei'||pickup;
     const inset=fastback?.354:upright?.69:kind==='wagon'?.255:.505;
@@ -306,15 +323,21 @@ export function makeRaceBody(kind){
     const y=shoulder(limit)-.049;
     trim.box(dark,0,y,L-.016,.147,.022,.042);
   }
-  trim.box(dark,0,.48,-L-.016,.35,.154,.05);
-  trim.box('#dddedb',0,.48,-L-.045,.33,.134,.018);
-  trim.box(dark,0,.545,L+.009,.4,.187,.027);
-  trim.box('#e6e6df',0,.545,L+.026,.358,.155,.009);
-  for(const d of [-1,1])for(let j=0;j<4;j++)
-    trim.box(graphite,(j-1.5)*.055,d<0?.48:.545,d*(L+(d<0?.057:.032)),.026,.055,.003);
+  if(road){
+    streetTrim({kind,trim,brakes,signals,strip,screen,pane,cap,edgeWidth,
+      W,L,limit,shoulder,fastback,tall,pickup,truck,height,length,axle,arch});
+  }else{
+    for(const side of [-1,1])raceBumper(side);
+    trim.box(dark,0,.48,-L-.016,.35,.154,.05);
+    trim.box('#dddedb',0,.48,-L-.045,.33,.134,.018);
+    trim.box(dark,0,.545,L+.009,.4,.187,.027);
+    trim.box('#e6e6df',0,.545,L+.026,.358,.155,.009);
+    for(const d of [-1,1])for(let j=0;j<4;j++)
+      trim.box(graphite,(j-1.5)*.055,d<0?.48:.545,d*(L+(d<0?.057:.032)),.026,.055,.003);
+  }
   if(pickup){
     const start=length*tail+.08,span=L-.12-start,mid=start+span/2;
-    trim.box(dark,0,1.161,mid,width-.28,.05,span);
+    trim.box(dark,0,1.161,mid,width-.22,.05,span);
     for(let j=-4;j<=4;j++)trim.box(graphite,j*.143,1.19,mid,.057,.018,span);
     for(const s of [-1,1]){
       trim.box(dark,s*(W-.107),1.174,mid,.127,.246,span);
@@ -337,23 +360,28 @@ export function makeRaceBody(kind){
   if(truck){
     // Low, radiused cargo fairing, recessed rear doors and protective strips.
     const start=-.834,end=L-.034;
+    const panel=(cols,rows,point,flip)=>road
+      ?trim.patch(cols,rows,point,flip,'#d7dce0')
+      :body.patch(cols,rows,point,flip);
     const hull=(q,t)=>[q*(W-.031-.092*t**12),1.08+1.265*t,end-.096*q**8];
-    body.patch(16,8,(u,v)=>hull(u*2-1,v));
-    body.patch(16,2,(u,v)=>{
+    panel(16,8,(u,v)=>hull(u*2-1,v));
+    panel(16,2,(u,v)=>{
       const [x,y,z]=hull(u*2-1,1);
       return [x,y,mix(start,z,v)];
     },true);
-    body.patch(16,8,(u,v)=>{
+    panel(16,8,(u,v)=>{
       const [x,y]=hull(2*u-1,v);
       return [x,y,start];
     },true);
     trim.box(dark,0,1.121,.728,width-.14,.113,3.04);
     for(const s of [-1,1]){
-      body.patch(4,10,(u,v)=>{
+      panel(4,10,(u,v)=>{
         const [x,y,z]=hull(s,v);
         return [x,y,mix(start,z,u)];
       },s>0);
-      for(const [y,h,c] of [[1.755,.075,dark],[1.67,.022,metal]]){
+      if(road){
+        for(let j=0;j<6;j++)trim.box('#aab5bf',s*(W-.032),1.21+j*.165,.744,.016,.024,3.11);
+      }else for(const [y,h,c] of [[1.755,.075,dark],[1.67,.022,metal]]){
         trim.box(c,s*(W-.026),y,.748,.019,h,3.125);
       }
       trim.box(graphite,s*.386,1.715,end+.01,.023,1.157,.025);
@@ -368,7 +396,7 @@ export function makeRaceBody(kind){
   }
 
   const group=new T.Group();
-  const paint=new T.MeshStandardMaterial({metalness:.49,roughness:.21,envMapIntensity:1.32});
+  const paint=new T.MeshStandardMaterial({color,metalness:road?.36:.49,roughness:road?.29:.21,envMapIntensity:1.32});
   const lens=new T.MeshBasicMaterial({color:'#a21021',toneMapped:false});
   const detail=new T.MeshStandardMaterial({vertexColors:true,metalness:.25,roughness:.38});
   const tint=new T.MeshStandardMaterial({vertexColors:true,metalness:.54,roughness:.125,envMapIntensity:.86});
@@ -376,7 +404,12 @@ export function makeRaceBody(kind){
   group.userData.glass=tint;
   group.userData.body=paint;
   group.userData.lamps=[lens];
-  const wheel=makeAxle(radius,W,fastback?6:5,detail);
+  if(road){
+    const indicator=new T.MeshBasicMaterial({color:'#ffab13',toneMapped:false});
+    group.userData.indicator=indicator;
+    group.add(signals.mesh(indicator));
+  }
+  const wheel=makeAxle(radius,W,fastback?6:5,detail,road?kind:null);
   for(const s of [-1,1]){
     const wheels=s<0?wheel:new T.Mesh(wheel.geometry,wheel.material);
     wheels.name=s<0?'front-axle':'rear-axle';
@@ -389,8 +422,9 @@ export function makeRaceBody(kind){
 
 // Revolve a tyre cross-section around the axle. Both wheels spin with the
 // same transform, including the machined rim, offset spokes and centre lock.
-function makeAxle(radius,W,pairs,material){
-  const batch=new Panels(),rim=.716*radius;
+function makeAxle(radius,W,pairs,material,streetKind){
+  const utility=['pickup','truck','van','kei'].includes(streetKind);
+  const batch=new Panels(!!streetKind),rim=radius*(streetKind?(utility?.562:.639):.716);
   for(const s of [-1,1]){
     function turn(profile,color){
       batch.patch(24,profile.length-1,(u,v)=>{
@@ -403,6 +437,22 @@ function makeAxle(radius,W,pairs,material){
     turn([[-.003,rim],[.003,rim], [.003,rim-.013],[-.028,rim-.021]],metal);
     turn([[-.028,rim-.021],[-.034,rim*.81]],dark);
     turn([[-.034,rim*.81],[-.035,rim*.41],[-.035,0]],'#4f5660');
+    if(streetKind){
+      // Smaller wheels with taller sidewalls and a brushed centre cap.
+      const spokes=utility?6:streetKind==='coupe'?5:8;
+      for(let j=0;j<spokes;j++){
+        const a=2*pi*j/spokes;
+        batch.patch(3,2,(u,v)=>{
+          const b=a+(u-.5)*(.47-.21*v)+.115*v;
+          const r=mix(.044,rim-.007,v);
+          return [s*(W+.002-.011*v+.004*Math.sin(pi*u)),r*Math.cos(b),r*Math.sin(b)];
+        },s>0,metal);
+      }
+      turn([[-.018,.064],[.009,.062],[.014,.04],[.014,0]],metal);
+      turn([[.015,.024],[.015,0]],graphite);
+      batch.box(dark,s*W,rim-.006,0,.012,.015,.015);
+      continue;
+    }
     for(let j=0;j<pairs;j++)for(const branch of [-1,1]){
       const angle=j*2*pi/pairs+.095*branch;
       const spoke=new T.BoxGeometry(.017,.018,rim-.014);
@@ -418,7 +468,7 @@ function makeAxle(radius,W,pairs,material){
 
 // A low horizon in the clear coat picks out the curvature in flat light.
 // Use the reflected eye direction, so it tracks the camera in mirrors too.
-export function raceReflections(material,glass){
+export function vehicleReflections(material,glass){
   const compile=material.onBeforeCompile;
   const key=material.customProgramCacheKey();
   material.customProgramCacheKey=()=>key+(glass?'-smoked':'-clearcoat');

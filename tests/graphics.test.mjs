@@ -18,7 +18,18 @@ for(const kind of Object.keys(fleet))test(kind+' has finite geometry, grounded t
  }
  assert.ok(Math.abs(min)<.002);
  const brake=car.children.find(m=>car.userData.lamps.includes(m.material));
- assert.ok(brake.geometry.boundingBox.max.z>=fleet[kind][0]/2);
+ // The tail wraps inwards at both corners. Check the actual skin behind
+ // each lens rather than requiring a lamp to stick past the bumper centre.
+ const paint=car.children.find(m=>m.material===car.userData.body);
+ const p=brake.geometry.attributes.position;
+ for(const s of [-1,1]){
+   const i=Array.from({length:p.count},(_,j)=>j).find(j=>p.getX(j)*s>.42&&p.getZ(j)>fleet[kind][0]/2-.2);
+   assert.notEqual(i,undefined,kind+' has a rear lamp on each side');
+   const ray=new T.Raycaster(new T.Vector3().fromBufferAttribute(p,i),new T.Vector3(0,0,-1));
+   const hit=ray.intersectObject(paint)[0];
+   assert.ok(hit&&hit.distance>0&&hit.distance<.05,kind+' lens follows the bumper');
+ }
+ assert.equal(car.children.filter(m=>m.material===car.userData.indicator).length,1);
  const axles=car.children.filter(m=>m.userData.rollingRadius);
  assert.equal(axles.length,2);
  assert.equal(axles[0].geometry,axles[1].geometry);
@@ -48,9 +59,78 @@ test('parked cars leave the target, neighbouring cars and approach clear',async(
 
 import {DriveRenderer} from '../drive-renderer.mjs';
 import {WheelTravel} from '../wheel-travel.mjs';
-import {makeRaceBody} from '../race-body.mjs';
+import {makeRaceBody} from '../vehicle-body.mjs';
 import {makeCarModel} from '../car-model.mjs';
 import * as T from '../vendor/three.module.js';
+
+test('street traffic has stock trim, mirrored flashers and independent near/far batches',()=>{
+ const renderer=Object.assign(Object.create(DriveRenderer.prototype),{
+   travel:new WheelTravel(),trafficBatches:new Map(),trafficGroup:new T.Group(),quality:1,
+   signalHeads:[],contact:null,base:{x:0,y:0},elevation:()=>0,course:{country:'JP'}
+ });
+ const [length,width]=fleet.hatch;
+ const group=[-1,0,1].map((indicator,id)=>({
+   id,model:'hatch',x:0,y:id*80,length,width,indicator,braking:id===0,parked:id===1,
+   color:['#ee0000','#00bb00','#0000ff'][id],heading:0
+ }));
+ renderer.syncTraffic(group,0,{x:0,y:0});
+ const parts=renderer.trafficBatches.get('hatch');
+ assert.ok(!parts.some(p=>p.aero||p.mesh.geometry.hasAttribute('klNumber')));
+ const signal=parts.find(p=>p.indicator).mesh;
+ assert.equal(signal.count,2);
+ assert.deepEqual(Array.from(signal.geometry.attributes.turnSide.array.slice(0,2)),[-1,1]);
+ const {mesh,farMesh}=parts.find(p=>p.paint);
+ assert.equal(mesh.count,1);
+ assert.equal(farMesh.count,2);
+ assert.equal(mesh.geometry.attributes.position,farMesh.geometry.attributes.position);
+ assert.ok(farMesh.geometry.drawRange.count<mesh.geometry.drawRange.count*.5);
+ for(const [target,i,car] of [[mesh,0,group[0]],[farMesh,0,group[1]],[farMesh,1,group[2]]]){
+   const c=new T.Color(),m=new T.Matrix4();
+   target.getColorAt(i,c);
+   target.getMatrixAt(i,m);
+   assert.equal(c.getHex(),new T.Color(car.color).getHex());
+   assert.equal(m.elements[14],car.y);
+ }
+ const lamps=parts.find(p=>p.brake).mesh;
+ const lit=new T.Color(),unlit=new T.Color();
+ lamps.getColorAt(0,lit);
+ lamps.getColorAt(1,unlit);
+ assert.ok(lit.r>unlit.r);
+ renderer.syncTraffic(group,.4,{x:0,y:160});
+ assert.equal(signal.count,0);
+ const c=new T.Color();
+ mesh.getColorAt(0,c);
+ assert.equal(c.getHex(),0x0000ff);
+ renderer.syncTraffic([],1,{x:0,y:0});
+ assert.ok(parts.every(p=>!p.mesh.count&&!p.farMesh?.count));
+});
+
+test('street wheel spokes reach the outer rim, and kei plates follow the region',()=>{
+ for(const kind of Object.keys(fleet)){
+   const car=makeTrafficCar(kind);
+   const axle=car.children.find(c=>c.userData.rollingRadius);
+   const p=axle.geometry.attributes.position;
+   const radius=axle.userData.rollingRadius;
+   for(let i=0;i<p.count;i++){
+     assert.ok(Math.abs(p.getX(i))>fleet[kind][1]/2-.23,kind+' has no misplaced central wheel parts');
+     assert.ok(Math.hypot(p.getY(i),p.getZ(i))<radius+.001);
+   }
+ }
+ const yellow=new T.Color('#f6c731');
+ function yellowPlate(japan){
+   const car=makeTrafficCar('kei','#ffffff',japan);
+   const c=car.children.find(m=>m.material.vertexColors&&!m.userData.rollingRadius&&m.material!==car.userData.glass);
+   const rgb=c.geometry.attributes.color;
+   const ends=new Set();
+   for(let i=0;i<rgb.count;i++){
+     if(new T.Color().fromBufferAttribute(rgb,i).getHex()===yellow.getHex())
+       ends.add(Math.sign(c.geometry.attributes.position.getZ(i)));
+   }
+   return ends.size;
+ }
+ assert.equal(yellowPlate(true),2);
+ assert.equal(yellowPlate(false),0);
+});
 
 test('race bodies keep grounded wheels, valid close and distant indices, glass and brake lamps',()=>{
  for(const kind of Object.keys(fleet)){

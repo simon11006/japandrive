@@ -21,7 +21,7 @@ import {
 } from "./simulation.mjs";
 import { groundSurface, ribbonSections, surfacePose } from "./road-surface.mjs";
 import { buildCockpit } from "./cockpit.mjs";
-import { makeRaceBody, raceReflections } from './race-body.mjs';
+import { makeRaceBody, vehicleReflections } from './vehicle-body.mjs';
 import { racePaint, gridPlates, raceAero } from './race-livery.mjs';
 import { makeCarModel, disposeCarModel } from "./car-model.mjs";
 import {REGIONAL_SCENERY,regionalGroundColor} from './regional-scenery.mjs';
@@ -1320,68 +1320,96 @@ export class DriveRenderer {
             material = brake ? new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped:false }) : part.material.clone();
           const mesh = new THREE.InstancedMesh(part.geometry, material, 128);
           const plates=part.name==='race-plates';
+          const indicator=part.material===template.userData.indicator;
+          if(indicator){
+            // Reflect the curved right lens for left turns without moving
+            // it off the bumper or reflecting the entire instance matrix.
+            mesh.geometry.setAttribute('turnSide',new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count),1));
+            material.side=THREE.DoubleSide;
+            material.onBeforeCompile=shader=>{
+              shader.vertexShader='attribute float turnSide;\n'+shader.vertexShader.replace(
+                '#include <begin_vertex>','#include <begin_vertex>\ntransformed.x *= turnSide;');
+            };
+          }
           if(this.course?.race && (plates||part.material===template.userData.body)){
             mesh.geometry.setAttribute('klNumber',new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count),1));
             racePaint(material,true,plates);
           }
           const glazing=part.material===template.userData.glass;
-          if(this.course?.race&&(glazing||part.material===template.userData.body))
-            raceReflections(material,glazing);
+          if(glazing||part.material===template.userData.body)vehicleReflections(material,glazing);
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
           mesh.castShadow = part!==shade;
           mesh.receiveShadow = part!==shade;
           mesh.frustumCulled = false;
           this.trafficGroup.add(mesh);
+          // A nearby hatchback must not promote a whole queue to full detail.
+          // Share the buffers but draw a separate index range for distant cars.
+          let farMesh;
+          const near=part.geometry.userData.nearCount;
+          if(!this.course?.race&&near&&!indicator&&!brake){
+            const coarse=new THREE.BufferGeometry();
+            for(const [key,attr] of Object.entries(part.geometry.attributes))
+              coarse.setAttribute(key,attr);
+            coarse.setIndex(part.geometry.index);
+            coarse.setDrawRange(near,coarse.index.count-near);
+            farMesh=new THREE.InstancedMesh(coarse,material,128);
+            farMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+            farMesh.frustumCulled=false;
+            this.trafficGroup.add(farMesh);
+          }
           parts.push({
-            mesh,
+            mesh,farMesh,
             local: part.matrixWorld.clone(),
             aero: part.name==="race-aero",
             radius: part.userData.rollingRadius,
-            indicator: part.material === template.userData.indicator,
+            indicator,
             paint: part.material === template.userData.body,
             brake,
           });
         });
         this.trafficBatches.set(kind, parts);
       }
-      // Keep every car of a kind at full detail while any is close.
       const detailRange=[18,36,65][this.quality??1];
-      const distant=eye&&this.course?.race&&group.every(car=>
-        (car.x-eye.x)**2+(car.y-eye.y)**2>detailRange**2);
+      const far=group.map(car=>eye&&(car.x-eye.x)**2+(car.y-eye.y)**2>detailRange**2);
+      const distant=this.course?.race&&far.every(Boolean);
       const travel=group.map(car=>car.parked?0:this.travel.sample(car.id,car,time));
       const spin=new THREE.Matrix4();
-      const poses = group.map((car) =>
-        surfacePose(this.elevation, car, car.heading, car.length * 0.65, car.width * 0.85),
-      );
+      const poses=group.map(car=>{
+        const pose=surfacePose(this.elevation,car,car.heading,car.length*.65,car.width*.85);
+        const position=new THREE.Vector3(car.x-this.base.x,pose.height+(car.parked?.14:.12),car.y-this.base.y);
+        rotation.setFromEuler(new THREE.Euler(pose.pitch,-car.heading,pose.roll,"YXZ"));
+        return new THREE.Matrix4().compose(position,rotation,scale);
+      });
       for (const part of parts) {
         const geo=part.mesh.geometry,near=geo.userData.nearCount;
         if(near)geo.setDrawRange(distant?near:0,distant?geo.index.count-near:near);
         const numbers=geo.getAttribute('klNumber');
-        part.mesh.count = part.indicator||part.aero ? 0 : group.length;
+        part.mesh.count=0;
+        if(part.farMesh)part.farMesh.count=0;
         for (let i = 0; i < group.length; i++) {
           if(part.indicator&&(!group[i].indicator||Math.floor(time*2.8)%2))continue;
-          const car = group[i],
-            racer = !car.oncoming&&!car.parked&&Number.isInteger(car.id),
-            pose = poses[i],
-            position = new THREE.Vector3(car.x - this.base.x, pose.height + (car.parked?.14:.12), car.y - this.base.y);
-          rotation.setFromEuler(new THREE.Euler(pose.pitch, -car.heading, pose.roll, "YXZ"));
+          const car=group[i],racer=!car.oncoming&&!car.parked&&Number.isInteger(car.id);
           if(part.aero&&!racer)continue;
-          matrix.compose(position, rotation, scale).multiply(part.local);
+          const mesh=part.farMesh&&far[i]?part.farMesh:part.mesh;
+          const slot=mesh.count++;
+          matrix.multiplyMatrices(poses[i],part.local);
           if(part.radius)matrix.multiply(spin.makeRotationX(-travel[i]/part.radius));
-          if(part.indicator){
-            matrix.multiply(new THREE.Matrix4().makeTranslation(car.indicator*fleet[kind][1]*.36,0,0));
-            part.mesh.setMatrixAt(part.mesh.count++,matrix);
-          }else part.mesh.setMatrixAt(part.aero?part.mesh.count++:i, matrix);
-          if(numbers)numbers.setX(i,racer?car.id+1:0);
+          if(part.indicator)geo.attributes.turnSide.setX(slot,Math.sign(car.indicator));
+          mesh.setMatrixAt(slot,matrix);
+          if(numbers)numbers.setX(slot,racer?car.id+1:0);
           if (part.paint || part.brake) {
             const tailLight=this.course?.race?"#bf1621":"#521014";
             color.set(part.brake ? (car.braking ? "#ff3b22" : tailLight) : car.color);
-            part.mesh.setColorAt(i, color);
+            mesh.setColorAt(slot, color);
           }
         }
         if(numbers)numbers.needsUpdate=true;
-        part.mesh.instanceMatrix.needsUpdate = true;
-        if (part.mesh.instanceColor) part.mesh.instanceColor.needsUpdate = true;
+        if(part.indicator&&part.mesh.count)geo.attributes.turnSide.needsUpdate=true;
+        for(const mesh of [part.mesh,part.farMesh]){
+          if(!mesh?.count)continue;
+          mesh.instanceMatrix.needsUpdate=true;
+          if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+        }
       }
     }
     for (const item of this.signalHeads) {
