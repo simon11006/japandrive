@@ -36,6 +36,36 @@ for(const kind of Object.keys(fleet))test(kind+' has finite geometry, grounded t
  assert.ok(axles[0].position.z<0&&axles[1].position.z>0);
  assert.ok(car.children.length<=7);
 });
+test('street noses keep distinct front signals seated on both sides at both detail levels',()=>{
+ const signatures=new Set();
+ for(const kind of Object.keys(fleet)){
+   const car=makeTrafficCar(kind);
+   const body=car.children.find(m=>m.material===car.userData.body);
+   const trim=car.children.find(m=>m.material.vertexColors&&!m.userData.rollingRadius&&m.material!==car.userData.glass);
+   const positions=car.children.find(m=>m.material===car.userData.indicator).geometry.attributes.position;
+   const lens=new T.Box3();
+   for(let i=0;i<positions.count;i++){
+     if(positions.getZ(i)<0)lens.expandByPoint(new T.Vector3().fromBufferAttribute(positions,i));
+   }
+   assert.ok(!lens.isEmpty(),kind+' has front flashers');
+   const center=lens.getCenter(new T.Vector3());
+   assert.ok(center.x>fleet[kind][1]*.25,kind+' lamp is outboard');
+   signatures.add([center.y,lens.max.x-lens.min.x,lens.max.y-lens.min.y].map(n=>n.toFixed(2)).join('/'));
+   for(const far of [false,true]){
+     for(const {geometry:g} of [trim,body]){
+       const n=g.userData.nearCount;
+       g.setDrawRange(far?n:0,far?g.index.count-n:n);
+     }
+     for(const side of [-1,1]){
+       const ray=new T.Raycaster(new T.Vector3(side*center.x,center.y,center.z-.1),new T.Vector3(0,0,1));
+       const skin=ray.intersectObject(body)[0],cover=ray.intersectObject(trim)[0];
+       assert.ok(skin&&cover&&cover.distance<skin.distance,kind+' visible indicator housing');
+       assert.ok(Math.abs(cover.distance-.1)<.019,kind+' live flasher aligned with lens');
+     }
+   }
+ }
+ assert.equal(signatures.size,Object.keys(fleet).length);
+});
 test('quality persists including zero, older saves default to standard',()=>{
  for(const quality of [0,1,2])assert.equal(viewSettings(JSON.parse(JSON.stringify(viewSettings({quality})))).quality,quality);
  assert.equal(viewSettings({fov:75}).quality,1);

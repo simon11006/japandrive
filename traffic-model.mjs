@@ -1,3 +1,4 @@
+import {fitStreetFront} from './street-front.mjs';
 import {makeVehicleBody} from './vehicle-body.mjs';
 export {fleet} from './traffic-fleet.mjs';
 
@@ -15,11 +16,10 @@ function streetEquipment({kind,cap,trim,brakes,signals,strip,screen,pane,edgeWid
   const utility=pickup||truck;
   const rails=kind==='wagon'||kind==='suv';
   const upright=tall||pickup;
-  const fy=shoulder(-limit)-(tall?.205:.16);
   const ry=shoulder(limit)-(truck?.403:upright?.21:.156);
   const inward=truck?.46:upright?.661:kind==='wagon'?.365:fastback?.41:.503;
   const rise=truck?0:upright?-.028:kind==='hatch'?-.043:.033;
-  const grille=tall||utility?.531:fastback?.341:.408;
+  fitStreetFront({kind,cap,trim,signals,top:shoulder(-limit),W});
   for(const s of [-1,1]){
     // Red lamp housing, a separate inset reversing lens, and light guides.
     const tallLamp=upright&&!truck;
@@ -36,31 +36,7 @@ function streetEquipment({kind,cap,trim,brakes,signals,strip,screen,pane,edgeWid
     const flashStart=tallLamp?.722:.707;
     const flashY=ry-(tallLamp?.022:.032);
     strip(trim,'#d7c8af',1,s,flashStart,.934,flashY+rise*.65,flashY+rise,.041,.024);
-    // Hood seam, dark radiator surround, bright horizontal grille blades.
-    strip(trim,rubber,-1,s,0,grille,fy-.047,fy-.029,upright?.229:.137,.01);
-    const blades=upright?4:2;
-    for(let n=0;n<blades;n++){
-      const y=fy+.005-n*.041;
-      strip(trim,n===0?chrome:graphite,-1,s,0,grille-.008,y,y+.016,.014,.016);
-    }
-    const tip=fy+(upright?.022:fastback?.074:.051);
-    strip(trim,rubber,-1,s,grille,.961,fy,tip,upright?.188:.146,.014);
-    strip(trim,'#8796a3',-1,s,grille+.016,.94,fy,tip,upright?.146:.111,.018);
-    strip(trim,'#eff7ff',-1,s,grille+.039,.915,fy+.032,tip+.037,.027,.026,.007);
-    for(let i=0;i<2;i++){
-      const q=grille+.043+i*.126;
-      strip(trim,'#dae8f1',-1,s,q,q+.091,fy-.02,fy-.01,.051,.024);
-    }
-    strip(trim,'#e4bd7c',-1,s,.814,.931,tip-.034,tip-.028,.036,.026);
-    if(s>0){
-      strip(signals,null,1,s,flashStart,.934,flashY+rise*.65,flashY+rise,.047,.029);
-      strip(signals,null,-1,s,.81,.936,tip-.034,tip-.028,.044,.031);
-    }
-    // Shallow moulded valances instead of a race splitter and diffuser.
-    strip(trim,rubber,-1,s,0,.544,.363,.355,.122,.014);
-    strip(trim,graphite,-1,s,0,.53,.359,.352,.014,.019);
-    strip(trim,graphite,-1,s,.645,.88,.358,.379,.092,.012);
-    strip(trim,chrome,-1,s,.68,.847,.363,.38,.022,.018);
+    if(s>0)strip(signals,null,1,s,flashStart,.934,flashY+rise*.65,flashY+rise,.047,.029);
     strip(trim,utility?graphite:rubber,1,s,0,.963,.257,.279,utility?.116:.082,.008);
     strip(trim,'#bc2430',1,s,.651,.852,.346,.357,.032,.016);
     if(!utility){

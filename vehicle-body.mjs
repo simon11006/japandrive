@@ -79,6 +79,14 @@ const profiles={
   truck:[.356,.63,.084,.025]
 };
 
+// Street nose: shoulder setback, bumper ridge height, ridge projection
+// (metres). The fade at each boundary keeps the bonnet and fenders sealed.
+const streetNoses={
+  coupe:[.094,.45,.027],hatch:[.073,.535,.025],wagon:[.026,.49,.02],
+  pickup:[-.042,.48,.046],sedan:[.059,.485,.019],van:[-.024,.32,.019],
+  kei:[.035,.37,.036],suv:[-.023,.362,.038],truck:[-.057,.466,.049]
+};
+
 export function makeRaceBody(kind){
   return makeVehicleBody(kind);
 }
@@ -118,7 +126,15 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim}={}){
   function cap(d,q,t,offset=0){
     const z=d*limit;
     const y=mix(.19,shoulder(z),t)+.044*(1-q*q)*t**6;
-    return [q*edgeWidth(z,mix(.19,shoulder(z),t)),y,d*(endDepth(t,q)+offset)];
+    let reach=endDepth(t,q);
+    if(road&&d<0){
+      const [setback,ridge,projection]=streetNoses[kind];
+      const fade=4*t*(1-t)*(1-q*q);
+      const crest=Math.exp(-(((y-ridge)/.106)**2));
+      // Preserve the front licence plate mount at the centre of the nose.
+      reach+=fade*(projection*crest*Math.min(1,6*q*q)-4*q*q*setback);
+    }
+    return [q*edgeWidth(z,mix(.19,shoulder(z),t)),y,d*(reach+offset)];
   }
   for(const s of [-1,1]){
     body.patch(stations.length-1,12,(u,v)=>{
