@@ -25,11 +25,18 @@ export const LANG = globalThis.window
   : 'ko';
 let dictionary={};
 if(!['en','ko'].includes(LANG)){
-  try {
-    const url=new URL('./languages/'+LANG+'.json',import.meta.url);
-    url.search=new URL(import.meta.url).search;
-    dictionary=await (await fetch(url,{signal:AbortSignal.timeout(5000)})).json();
-  } catch { console.warn('Language pack unavailable. Using English.'); }
+  const url=new URL('./languages/'+LANG+'.json',import.meta.url);
+  url.search=new URL(import.meta.url).search;
+  for(let attempt=0;attempt<2;attempt++){
+    try {
+      const response=await fetch(url,{signal:AbortSignal.timeout(5000),cache:attempt?'reload':'default'});
+      if(response.ok===false)throw Error(response.status);
+      dictionary=await response.json();
+      break;
+    } catch {
+      if(attempt)console.warn('Language pack unavailable. Using English.');
+    }
+  }
 }
 function localize(value){
   if(typeof value!=='string') return value;

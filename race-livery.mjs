@@ -1,33 +1,50 @@
-import { CanvasTexture, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial } from './vendor/three.module.js';
+import { BoxGeometry, Color, MeshStandardMaterial, CanvasTexture, BufferGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial } from './vendor/three.module.js';
 
-// One shared, padded number sheet. The grid keeps the same number after overtaking.
+// Cut-corner racing numerals. No installed font dependency or per-car textures.
+const glyphs=[
+  'M13 0H58L69 11V89L58 100H11L0 89V13Z M22 19V81H47V19Z',
+  'M6 17L31 0H52V81H66V100H7V81H29V25L6 39Z',
+  'M0 13L13 0H58L69 11V43L59 54L22 70V81H69V100H0V64L10 53L47 37V19H22V31H0Z',
+  'M0 0H58L69 11V40L59 49L69 57V89L58 100H0V81H47V59H16V40H47V19H0Z',
+  'M34 0H62V60H71V78H62V100H41V78H0V57Z M20 60H41V24Z',
+  'M1 0H69V19H22V38H58L69 49V89L58 100H0V81H47V57H1Z',
+  'M13 0H66V19H22V38H58L69 49V89L58 100H11L0 89V13Z M22 56V81H47V56Z',
+  'M0 0H69V20L32 100H7L46 20H0Z',
+  'M11 0H58L69 11V40L60 49L69 58V89L58 100H11L0 89V58L9 49L0 40V11Z M22 18V40H47V18Z M22 58V82H47V58Z',
+  'M11 0H58L69 11V87L56 100H3V81H47V62H11L0 51V11Z M22 19V44H47V19Z'
+];
 let atlas;
 function numbers(){
   if(atlas)return atlas;
   const canvas=document.createElement('canvas');
-  canvas.width=5*192;
-  canvas.height=4*112;
+  canvas.width=5*208;
+  canvas.height=4*128;
   const ctx=canvas.getContext('2d');
   ctx.fillStyle='black';
   ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.fillStyle='white';
-  ctx.font='italic 900 108px Arial, sans-serif';
-  ctx.textAlign='center';
-  for(let i=0;i<20;i++)
-    ctx.fillText(String(i+1).padStart(2,'0'),i%5*192+94,Math.floor(i/5)*112+95);
+  const paths=glyphs.map(path=>new Path2D(path));
+  for(let i=0;i<20;i++){
+    const pair=String(i+1).padStart(2,'0');
+    for(let j=0;j<2;j++){
+      ctx.setTransform(1,0,-.19,1,i%5*208+40+j*78,Math.floor(i/5)*128+14);
+      ctx.fill(paths[pair[j]],'evenodd');
+    }
+  }
   atlas=new CanvasTexture(canvas);
+  atlas.anisotropy=4;
   return atlas;
 }
 
-// Combine both bumper plates in one draw. Reverse X at the front so
-// each number reads left-to-right when viewed from outside the car.
+// Both ends share a draw call. Only the small centre section covers the
+// road plate. The rest of the graphic continues on the curved body.
 export function gridPlates(length){
   const geo=new BufferGeometry(),positions=[],uv=[];
   for(const side of [-1,1]){
-    const z=side*(length/2+(side>0?.039:.069));
-    const y=side>0?.50:.48;
+    const z=side*(length/2+(side>0?.036:.066));
+    const y=side>0?.545:.48;
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
-      positions.push(side*(u-.5)*.60,y+(v-.5)*.35,z);
+      positions.push(side*(u-.5)*.78,y+(v-.5)*(side>0?.244:.213),z);
       uv.push(u,v);
     }
   }
@@ -38,59 +55,170 @@ export function gridPlates(length){
   return pair;
 }
 
-// Project into body space so the graphics follow the curves without floating
-// geometry or extra draws. Number zero is reserved for ordinary road traffic.
-export function racePaint(material,grid=false,plate=false){
+const design=`
+  varying vec3 klBody;
+  varying float klId;
+  uniform sampler2D klDigits;
+  const vec3 ink=vec3(.006,.011,.022);
+  const vec3 paper=vec3(.97,.98,1.);
+  vec3 klTrim(float id){
+    float team=mod(id,5.);
+    if(team<.5)return vec3(.78,1.,.035);
+    if(team<1.5)return vec3(.028,.84,1.);
+    if(team<2.5)return vec3(1.,.26,.035);
+    if(team<3.5)return vec3(1.,.035,.24);
+    return vec3(1.,.71,.01);
+  }
+  float klBand(float d,float width){
+    float edge=max(fwidth(d)*.55,.001);
+    return 1.-smoothstep(width-edge,width+edge,abs(d));
+  }
+  float klNumberMask(float id,vec2 uv){
+    vec2 tile=vec2(mod(id-1.,5.),3.-floor((id-1.)/5.));
+    float mask=texture2D(klDigits,(tile+clamp(uv,.015,.985))/vec2(5.,4.)).r;
+    return smoothstep(.14,.81,mask);
+  }
+`;
+
+// A tapered number panel and split flashes, mirrored around the digits.
+const panel=`
+  if(klId<.5)discard;
+  vec2 q=klBody.xy-.5;
+  float wing=abs(q.x)-q.y*.09;
+  if(wing>.45 || abs(q.y)>.50-max(0.,wing-.29)*1.9)discard;
+  vec3 accent=klTrim(klId);
+  vec3 base=mix(ink,accent,klBand(wing-.329,.032));
+  base=mix(base,paper,klBand(wing-.395,.013));
+  float digit=klNumberMask(klId,q*vec2(1.81,1.)+.5);
+  diffuseColor.rgb=mix(base,paper,digit);
+`;
+
+const wrap=`
+  vec3 p=klBody;
+  float id=floor(klId+.5);
+  if(id>.5 && p.y>.18){
+    vec3 paint=diffuseColor.rgb;
+    vec3 accent=klTrim(id);
+    float x=abs(p.x);
+    float tail=p.y-klTail;
+    // Roof and hood graphics continue down the deck, splitting either
+    // side of the number instead of running through its centre.
+    float shift=mod(id,3.)-1.;
+    float line=p.x-.23*shift;
+    float panelEnd=smoothstep(.109,.13,tail-.29*max(0.,x-.29));
+    float stripes=p.z>1.45?panelEnd:1.;
+    paint=mix(paint,ink,stripes*klBand(line,.127));
+    paint=mix(paint,paper,stripes*klBand(line+.099,.016));
+    paint=mix(paint,accent,stripes*klBand(line-.168,.023));
+
+    // Splitter and sill, with a narrow matching lip.
+    paint=mix(paint,ink,1.-smoothstep(.275,.285,p.y));
+    paint=mix(paint,accent,klBand(p.y-.263,.012));
+    if(p.z>1.45 && x<.80){
+      float sweep=tail-.29*max(0.,x-.29);
+      float wing=1.-smoothstep(.696,.714,x-.32*tail);
+      paint=mix(paint,ink,klBand(sweep,.124)*wing);
+      paint=mix(paint,accent,klBand(sweep+.119,.015)*wing);
+      paint=mix(paint,paper,klBand(sweep-.117,.009)*wing);
+    }
+    if(x>.54 && p.y<1.12){
+      float slash=p.y-.338-(.34+.045*shift)*max(0.,p.z+.12);
+      float mask=smoothstep(.631,.65,x)*(1.-smoothstep(1.055,1.067,p.y));
+      paint=mix(paint,ink,klBand(slash,.141)*mask);
+      paint=mix(paint,accent,klBand(slash-.105,.035)*mask);
+      paint=mix(paint,paper,klBand(slash-.18,.014)*mask);
+      float cut=p.z-1.24*(p.y-.45);
+      paint=mix(paint,accent,klBand(cut-.62,.044)*klBand(slash,.083)*mask);
+      paint=mix(paint,paper,klBand(cut-.765,.026)*klBand(slash,.083)*mask);
+      vec2 door=vec2(-sign(p.x)*(p.z+.326),p.y-.596);
+      float edge=door.x-.22*door.y;
+      if(abs(edge)<.36 && abs(door.y)<.197){
+        vec3 base=mix(ink,accent,klBand(edge+.318,.029));
+        float digit=klNumberMask(id,door/vec2(.635,.39)+.5);
+        paint=mix(base,paper,digit);
+      }
+    }
+    diffuseColor.rgb=paint;
+  }
+`;
+
+// Zero is reserved for street traffic, even in a batch shared with racers.
+export function racePaint(material,grid=false,plate=false,tailHeight=.545){
   material.customProgramCacheKey=()=>(grid?'kl-grid':'kl-player')+(plate?'-plate':'');
   material.onBeforeCompile=shader=>{
     shader.uniforms.klDigits={value:numbers()};
+    shader.uniforms.klTail={value:tailHeight};
     const vary='varying vec3 klBody; varying float klId;\n';
     shader.vertexShader=vary+(grid?'attribute float klNumber;\n':'')+
       shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         klBody=${plate?'vec3(uv,0.0)':'position'};
         klId=${grid?'klNumber':'20.0'};
       `);
-    if(plate){
-      shader.fragmentShader=vary+'uniform sampler2D klDigits;\n'+
-        shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-          if(klId<0.5)discard;
-          vec2 tile=vec2(mod(klId-1.0,5.0),3.0-floor((klId-1.0)/5.0));
-          float digit=texture2D(klDigits,(tile+klBody.xy)/vec2(5.0,4.0)).r;
-          diffuseColor.rgb=mix(vec3(.004,.009,.018),vec3(1.0,.99,.84),digit);
-        `);
-      return;
-    }
-    shader.fragmentShader=vary+`
-      uniform sampler2D klDigits;
-      float klBand(float d,float width){
-        float edge=max(fwidth(d)*0.55,0.001);
-        return 1.0-smoothstep(width-edge,width+edge,abs(d));
-      }
-    `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      vec3 p=klBody;
-      float id=floor(klId+0.5);
-      vec3 ink=vec3(0.009,0.017,0.038);
-      vec3 white=vec3(0.97);
-      vec3 accent=vec3(0.83,1.0,0.045);
-      if(id>0.5 && p.y>0.18){
-        vec3 paint=diffuseColor.rgb;
-        paint=mix(paint,ink,klBand(p.x+0.095,0.157));
-        paint=mix(paint,white,klBand(p.x+0.21,0.025));
-        paint=mix(paint,accent,klBand(p.x-0.112,0.024));
-        if(abs(p.x)>0.54 && p.y<1.0){
-          float slash=p.y-0.31-0.44*max(0.0,p.z-0.12);
-          paint=mix(paint,ink,klBand(slash,0.122));
-          paint=mix(paint,white,klBand(slash-0.115,0.025));
-          paint=mix(paint,accent,klBand(slash-0.18,0.014));
-          vec2 uv=vec2(-sign(p.x)*(p.z+0.29)/0.71,(p.y-0.61)/0.41)+0.5;
-          if(all(greaterThan(uv,vec2(0.0))) && all(lessThan(uv,vec2(1.0)))){
-            vec2 tile=vec2(mod(id-1.0,5.0),3.0-floor((id-1.0)/5.0));
-            float digit=texture2D(klDigits,(tile+uv)/vec2(5.0,4.0)).r;
-            paint=mix(ink,white,digit);
-          }
-        }
-        diffuseColor.rgb=paint;
-      }
-    `);
+    shader.fragmentShader=design+'uniform float klTail;\n'+
+      shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+(plate?panel:wrap));
   };
+}
+
+// The whole kit is one geometry. The mounting points differ between
+// a boot lid, a roof spoiler and the rails of an open pickup bed.
+export function raceAero(kind,width,length,height,belt,roofEnd){
+  const rear=length/2,span=width-.23;
+  const points=[],normals=[],colors=[];
+  const carbon=new Color('#171e29'), edge=new Color('#485264'), light=new Color('#fa3324');
+  const block=(w,h,d,x,y,z,finish=carbon,tilt=0,sweep=0)=>{
+    const geometry=new BoxGeometry(w,h,d,sweep?12:1);
+    if(sweep){
+      const pos=geometry.attributes.position;
+      for(let i=0;i<pos.count;i++)pos.setZ(i,pos.getZ(i)+sweep*(2*pos.getX(i)/w)**4);
+      geometry.computeVertexNormals();
+    }
+    geometry.rotateX(tilt);
+    geometry.translate(x,y,z);
+    const {position,normal}=geometry.attributes;
+    for(const j of geometry.index.array){
+      points.push(position.getX(j),position.getY(j),position.getZ(j));
+      normals.push(normal.getX(j),normal.getY(j),normal.getZ(j));
+      colors.push(finish.r,finish.g,finish.b);
+    }
+    geometry.dispose();
+  };
+  // Lower valance with vertical fins, a rain light and a narrow front lip.
+  block(span-.24,.091,.21,0,.217,rear-.073);
+  block(.175,.035,.016,0,.23,rear+.036,light);
+  block(span,.035,.254,0,.198,-rear+.079,carbon,0,.122);
+  for(const s of [-1,1]){
+    for(const distance of [.17,.35,.53])
+      block(.022,.117,.245,s*distance,.196,rear-.057,edge,-.09);
+    block(.15,.057,length*.39,s*(width/2-.072),.209,0);
+  }
+  if(kind==='truck'){
+    // Cargo side ribs remain visible between the two team stripes.
+    for(const s of [-1,1]){
+      block(.025,.148,3.27,s*(width/2-.009),1.74,.79);
+      block(.025,.043,3.27,s*(width/2-.009),1.61,.79,light);
+    }
+  }else{
+    const [level,depth,riser]=({
+      prius:[1.237,rear-.185,.205],i30:[1.435,1.441,.10],
+      alphard:[1.875,2.215,0],trail:[1.466,rear-.181,.182],
+      coupe:[belt+.14,rear-.18,0],sedan:[belt+.173,rear-.183,.205],
+      pickup:[belt+.363,rear-.187,.196]
+    })[kind]||[height-.018,roofEnd+.073,0];
+    const pickup=kind==='pickup'||kind==='trail';
+    const wingWidth=pickup?width-.052:span;
+    if(kind!=='coupe'&&kind!=='hatch')
+      block(wingWidth,.046,.238,0,level,depth,carbon,-.12);
+    block(wingWidth,.018,.026,0,level+.028,depth+.108,edge);
+    for(const s of [-1,1]){
+      if(riser)block(.047,riser+.02,.126,s*(pickup?width/2-.084:.49),level-riser/2,depth,carbon,-.16);
+      block(.023,.101,.269,s*wingWidth/2,level,depth,carbon,-.105);
+    }
+  }
+  const geometry=new BufferGeometry();
+  geometry.setAttribute('position',new Float32BufferAttribute(points,3));
+  geometry.setAttribute('normal',new Float32BufferAttribute(normals,3));
+  geometry.setAttribute('color',new Float32BufferAttribute(colors,3));
+  const kit=new Mesh(geometry,new MeshStandardMaterial({vertexColors:true,roughness:.47,metalness:.28}));
+  kit.name='race-aero';
+  return kit;
 }

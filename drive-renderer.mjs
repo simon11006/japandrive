@@ -21,7 +21,7 @@ import {
 } from "./simulation.mjs";
 import { groundSurface, ribbonSections, surfacePose } from "./road-surface.mjs";
 import { buildCockpit } from "./cockpit.mjs";
-import { racePaint, gridPlates } from './race-livery.mjs';
+import { racePaint, gridPlates, raceAero } from './race-livery.mjs';
 import { makeCarModel, disposeCarModel } from "./car-model.mjs";
 import {REGIONAL_SCENERY,regionalGroundColor} from './regional-scenery.mjs';
 import { drawNavOverlay } from "./nav-display.mjs";
@@ -949,7 +949,7 @@ export class DriveRenderer {
     this.paintGround(this.signalGroup,crossings,'#f8f5e6',.21);
   }
   setCar(car) {
-    if (this.lastCar === car.id&&this.car?.finish===car.finish) return;
+    if (this.lastCar === car.id&&this.car?.finish===car.finish&&!!this.car?.racing===!!car.racing) return;
     this.lastCar = car.id;
     this.car = car;
     disposeGroup(this.interior,this.shared);
@@ -1302,7 +1302,10 @@ export class DriveRenderer {
       if (!parts) {
         const template = makeTrafficCar(kind, "#ffffff",!this.course?.country||this.course.country==="JP");
         const [length,width]=fleet[kind];
-        if(this.course?.race)template.add(gridPlates(length));
+        if(this.course?.race){
+          const [,,height,belt,,roofEnd]=fleet[kind];
+          template.add(gridPlates(length),raceAero(kind,width,length,height,belt,length*roofEnd));
+        }
         const shade=new THREE.Mesh(new THREE.PlaneGeometry(width*1.46,length*1.19),
           new THREE.MeshBasicMaterial({map:this.contact,transparent:true,depthWrite:false,opacity:.8}));
         shade.rotation.x=-Math.PI/2;shade.position.y=.024;template.add(shade);
@@ -1326,6 +1329,7 @@ export class DriveRenderer {
           parts.push({
             mesh,
             local: part.matrixWorld.clone(),
+            aero: part.name==="race-aero",
             radius: part.userData.rollingRadius,
             indicator: part.material === template.userData.indicator,
             paint: part.material === template.userData.body,
@@ -1341,20 +1345,22 @@ export class DriveRenderer {
       );
       for (const part of parts) {
         const numbers=part.mesh.geometry.getAttribute('klNumber');
-        part.mesh.count = part.indicator ? 0 : group.length;
+        part.mesh.count = part.indicator||part.aero ? 0 : group.length;
         for (let i = 0; i < group.length; i++) {
           if(part.indicator&&(!group[i].indicator||Math.floor(time*2.8)%2))continue;
           const car = group[i],
+            racer = !car.oncoming&&!car.parked&&Number.isInteger(car.id),
             pose = poses[i],
             position = new THREE.Vector3(car.x - this.base.x, pose.height + (car.parked?.14:.12), car.y - this.base.y);
           rotation.setFromEuler(new THREE.Euler(pose.pitch, -car.heading, pose.roll, "YXZ"));
+          if(part.aero&&!racer)continue;
           matrix.compose(position, rotation, scale).multiply(part.local);
           if(part.radius)matrix.multiply(spin.makeRotationX(-travel[i]/part.radius));
           if(part.indicator){
             matrix.multiply(new THREE.Matrix4().makeTranslation(car.indicator*fleet[kind][1]*.36,0,0));
             part.mesh.setMatrixAt(part.mesh.count++,matrix);
-          }else part.mesh.setMatrixAt(i, matrix);
-          if(numbers)numbers.setX(i,!car.oncoming&&!car.parked&&Number.isInteger(car.id)?car.id+1:0);
+          }else part.mesh.setMatrixAt(part.aero?part.mesh.count++:i, matrix);
+          if(numbers)numbers.setX(i,racer?car.id+1:0);
           if (part.paint || part.brake) {
             color.set(part.brake ? (car.braking ? "#ff3b22" : "#521014") : car.color);
             part.mesh.setColorAt(i, color);

@@ -63,16 +63,36 @@ test('race plates face outwards and keep the door number when grid order changes
    for(const parts of renderer.trafficBatches.values()){
      const numbered=parts.filter(p=>p.mesh.geometry.hasAttribute('klNumber'));
      assert.equal(numbered.length,2);
+     const kit=parts.find(p=>p.aero).mesh;
+     assert.equal(kit.count,2,'Oncoming cars keep their street trim');
+     assert.ok(kit.geometry.attributes.position.array.every(Number.isFinite));
      for(const part of numbered)
        assert.deepEqual([...part.mesh.geometry.attributes.klNumber.array.slice(0,3)],t?[0,19,1]:[1,19,0]);
      const {position,uv}=numbered.find(p=>!p.paint).mesh.geometry.attributes;
      for(const i of [0,6]){
        const side=i?1:-1;
        assert.ok(position.getZ(i)*side>0);
+       const height=position.getY(i+2)-position.getY(i);
+       assert.ok(height<.25 && height>.2,'number stays within bumper band');
+       if(i)assert.ok(position.getY(i+2)<.67,'clear of the coupe lamp bar');
        assert.ok((position.getX(i+1)-position.getX(i))*side>0);
        assert.ok(uv.getX(i)<uv.getX(i+1));
      }
    }
+ }
+});
+
+test('only racing variants get a complete aero kit and low-profile number panels',()=>{
+ for(const id of ['prius','alphard','i30','trail']){
+   const road=makeCarModel(id),race=makeCarModel(id,undefined,true);
+   assert.equal(road.getObjectByName('race-aero'),undefined);
+   const kit=race.getObjectByName('race-aero');
+   kit.geometry.computeBoundingBox();
+   assert.ok(kit.geometry.boundingBox.min.y>.1);
+   assert.ok(Number.isFinite(kit.geometry.boundingBox.max.y));
+   const ends=race.children.filter(c=>c.name==='display-plate');
+   assert.equal(ends.length,2);
+   for(const end of ends)assert.ok(end.geometry.parameters.width/end.geometry.parameters.height>3);
  }
 });
 

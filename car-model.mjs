@@ -976,7 +976,7 @@ export function disposeCarModel(car) {
   for (const resource of resources) resource.dispose();
 }
 
-import { racePaint } from './race-livery.mjs';
+import { racePaint, raceAero } from './race-livery.mjs';
 export function makeCarModel(id = "prius", paint, racing=false) {
   const car = VEHICLES.find((v) => v.id === id) || VEHICLES[0];
   id = car.id;
@@ -989,7 +989,11 @@ export function makeCarModel(id = "prius", paint, racing=false) {
     axles = [frontZ,frontZ+car.wheelbase];
   group.name = `${id}-exterior`;
   group.userData.body = m.paint;
-  if(racing)racePaint(m.paint);
+  const tailNumberHeight={prius:.63,alphard:.93,trail:.51,i30:.49}[id];
+  if(racing){
+    racePaint(m.paint,false,false,tailNumberHeight);
+    group.add(raceAero(id,car.width,car.length));
+  }
   if(paint){
     m.alloy=m.chrome.clone();
     m.alloy.color.set(paint).lerp(new T.Color('#fafafa'),.23);
@@ -1355,14 +1359,14 @@ export function makeCarModel(id = "prius", paint, racing=false) {
   });
   if(racing)racePaint(plateMat,false,true);
   for (const rear of [false,true]) {
-    const y = rear ? {prius:.63,alphard:.93,trail:.51,i30:.49}[id]
+    const y = rear ? tailNumberHeight
                    : {prius:.366,alphard:.54,trail:.431,i30:.378}[id];
     const surface = rear ? endSkin(half,half-.85,0,y) : endSkin(-half,p.windshield.bottom[0],0,y);
     const z = surface+(rear?.012:id==="alphard"?-.032:-.018);
     box(
       group,
       "registration-plate-frame",
-      racing?[.58,.344,.024]:[0.35, 0.182, 0.024],
+      racing?[.39,.16,.024]:[0.35, 0.182, 0.024],
       [0, y, z],
       m.piano,
       0.009,
@@ -1370,7 +1374,7 @@ export function makeCarModel(id = "prius", paint, racing=false) {
     const plate = mesh(
       group,
       "display-plate",
-      racing?new T.PlaneGeometry(.56,.326):new T.PlaneGeometry(0.33, 0.165),
+      racing?new T.PlaneGeometry(.78,rear?.25:.213):new T.PlaneGeometry(0.33, 0.165),
       plateMat,
     );
     plate.position.set(0, y, z + (rear ? 0.014 : -0.014));
