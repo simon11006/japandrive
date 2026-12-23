@@ -3,7 +3,7 @@ import {fitStreetFront} from './street-front.mjs';
 import {makeVehicleBody} from './vehicle-body.mjs';
 export {fleet} from './traffic-fleet.mjs';
 
-const graphite='#36414b',rubber='#12191f',chrome='#c0c9cf';
+const graphite='#36414b',rubber='#12191f';
 const mix=(a,b,t)=>a+(b-a)*t;
 
 export function makeTrafficCar(kind='sedan',color='#ffffff',japan=true){
@@ -12,8 +12,8 @@ export function makeTrafficCar(kind='sedan',color='#ffffff',japan=true){
 
 // The grille, covers and flashers follow the same bumper surface as the
 // paint. Only the clear portion lights amber when a driver signals.
-function streetEquipment({kind,cap,trim,brakes,signals,screen,pane,edgeWidth,
-  W,L,limit,shoulder,fastback,tall,pickup,truck,height,length,axle,arch},japan){
+function streetEquipment({kind,cap,trim,brakes,signals,screen,edgeWidth,
+  W,L,limit,shoulder,fastback,tall,pickup,truck,height,length},japan){
   const utility=pickup||truck;
   const rails=kind==='wagon'||kind==='suv';
   fitStreetFront({kind,cap,trim,signals,top:shoulder(-limit),W});
@@ -26,13 +26,6 @@ function streetEquipment({kind,cap,trim,brakes,signals,screen,pane,edgeWidth,
       const q=.702+.125*v+.008*u;
       return [s*q*edgeWidth(z,shoulder(z)),shoulder(z)+.044*(1-q*q)+.005,z];
     },s>0,graphite);
-    // Ordinary sills, chrome window surround and optional roof rails.
-    const sill=axle-arch-.048;
-    trim.patch(9,1,(u,v)=>{
-      const z=mix(-sill,sill,u),y=.226+.043*v;
-      return [s*(edgeWidth(z,y)+.006),y,z];
-    },s>0,rails||utility?rubber:graphite);
-    trim.patch(14,1,(u,v)=>pane(s,u,.012+.019*v,.012),s>0,chrome);
     if(rails){
       const end=kind==='wagon'?.315:.263;
       const a=-length*.098,b=length*end;

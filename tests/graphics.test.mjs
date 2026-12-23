@@ -173,6 +173,35 @@ test('street traffic has stock trim, mirrored flashers and independent near/far 
  assert.ok(parts.every(p=>!p.mesh.count&&!p.farMesh?.count));
 });
 
+test('street side glass is divided into matching left and right panes and the sill survives distance changes',()=>{
+ const panes={coupe:2,hatch:2,wagon:3,pickup:2,sedan:3,van:3,kei:3,suv:3,truck:1};
+ for(const [kind,[length,width,height,belt]] of Object.entries(fleet)){
+   const car=makeTrafficCar(kind);
+   const glass=car.children.find(c=>c.material===car.userData.glass);
+   const body=car.children.find(c=>c.material===car.userData.body);
+   for(const far of [false,true]){
+     for(const {geometry:g} of [glass,body]){
+       const n=g.userData.nearCount;
+       g.setDrawRange(far?n:0,far?g.index.count-n:n);
+     }
+     for(const s of [-1,1]){
+       const ray=new T.Raycaster(new T.Vector3(s*width,(height+belt-.06)/2,0),new T.Vector3(-s,0,0));
+       let count=0,previous=false;
+       for(let z=-length/2;z<length/2;z+=.018){
+         ray.ray.origin.z=z;
+         const hit=ray.intersectObject(glass)[0];
+         const side=!!hit&&Math.abs(hit.face.normal.x)>.65;
+         if(side&&!previous)count++;
+         previous=side;
+       }
+       assert.equal(count,panes[kind],kind+' side windows at '+(far?'distance':'close range'));
+       ray.ray.origin.set(s*width,.215,0);
+       assert.ok(ray.intersectObject(body).length,kind+' has no gap below the doors');
+     }
+   }
+ }
+});
+
 test('street wheel spokes reach the outer rim, and kei plates follow the region',()=>{
  for(const kind of Object.keys(fleet)){
    const car=makeTrafficCar(kind);
@@ -304,6 +333,37 @@ test('only racing variants get a complete aero kit and low-profile number panels
    const ends=race.children.filter(c=>c.name==='display-plate');
    assert.equal(ends.length,2);
    for(const end of ends)assert.ok(end.geometry.parameters.width/end.geometry.parameters.height>3);
+ }
+});
+
+test('all street wheel designs follow distance travelled on both axles, near and far',()=>{
+ const renderer=Object.assign(Object.create(DriveRenderer.prototype),{
+   travel:new WheelTravel(),trafficBatches:new Map(),trafficGroup:new T.Group(),quality:1,
+   signalHeads:[],contact:null,base:{x:0,y:0},elevation:()=>0,course:{country:'JP'}
+ });
+ renderer.externalCar=new T.Group();
+ const frame=(t,d)=>{
+   const position={x:0,y:0};
+   renderer.syncWheels({position,heading:0,time:t});
+   renderer.syncTraffic(Object.entries(fleet).map(([model,[length,width]],id)=>({
+     model,length,width,id,x:0,y:-d,heading:0,color:'#eff2ff'
+   })),t,position);
+ };
+ frame(0,0);
+ for(const [t,d] of [[.025,.28],[1,42],[1.1,42]]){
+   frame(t,d);
+   for(const kind of Object.keys(fleet)){
+     const axles=renderer.trafficBatches.get(kind).filter(p=>p.radius);
+     assert.equal(axles.length,2);
+     for(const p of axles){
+       const mesh=d>36?p.farMesh:p.mesh;
+       assert.equal(mesh.count,1);
+       const m=new T.Matrix4();
+       mesh.getMatrixAt(0,m);
+       assert.ok(Math.abs(m.elements[5]-Math.cos(d/p.radius))<1e-5,kind);
+       assert.ok(Math.abs(m.elements[9]-Math.sin(d/p.radius))<1e-5,kind);
+     }
+   }
  }
 });
 
