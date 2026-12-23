@@ -93,7 +93,7 @@ export function makeRaceBody(kind){
 
 // Shared shell for the track and the road. Road fittings replace the race
 // bumpers, lights, trim and wheel package without duplicating the skin.
-export function makeVehicleBody(kind,{color='#ffffff',streetTrim}={}){
+export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={}){
   const road=!!streetTrim;
   const [length,width,height,belt,nose,roofEnd,tail]=fleet[kind];
   const [radius,track,rake,rise]=profiles[kind];
@@ -133,6 +133,15 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim}={}){
       const crest=Math.exp(-(((y-ridge)/.106)**2));
       // Preserve the front licence plate mount at the centre of the nose.
       reach+=fade*(projection*crest*Math.min(1,6*q*q)-4*q*q*setback);
+    }
+    if(streetRear&&d>0){
+      // Press the number plate well and bumper shoulder into the same skin
+      // used by the lenses. Fade out before meeting the deck and side panels.
+      const {plate,sill,flare,drop}=streetRear;
+      const fade=4*t*(1-t)*(1-q*q);
+      const ledge=Math.exp(-(((y-sill)/.105)**2));
+      const well=Math.exp(-((q/.34)**4+((y-plate)/.15)**4));
+      reach+=fade*(flare*ledge-.031*well-drop*q*q*4*t);
     }
     return [q*edgeWidth(z,mix(.19,shoulder(z),t)),y,d*(reach+offset)];
   }
@@ -245,7 +254,7 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim}={}){
       trim.patch(16,2,(u,v)=>screen(-1,1.89*(u-.5),.823+.13*v,.006),true,dark);
       trim.patch(16,1,(u,v)=>screen(-1,1.885*(u-.5),.815+.012*v,.008),true,metal);
     }
-    if(d>0&&!truck&&!pickup){
+    if(d>0&&!truck&&(!pickup||road)){
       trim.patch(8,1,(u,v)=>screen(d,(u-.5)*.66,.824+.093*v,.008),false,dark);
       brakes.patch(8,1,(u,v)=>screen(d,(u-.5)*.60,.845+.047*v,.012));
     }
@@ -335,12 +344,12 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim}={}){
         trim.solid(new T.CylinderGeometry(r,r,.146,14).rotateX(pi/2).translate(s*.56,.269,z),finish);
     }
   }
-  if(!truck&&!pickup){
+  if(!road&&!truck&&!pickup){
     const y=shoulder(limit)-.049;
     trim.box(dark,0,y,L-.016,.147,.022,.042);
   }
   if(road){
-    streetTrim({kind,trim,brakes,signals,strip,screen,pane,cap,edgeWidth,
+    streetTrim({kind,trim,brakes,signals,screen,pane,cap,edgeWidth,
       W,L,limit,shoulder,fastback,tall,pickup,truck,height,length,axle,arch});
   }else{
     for(const side of [-1,1])raceBumper(side);
@@ -352,26 +361,53 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim}={}){
       trim.box(graphite,(j-1.5)*.055,d<0?.48:.545,d*(L+(d<0?.057:.032)),.026,.055,.003);
   }
   if(pickup){
-    const start=length*tail+.08,span=L-.12-start,mid=start+span/2;
-    trim.box(dark,0,1.161,mid,width-.22,.05,span);
+    const start=length*tail+.08,span=(road?limit:L-.12)-start,mid=start+span/2;
+    trim.box(dark,0,1.161,mid,width-(road?.32:.22),.05,span);
     for(let j=-4;j<=4;j++)trim.box(graphite,j*.143,1.19,mid,.057,.018,span);
-    for(const s of [-1,1]){
-      trim.box(dark,s*(W-.107),1.174,mid,.127,.246,span);
-      trim.box(graphite,s*(W-.104),1.294,mid,.146,.024,span);
+    if(road){
+      // Carry the painted corner radii up to the bed rail. Keep the liner
+      // inside that perimeter so it never protrudes through the tailgate.
+      const rail=W-.116;
+      for(const s of [-1,1]){
+        body.patch(12,3,(u,v)=>{
+          const z=mix(start,limit,u);
+          return [s*mix(edgeWidth(z,shoulder(z)),rail,v),mix(shoulder(z)-.003,1.285,v),z];
+        },s>0);
+        trim.box(dark,s*(rail-.056),1.205,mid,.08,.17,span);
+        trim.box(graphite,s*(rail-.042),1.29,mid,.113,.026,span);
+      }
+      body.patch(24,4,(u,v)=>{
+        const q=across(u),[x,y,z]=cap(1,q,1);
+        return [mix(x,q*rail,v),mix(y,1.285,v),z];
+      });
+      trim.patch(24,1,(u,v)=>{
+        const q=across(u);
+        return [q*(rail+.009),1.288,mix(limit,endDepth(1,q)+.005,v)];
+      },true,graphite);
+      trim.patch(24,1,(u,v)=>{
+        const q=across(u);
+        return [q*(rail+.009),1.263+.029*v,endDepth(1,q)+.006];
+      },false,dark);
+      trim.box(dark,0,1.22,limit,rail*2-.12,.135,.025);
+    }else{
+      for(const s of [-1,1]){
+        trim.box(dark,s*(W-.107),1.174,mid,.127,.246,span);
+        trim.box(graphite,s*(W-.104),1.294,mid,.146,.024,span);
+      }
+      trim.box(dark,0,1.196,L-.124,width-.213,.204,.081);
+      trim.box(graphite,0,1.266,L-.04,.257,.036,.026);
+      // Painted tailgate and the outside of the bed wrap around the liner.
+      for(const s of [-1,1]){
+        body.patch(8,4,(u,v)=>{
+          const z=mix(start,L-.108,u);
+          return [s*(W-.016-.018*v-.039*u**8),mix(shoulder(z)-.09,1.278,v),z];
+        },s>0);
+      }
+      body.patch(16,3,(u,v)=>{
+        const q=2*u-1;
+        return [q*(W-.073),1.136+.142*v,L-.037-.071*q**6];
+      });
     }
-    trim.box(dark,0,1.196,L-.124,width-.213,.204,.081);
-    trim.box(graphite,0,1.266,L-.04,.257,.036,.026);
-    // Painted tailgate and the outside of the bed wrap around the liner.
-    for(const s of [-1,1]){
-      body.patch(8,4,(u,v)=>{
-        const z=mix(start,L-.108,u);
-        return [s*(W-.016-.018*v-.039*u**8),mix(shoulder(z)-.09,1.278,v),z];
-      },s>0);
-    }
-    body.patch(16,3,(u,v)=>{
-      const q=2*u-1;
-      return [q*(W-.073),1.136+.142*v,L-.037-.071*q**6];
-    });
   }
   if(truck){
     // Low, radiused cargo fairing, recessed rear doors and protective strips.

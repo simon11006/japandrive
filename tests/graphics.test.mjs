@@ -66,6 +66,44 @@ test('street noses keep distinct front signals seated on both sides at both deta
  }
  assert.equal(signatures.size,Object.keys(fleet).length);
 });
+test('rear lamps remain distinct, visible and seated on the tailgate at both levels of detail',()=>{
+ const outlines=new Set();
+ for(const [kind,[length,width]] of Object.entries(fleet)){
+   const car=makeTrafficCar(kind);
+   const body=car.children.find(m=>m.material===car.userData.body);
+   const trim=car.children.find(m=>m.material.vertexColors&&!m.userData.rollingRadius&&m.material!==car.userData.glass);
+   const brake=car.children.find(m=>car.userData.lamps.includes(m.material));
+   const indicator=car.children.find(m=>m.material===car.userData.indicator);
+   const bounds=mesh=>{
+     const pos=mesh.geometry.attributes.position,box=new T.Box3();
+     for(let i=0;i<pos.count;i++){
+       if(pos.getZ(i)>length/2-.25&&pos.getX(i)>width*.15)box.expandByPoint(new T.Vector3().fromBufferAttribute(pos,i));
+     }
+     assert.ok(!box.isEmpty(),kind+' has rear light geometry');
+     return box;
+   };
+   const lamp=bounds(brake),flash=bounds(indicator).getCenter(new T.Vector3());
+   outlines.add([lamp.min.x,lamp.max.x,lamp.min.y,lamp.max.y].map(x=>x.toFixed(2)).join('/'));
+   for(const far of [false,true]){
+     for(const {geometry:g} of [trim,body,brake]){
+       const n=g.userData.nearCount;
+       g.setDrawRange(far?n:0,far?g.index.count-n:n);
+     }
+     for(const side of [-1,1]){
+       const ray=new T.Raycaster(new T.Vector3(side*flash.x,flash.y,flash.z+.1),new T.Vector3(0,0,-1));
+       const lens=ray.intersectObject(trim)[0],skin=ray.intersectObject(body)[0];
+       assert.ok(lens&&skin&&lens.distance<skin.distance&&Math.abs(lens.distance-.1)<.018,kind+' visible signal lens');
+       const pos=brake.geometry.attributes.position;
+       const i=Array.from({length:pos.count},(_,j)=>j).find(j=>pos.getX(j)*side>width*.2&&pos.getZ(j)>length/2-.25);
+       ray.ray.origin.fromBufferAttribute(pos,i).z+=.1;
+       const cover=ray.intersectObject(trim)[0];
+       assert.ok(cover&&cover.distance>.099&&cover.distance<.13,kind+' brake light clears the surrounding trim');
+     }
+   }
+ }
+ assert.equal(outlines.size,Object.keys(fleet).length);
+});
+
 test('quality persists including zero, older saves default to standard',()=>{
  for(const quality of [0,1,2])assert.equal(viewSettings(JSON.parse(JSON.stringify(viewSettings({quality})))).quality,quality);
  assert.equal(viewSettings({fov:75}).quality,1);

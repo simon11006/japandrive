@@ -1,3 +1,4 @@
+import {fitStreetRear,rearProfile} from './street-rear.mjs';
 import {fitStreetFront} from './street-front.mjs';
 import {makeVehicleBody} from './vehicle-body.mjs';
 export {fleet} from './traffic-fleet.mjs';
@@ -6,48 +7,19 @@ const graphite='#36414b',rubber='#12191f',chrome='#c0c9cf';
 const mix=(a,b,t)=>a+(b-a)*t;
 
 export function makeTrafficCar(kind='sedan',color='#ffffff',japan=true){
-  return makeVehicleBody(kind,{color,streetTrim:parts=>streetEquipment(parts,japan)});
+  return makeVehicleBody(kind,{color,streetRear:rearProfile[kind],streetTrim:parts=>streetEquipment(parts,japan)});
 }
 
 // The grille, covers and flashers follow the same bumper surface as the
 // paint. Only the clear portion lights amber when a driver signals.
-function streetEquipment({kind,cap,trim,brakes,signals,strip,screen,pane,edgeWidth,
+function streetEquipment({kind,cap,trim,brakes,signals,screen,pane,edgeWidth,
   W,L,limit,shoulder,fastback,tall,pickup,truck,height,length,axle,arch},japan){
   const utility=pickup||truck;
   const rails=kind==='wagon'||kind==='suv';
-  const upright=tall||pickup;
-  const ry=shoulder(limit)-(truck?.403:upright?.21:.156);
-  const inward=truck?.46:upright?.661:kind==='wagon'?.365:fastback?.41:.503;
-  const rise=truck?0:upright?-.028:kind==='hatch'?-.043:.033;
   fitStreetFront({kind,cap,trim,signals,top:shoulder(-limit),W});
+  const top=shoulder(limit);
+  fitStreetRear({kind,cap,trim,signals,brakes,top,screen,W});
   for(const s of [-1,1]){
-    // Red lamp housing, a separate inset reversing lens, and light guides.
-    const tallLamp=upright&&!truck;
-    const lampH=tallLamp?.326:truck?.187:.163;
-    strip(trim,rubber,1,s,inward,.968,ry,ry+rise,lampH,.012);
-    strip(trim,'#961928',1,s,inward+.011,.953,ry,ry+rise,lampH-.014,.017);
-    strip(brakes,null,1,s,inward+.027,.936,ry+.036,ry+rise+.036,.051,.023);
-    if(tallLamp){
-      strip(brakes,null,1,s,.7,.934,ry+.10,ry+rise+.09,.044,.023);
-      strip(brakes,null,1,s,.705,.937,ry-.092,ry+rise-.079,.042,.023);
-    }else{
-      strip(trim,'#d1cfc3',1,s,inward+.029,inward+.158,ry-.031,ry+rise*.28-.031,.033,.024);
-    }
-    const flashStart=tallLamp?.722:.707;
-    const flashY=ry-(tallLamp?.022:.032);
-    strip(trim,'#d7c8af',1,s,flashStart,.934,flashY+rise*.65,flashY+rise,.041,.024);
-    if(s>0)strip(signals,null,1,s,flashStart,.934,flashY+rise*.65,flashY+rise,.047,.029);
-    strip(trim,utility?graphite:rubber,1,s,0,.963,.257,.279,utility?.116:.082,.008);
-    strip(trim,'#bc2430',1,s,.651,.852,.346,.357,.032,.016);
-    if(!utility){
-      const seam=tall?.604:.656;
-      strip(trim,graphite,1,s,0,seam,.376,.395,.009,.014,-.008);
-      trim.patch(1,9,(u,v)=>{
-        const y=mix(.395,ry-lampH*.47,v);
-        return cap(1,s*(seam+.011*u+.02*v),(y-.19)/(shoulder(limit)-.19),.012);
-      },s<0,graphite);
-      strip(trim,chrome,1,s,0,inward-.01,ry+.006,ry+.011,.021,.016);
-    }
     // An inset hood seam and a gently rising lower door crease.
     if(!truck)trim.patch(1,12,(u,v)=>{
       const z=mix(-limit,-length*(tall?.35:kind==='coupe'?.291:.31),v);
@@ -74,15 +46,16 @@ function streetEquipment({kind,cap,trim,brakes,signals,strip,screen,pane,edgeWid
     trim.patch(5,1,(u,v)=>screen(1,-.24+u*.32,.068+.048*v+.061*u,.016),false,graphite);
   }
   if(pickup){
-    trim.box(rubber,0,1.242,L-.048,.271,.052,.036);
     for(const s of [-1,1])trim.box(graphite,s*(W-.044),.29,.049,.103,.061,1.998);
   }
-  fitPlates(trim,L,japan,kind);
+  const {plate}=rearProfile[kind];
+  const mount=cap(1,0,(plate-.19)/(top-.19));
+  fitPlates(trim,L,japan,kind,mount);
 }
 
 // Stylised, non-identifying registration marks. A Japanese kei car has
 // yellow plates on both ends, independent of the interface language.
-function fitPlates(trim,L,japan,kind){
+function fitPlates(trim,L,japan,kind,mount){
   const plate=japan&&kind==='kei'?'#f6c731':'#edf0e9';
   const ink=japan?'#234b40':'#232d42';
   const height=japan?.166:.142;
@@ -90,8 +63,8 @@ function fitPlates(trim,L,japan,kind){
     wagon:'4317',pickup:'6592',kei:'3174',truck:'2856'}[kind];
   const segments=[63,6,91,79,102,109,125,7,127,111];
   for(const end of [-1,1]){
-    const y=end<0?.482:.541;
-    const pad=(color,x,dy,z,w,h,d)=>trim.box(color,end*x,y+dy,end*(L+z),w,h,d);
+    const y=end<0?.482:mount[1],base=end<0?L:mount[2];
+    const pad=(color,x,dy,z,w,h,d)=>trim.box(color,end*x,y+dy,end*(base+z),w,h,d);
     pad(rubber,0,0,.006,.37,height+.029,.043);
     pad(plate,0,0,.03,.337,height,.01);
     trim.closeUp(()=>{
