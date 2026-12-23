@@ -27,7 +27,7 @@ GitHub 프로젝트 경로의 robots.txt는 도메인 최상위 robots.txt를 �
 
 배포 후 `node scripts/audit-site.mjs https://simon11006.github.io/japandrive/`로 공개 페이지의 상태 코드와 대표 주소, 언어 연결, 내부 링크, 제목과 설명을 점검합니다. 도메인을 바꾸면 검사 주소도 새 주소로 바꿉니다.
 
-색인 대상은 총 177개입니다. 게임 1개, 언어별 소개·국가 3곳·도시와 지역 10곳을 12개 언어로 제공하는 168개 페이지, 한국어와 영어로 제공하는 가이드·개인정보·약관·문의 8개입니다. 각 페이지는 같은 주제의 번역본끼리만 연결합니다. GitHub Pages에서는 폴더 주소 끝의 슬래시가 빠지면 서버에서 보정하며, 명시적인 index.html은 브라우저에서 쿼리와 해시를 보존해 폴더 주소로 바꿉니다. 이때 대표 주소도 같은 폴더로 지정합니다. 언어, 모드, 코스 매개변수는 루트를 대표 주소로 사용합니다. 안내 페이지는 방문자 지역에 따라 이동하지 않습니다.
+색인 대상은 총 217개입니다. 게임 1개와 언어별 18개 페이지(소개, 국가 3곳, 도시·지역 10곳, 가이드, 개인정보 처리방침, 약관, 문의)를 12개 언어로 제공합니다. 각 페이지는 같은 주제의 번역본끼리만 연결합니다. GitHub Pages에서는 폴더 주소 끝의 슬래시가 빠지면 서버에서 보정하며, 명시적인 index.html은 브라우저에서 쿼리와 해시를 보존해 폴더 주소로 바꿉니다. 이때 대표 주소도 같은 폴더로 지정합니다. 언어, 모드, 코스 매개변수는 루트를 대표 주소로 사용합니다. 안내 페이지는 방문자 지역에 따라 이동하지 않습니다.
 
 ## 도메인 이전과 검색 등록
 
@@ -37,11 +37,21 @@ GitHub 프로젝트 경로의 robots.txt는 도메인 최상위 robots.txt를 �
 4. [네이버](https://searchadvisor.naver.com/)의 NAVER_SITE_VERIFICATION과 [Bing](https://www.bing.com/webmasters/)의 BING_SITE_VERIFICATION에 발급 태그의 content 값만 각각 설정합니다. [다음](https://webmaster.daum.net/)은 DAUM_VERIFICATION에 #DaumWebMasterTool: 로 시작하는 공개 확인 줄만 넣습니다. PIN이나 계정 암호는 입력하지 않습니다. 다음 확인 줄은 도메인 루트에만 생성합니다.
 5. 배포 후 각 도구에서 소유 확인을 완료하고 사이트맵 제출을 지원하는 곳에는 sitemap.xml을 제출합니다. [다음 검색등록](https://register.search.daum.net/)도 별도로 확인합니다. 기존과 새 주소에서 대표 URL과 리디렉션을 점검합니다.
 
-## 광고 신청 전
+## 애드센스 신청 전 확인
 
-- 실제 운영자 정보와 비공개 문의 수단을 확정해 문의 페이지와 개인정보 처리방침을 갱신하세요. 현재 문의는 공개 GitHub 이슈입니다. 광고 도입 전 쿠키, 제3자 제공자, 동의와 거부 방법을 명시하고 해당 지역의 [Google 동의 관리 요건](https://support.google.com/adsense/answer/13554116)을 확인하세요.
-- [AdSense 사이트 연결](https://support.google.com/adsense/answer/12169212)에 사용할 게시자 ID를 ADSENSE_CLIENT에 ca-pub-와 16자리 숫자 형태로 설정합니다. 루트 배포에서 확인용 메타 태그와 ads.txt가 생성됩니다. 실제 광고 코드는 포함하지 않았습니다.
-- ads.txt 공개 응답과 사이트 연결을 확인하고 심사를 요청하세요. 승인 후에도 조작부와 겹치거나 의도하지 않은 클릭을 유발하는 광고는 피하세요. 검색 노출과 승인은 보장되지 않습니다.
+현재 공개 게임은 광고를 송출하지 않습니다. 아래 준비만으로 심사 통과가 보장되지는 않습니다.
+
+1. 한국어 [가입 요건](https://support.google.com/adsense/answer/9724?hl=ko)에서 신청자 연령(만 19세 이상), 자체 콘텐츠와 정책 준수 여부를 확인합니다. 게임의 이미지, 지도, 폰트, 소리와 기타 외부 자료의 상업적 이용 범위와 출처 표기를 점검합니다.
+2. [사이트 URL 규칙](https://support.google.com/adsense/answer/2784438?hl=ko)에 따라 /japandrive/ 같은 경로를 뺀 신청용 도메인을 정합니다. 도메인 루트에서 게임과 소개 페이지가 실제로 열리는지 먼저 확인합니다. [GitHub Pages의 상업적 사용 제한](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)을 검토하고 수익화 방식에 맞는 호스팅을 선택합니다. 도메인 주소만 바꿔도 기존 호스트 정책은 유지됩니다.
+3. 운영자 정보와 비공개 문의 수단을 정합니다. 현재 GitHub 이슈는 공개되므로 민감한 정보를 요청하지 않습니다. 공개해도 되는 전용 지원 메일 주소를 site.config.json의 contactEmail에 지정하면 12개 언어의 문의와 개인정보 처리방침에 메일 링크가 표시됩니다. 비밀번호나 비공개 주소를 저장하지 마세요. 별도 메일이 없으면 빈 값으로 둡니다.
+4. 공식 도메인 배포 설정의 SITE_URL을 정하고, 계정에서 발급받은 ca-pub-와 숫자 16자리로 된 게시자 ID를 ADSENSE_CLIENT에 넣습니다. [사이트 연결](https://support.google.com/adsense/answer/12169212?hl=ko)에서 메타 태그 방식으로 소유권을 확인합니다. 루트 운영 빌드에서는 google-adsense-account 태그와 [권장 ads.txt](https://support.google.com/adsense/answer/12171612?hl=ko)를 생성합니다. 광고 스크립트는 자동 삽입하지 않습니다. 예시 ID로 심사를 신청하지 마세요.
+5. 실제 루트의 /ads.txt가 로그인 없이 열리고 계정의 DIRECT 항목과 일치하는지, 대표 주소와 사이트맵이 운영 도메인을 가리키는지 확인합니다. 사이트 연결과 결제 정보 등 계정 단계가 끝나면 심사를 요청합니다.
+
+### 광고를 켜기 전
+
+- 12개 언어의 help-copy.mjs에서 현재 광고가 없다는 문구를 실제 처리 내용으로 바꿉니다. [Google의 필수 고지](https://support.google.com/adsense/answer/1348695?hl=ko)에 맞춰 광고 파트너, 쿠키와 식별자 사용, 개인 맞춤 광고 설정 및 거부 방법을 안내하고 서비스 지역의 개인정보 의무를 확인합니다.
+- 유럽경제지역·영국·스위스에서 개인 맞춤 광고를 제공할 경우 [Google 인증 CMP와 IAB TCF](https://support.google.com/adsense/answer/13554116?hl=ko)를 적용합니다. 동의·거부와 선택 변경이 실제로 동작하는지 확인합니다.
+- [광고 게재위치 정책](https://support.google.com/adsense/answer/1346295?hl=ko)에 따라 게임 조작부, 시작 버튼, 링크 주변의 오클릭을 방지합니다. 첫 적용은 콘텐츠가 충분한 소개·코스 페이지로 한정하는 편을 권장합니다. 게임 내부 광고는 [H5 게임 광고](https://support.google.com/adsense/answer/9959170?hl=ko)의 이용 자격과 별도 연동 방식을 먼저 확인합니다.
 
 ## 로컬/빌드 확인
 

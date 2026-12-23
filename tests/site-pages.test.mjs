@@ -112,7 +112,7 @@ test('all guides have reciprocal localized links, canonical URLs and playable co
   const siteUrl='https://owner.github.io/game/';
   const sitemap=renderSitemap(siteUrl);
   assert.equal(new Set(sections).size,18);
-  assert.equal(sitemap.match(/<loc>/g).length,177);
+  assert.equal(sitemap.match(/<loc>/g).length,217);
   for(const lang of ['ko','en']){
     const ids=[];
     for(const section of sections.slice(1)){
@@ -122,7 +122,7 @@ test('all guides have reciprocal localized links, canonical URLs and playable co
       assert.ok(!html.includes('undefined'));
       ids.push(...Array.from(html.matchAll(/&amp;course=([a-z0-9-]+)/g),m=>m[1]));
     }
-    assert.deepEqual(ids.sort(),courses.map(c=>c.id).sort());
+    assert.deepEqual(ids.sort(),[...courses.map(c=>c.id),'motobu-first'].sort());
   }
 });
 
@@ -177,5 +177,37 @@ test('country and city pages keep language, course IDs and language switches in 
     }
     assert.deepEqual(seen.sort(),courses.map(c=>c.id).sort());
   }
-  for(const section of ['privacy/','guide/','terms/','contact/'])assert.deepEqual(variants(section),['ko','en']);
+  for(const section of ['privacy/','guide/','terms/','contact/'])assert.deepEqual(variants(section),variants(''));
+});
+
+test('all 48 help and policy pages stay in the selected language and offer working actions',async()=>{
+  const {variants,renderSection,renderInternational}=await import('../site-pages.mjs');
+  const siteUrl='https://owner.github.io/game/';
+  const pages=['guide','terms','privacy','contact'];
+  for(const lang of variants('')){
+    const pack=['ko','en'].includes(lang)?null:JSON.parse(await readFile(new URL('../languages/'+lang+'.json',import.meta.url)));
+    const options={courses,lang,siteUrl,pack};
+    const intro=pack?renderInternational(options,pack):renderLanding(options);
+    assert.doesNotMatch(intro,/\(EN\)<\/a>/);
+    for(const slug of pages){
+      const html=renderSection(options,slug+'/');
+      assert.ok(intro.includes('href="'+slug+'/"'));
+      assert.ok(html.includes('lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"'));
+      assert.ok(html.includes('rel="canonical" href="'+siteUrl+lang+'/'+slug+'/"'));
+      assert.equal(html.match(/rel="alternate" hreflang=/g).length,13);
+      for(const code of variants(''))assert.ok(html.includes('hreflang="'+code+'" href="'+siteUrl+code+'/'+slug+'/"'));
+      for(const name of pages)assert.ok(html.includes('href="../../'+lang+'/'+name+'/"'));
+      assert.doesNotMatch(html,/undefined|mailto:|\[object Object\]/);
+      if(lang!=='ko')assert.doesNotMatch(html.replaceAll('한국어',''),/[가-힣]/);
+      if(slug==='guide'){
+        assert.ok(html.includes('?lang='+lang+'&amp;course=motobu-first'));
+        assert.ok(html.includes('?lang='+lang+'&amp;mode=race'));
+      }
+      if(slug==='privacy')assert.ok(html.includes('Google Firebase')&&html.includes('href="../contact/"'));
+      if(slug==='contact')assert.ok(html.includes('https://github.com/simon11006/japandrive/issues/new'));
+    }
+    const withEmail=renderSection({...options,contactEmail:'help@example.org'},'contact/');
+    assert.ok(withEmail.includes('mailto:help@example.org'));
+    assert.throws(()=>renderSection({...options,contactEmail:'x"><script>'},'privacy/'));
+  }
 });

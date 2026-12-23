@@ -60,7 +60,7 @@ if (!pagesOnly) {
     const runtime =
       !entry.isDirectory() &&
       (/\.(?:html|css|js|mjs|svg)$/.test(name) || name === "manifest.json") &&
-      !["server.mjs", "site-pages.mjs","guide-copy.mjs","guide-pages.mjs","intro-copy.mjs","regional-copy.mjs"].includes(name);
+      !["server.mjs", "site-pages.mjs","guide-copy.mjs","guide-pages.mjs","intro-copy.mjs","regional-copy.mjs","help-copy.mjs"].includes(name);
     if (!assetDir && !runtime) continue;
     await cp(join(root, name), join(out, name), {
       recursive: true,
@@ -111,7 +111,7 @@ if (!pagesOnly) {
   await writeFile(join(out, ".nojekyll"), "");
 }
 for (const lang of variants("")) {
-  const options={lang,courses,siteUrl,verification,preview};
+  const options={lang,courses,siteUrl,verification,preview,contactEmail:config.contactEmail};
   const pack=["ko","en"].includes(lang)?null:JSON.parse(await readFile(join(root,"languages",lang+".json"),"utf8"));
   for(const section of sections){
     if(!variants(section).includes(lang))continue;

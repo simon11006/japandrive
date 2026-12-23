@@ -15,7 +15,7 @@ const urls=[...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
 const base=live||urls[0];
 const unique=new Set(urls);
 assert.equal(unique.size,urls.length);
-assert.equal(unique.size,177);
+assert.equal(unique.size,217);
 const titles=new Set(),descriptions=new Set(),queue=[...urls],linked=new Set();
 async function audit(){
   while(queue.length){
@@ -31,7 +31,7 @@ async function audit(){
     assert.ok(desc&&!descriptions.has(desc),url+' duplicate or missing description '+desc);
     titles.add(title);descriptions.add(desc);
     const section=path.slice(3);
-    const expected=path?[...(/^(guide|privacy|terms|contact)\/$/.test(section)?['ko','en']:Object.keys(languages)),'x-default']:[];
+    const expected=path?[...Object.keys(languages),'x-default']:[];
     const alternates=[...html.matchAll(/hreflang="([^"]+)" href="([^"]+)"/g)];
     assert.deepEqual(alternates.map(m=>m[1]).sort(),expected.sort(),url);
     for(const [,code,to] of alternates){

@@ -960,6 +960,22 @@ export function startTranslation() {
     const [ko,en]=el.dataset.copy.split('|');
     el.textContent=tr(ko,en);
   }
+  const links=document.querySelector('#help-links');
+  if(links){
+    links.replaceChildren(...[
+      ['guide','플레이 가이드','How to play','Play guide'],
+      ['privacy','개인정보 처리방침','Privacy policy','privacyLink'],
+      ['terms','이용약관','Terms of use','termsLink'],
+      ['contact','문의','Contact','contactLink']
+    ].map(([slug,ko,en,key])=>{
+      const a=document.createElement('a');
+      a.href='./'+LANG+'/'+slug+'/';
+      a.textContent=LANG==='ko'?ko:dictionary[key]||en;
+      a.target='_blank';
+      a.rel='noopener';
+      return a;
+    }));
+  }
   const about=document.querySelector('#game-about');if(about)about.href="./"+LANG+"/";
   if (LANG === "ko") return;
   document.title = t(document.title);
