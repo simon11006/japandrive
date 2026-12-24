@@ -1,6 +1,6 @@
 import {trafficBody} from './traffic-fleet.mjs';
 import {createRoom} from './drive-room.mjs';
-import {rewards,finishes,tracks,makeRace,RaceClock,clock,trackPose,sprintPreviewPose,opposingTraffic} from './race.mjs';
+import {rewards,finishes,gridColors,tracks,makeRace,RaceClock,clock,trackPose,sprintPreviewPose,opposingTraffic} from './race.mjs';
 import {DriveEvents} from './drive-events.mjs';
 import {trafficCue} from './simulation.mjs';
 const hazardMessages={
@@ -2832,7 +2832,7 @@ function frameBody(t) {
       }),
       speed:19,gear:1,steer:0,dt,time:showcase.t,traffic:[18,21,41,46].map((delta,i)=>({
         ...trackPose(route,s+delta+10*Math.sin(showcase.t*.46+(i%2?2.6:0)+Math.floor(i/2)*.55),i%2?2.2:-2.2),
-        id:i,...trafficBody([0,1,7,6][i],true),color:['#ff7347','#3fe8ec','#eee','#fcc543'][i]})).concat(opposingTraffic(showcase.world,s,showcase.t,null,raceLevel.stars))});
+        id:i,...trafficBody([0,1,7,6][i],true),color:gridColors[i]})).concat(opposingTraffic(showcase.world,s,showcase.t,null,raceLevel.stars))});
   } else if (driver && features.length) {
     sound.update(dt, { running: false });
     simulationTime += dt;

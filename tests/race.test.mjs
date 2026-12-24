@@ -1,10 +1,21 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {finishes,legendSpeed,tracks,makeRace,trackPose,sprintPreviewPose,RaceClock} from '../race.mjs';
+import {finishes,gridColors,legendSpeed,tracks,makeRace,trackPose,sprintPreviewPose,RaceClock} from '../race.mjs';
 import {integrateVehicle,VEHICLES,tuning} from '../vehicles.mjs';
 import {nearestOnSegment} from '../simulation.mjs';
 test('each paint unlock is different across the four vehicles',()=>{
  for(const tier of [0,1,2,3])assert.equal(new Set(VEHICLES.map(car=>finishes[car.id][tier][1])).size,4);
+});
+test('each grid number has its own bright paint, independent of the course',()=>{
+ assert.equal(new Set(gridColors).size,19);
+ for(const def of tracks){
+   const r=new RaceClock(makeRace(def));
+   assert.deepEqual(r.rivals.map(car=>car.color),gridColors);
+   for(const car of r.rivals){
+     const rgb=car.color.slice(1).match(/../g).map(v=>parseInt(v,16));
+     assert.ok(Math.max(...rgb)>=245);
+   }
+ }
 });
 test('legend speed follows chassis and star limits on an open straight',()=>{
  for(const model of ['van','wagon'])for(let stars=1;stars<=5;stars++){
@@ -200,6 +211,29 @@ test('equal-resistance sideswipe slows both cars and cancels both boosts',()=>{
  assert.equal(r.boost,0);
  assert.equal(bot.burstUntil,0);
 });
+test('sustained side contact separates both cars without repeated impact penalties',()=>{
+ const w=makeRace(tracks[0]),r=new RaceClock(w);
+ const bot=r.rivals[0];
+ r.rivals=[bot];
+ Object.assign(bot,{progress:40,lane:-.52,lateralSpeed:0,speed:20});
+ const state={...trackPose(w.route,40,-2.2),heading:.15,speed:20,gear:1,steer:0};
+ function scrape(t){
+   Object.assign(r,{time:t,previousAlong:40,along:40,metres:40,offset:-2.2,previousOffset:-2.2});
+   return r.resolveContact(state,VEHICLES[0]);
+ }
+ const hit=scrape(0);
+ assert.ok(hit.impact&&hit.heading<0);
+ const firstSpeed=bot.speed;
+ for(const t of [.1,.2,.3,.4,.5,.6]){
+   const next=scrape(t);
+   assert.ok(next.x<state.x&&!next.impact);
+   assert.equal(next.speed,20);
+   assert.equal(bot.speed,firstSpeed);
+ }
+ assert.equal(r.impacts,1);
+ assert.ok(scrape(1.3).impact);
+});
+
 test('barrier scrape rebounds, departure and severe sideways impact recover',()=>{
  for(const [offset,angle,reset] of [[-3.85,-.12,false],[12.6,.21,false],[-6,0,true],[-3.55,-1,true]]){
   const w=makeRace(tracks[0]),r=new RaceClock(w);

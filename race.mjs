@@ -132,7 +132,7 @@ export function opposingTraffic(world,along,time,detours,stars=3){
       const offset=lane*(1.5+(member?1:t*t*(3-2*t)));
       const pose=trackPose(route,d,offset);
       cars.push({...trafficBody((i*7+member*3)%15),...pose,heading:pose.heading+Math.PI-Math.atan2(lane*4*t*(1-t),velocity),
-        id:'opposite-'+member+'-'+i,oncoming:true,progress:d,lane:offset,speed:velocity,color:colors[(i+member*4)%colors.length]});
+        id:'opposite-'+member+'-'+i,oncoming:true,progress:d,lane:offset,speed:velocity,color:trafficColors[(i+member*4)%trafficColors.length]});
     }
   }
   return cars;
@@ -176,7 +176,15 @@ export function makeRace(def,trafficSeed=1){
   }
   return {def,trafficSeed,route,roads,bends,pads,elevation,fork,pinch,terrainHeight};
 }
-const colors=['#ff7847','#18aac8','#9e9bee','#e3b947','#2975ab','#eeeae1','#cc3650','#a2d150','#8194be'];
+// One colour per race number. Stagger the hues so cars sharing a row
+// or chassis have different paint even before the first pass.
+export const gridColors=[
+ '#ff343b','#00edff','#ffdb00','#b260ff','#00ff85',
+ '#ff468f','#009aff','#ff8430','#d6ff16','#f439ff',
+ '#17ffd1','#ffb100','#635aff','#f5fcff','#ff5020',
+ '#7dff14','#ff2575','#1dcaff','#fff129'
+];
+const trafficColors=['#ff7847','#18aac8','#9e9bee','#e3b947','#2975ab','#eeeae1','#cc3650','#a2d150','#8194be'];
 // Pick a physical gap across the full 8.8 m racing surface. Score the
 // swept path and exit, not just the endpoint of a nominal lane change.
 function racingLine(bot,world,curve,rivals,player,lead,wantsPass,now){
@@ -255,7 +263,7 @@ export class RaceClock{
     // Independent straight-line, braking and corner profiles. Stagger the
     // rows so an opening can develop without waiting for the first turn.
     this.rivals=Array.from({length:19},(_,i)=>({
-      style:styles[i%styles.length],id:i,color:colors[i%colors.length],...trafficBody(i,true),
+      style:styles[i%styles.length],id:i,color:gridColors[i],...trafficBody(i,true),
       tier:grid[i],profile:classes[grid[i]],ace:grid[i]<2,
       pace:world.def.metres/world.def.seconds*this.paceFactor*(.97+.36*((i*7)%19)/18),
       corner:.88+.23*((i*11+4)%19)/18,
@@ -484,7 +492,7 @@ export class RaceClock{
           bot.change=t;
         }
         bot.indicator=Math.sign(bot.swap-bot.laneFrom);
-        if(t===1){bot.lane=bot.swap;bot.swap=0;bot.line=bot.lane;bot.nextPass=now+.65;}
+        if(bot.change===1){bot.lane=bot.swap;bot.swap=0;bot.line=bot.lane;bot.nextPass=now+.65;}
       }else if(!outside&&Number.isFinite(bot.line)){
         const diff=bot.line-oldLane;
         const maxRate=Math.min(bot.speed*.21,3.6*bot.grip/style.swap);
@@ -599,7 +607,7 @@ export class RaceClock{
         return {...trackPose(route,this.along,escape),speed:state.speed*Math.max(.08,1-.79*damage),steer:0,force:1,impact:contact(1,state.speed+other.speed)};
       }
     }
-    let d=this.along,x=this.offset,v=state.speed,impact=false,hit=false;
+    let d=this.along,x=this.offset,v=state.speed,heading=state.heading,impact=false,hit=false;
     for(const bot of this.rivals){
       if(Number.isFinite(bot.finish))continue;
       const dx=x-bot.lane,dz=bot.progress-d;
@@ -612,8 +620,15 @@ export class RaceClock{
       const lateral=Math.abs(state.speed*Math.sin(yaw)*state.gear-bot.lateralSpeed);
       const longitudinal=Math.max(0,(state.speed*Math.cos(yaw)*state.gear-bot.speed)*Math.sign(previousGap));
       const leverage=Math.min(1,Math.abs(dx)/width);
-      const sideHit=Math.abs(previousGap)<length-.08 && Math.abs(this.previousOffset-bot.lane)>=width-.25;
-      const strength=sideHit?lateral:longitudinal;
+      // At a yaw angle the projected bonnet widens the box. A door-to-door
+      // scrape must not snap the driver a whole car length backwards.
+      const sideHit=Math.abs(previousGap)<length-.08 &&
+        (Math.abs(this.previousOffset-bot.lane)>=width-.25 || Math.abs(dx)/width>Math.abs(dz)/length);
+      // The separation nudge can be consumed on the very next frame.
+      // Treat sustained rubbing as one impact, not a new impulse each tick.
+      const side=Math.sign(this.previousOffset-bot.lane)||1;
+      const rubbing=sideHit&&bot.scrapeSide===side&&bot.scrapeUntil>this.time;
+      const strength=sideHit?(rubbing?0:lateral):longitudinal;
       if(strength>1.65&&!(bot.nextHit>this.time)){
         damageEngine(bot,this.time,strength,bot.damage);
         bot.nextHit=this.time+.36;
@@ -626,11 +641,13 @@ export class RaceClock{
       }
       hit=true;
       if(sideHit){
-        const side=Math.sign(this.previousOffset-bot.lane)||1;
+        bot.scrapeSide=side;bot.scrapeUntil=this.time+.35;
         x=bot.lane+side*(width+.05);
+        // Deflect only the inward component so the driver can steer away.
+        if(side*Math.sin(yaw)<0&&Math.cos(yaw)>0)heading=axis.heading+side*.016;
         bot.swap=0;bot.line=bot.lane;bot.planAt=this.time+.46;
-        impact=contact(side,lateral)||impact;
-        const drag=Math.min(.14,lateral*.018);
+        if(!rubbing)impact=contact(side,lateral)||impact;
+        const drag=Math.min(.14,strength*.018);
         v*=1-drag*damage;
         bot.speed*=1-drag*bot.damage;
       }else if(previousGap>=0){
@@ -652,7 +669,7 @@ export class RaceClock{
       const pose=trackPose(route,d,x);
       this.metres=Math.max(this.previousAlong,Math.min(this.metres,d));
       this.along=d;this.offset=x;
-      return {...pose,heading:state.heading,speed:v,steer:state.steer*.7,force:Math.abs(this.shake||0)/.13,impact};
+      return {...pose,heading,speed:v,steer:state.steer*.7,force:Math.abs(this.shake||0)/.13,impact};
     }
     return state;
   }

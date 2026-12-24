@@ -5,7 +5,7 @@ import { makeCarModel, disposeCarModel } from "../car-model.mjs";
 import { VEHICLES } from "../vehicles.mjs";
 
 test('standard race colours follow garage order and leave practice and custom finishes intact',()=>{
-  const expected=['1662ed','ff6817','19c958','963eff'];
+  const expected=['087aff','12f650','ff7905','a642ff'];
   VEHICLES.forEach(({id},i)=>{
     for(const [paint,racing] of [[undefined,true],[undefined,false],['#abcd12',true]]){
       const model=makeCarModel(id,paint,racing);

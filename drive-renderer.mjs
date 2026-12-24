@@ -1333,7 +1333,7 @@ export class DriveRenderer {
           }
           if(this.course?.race && (plates||part.material===template.userData.body)){
             mesh.geometry.setAttribute('klNumber',new THREE.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count),1));
-            racePaint(material,true,plates,.545,kind);
+            racePaint(material,true,plates,.545,kind,this.course.race.def?.id==='neon');
           }
           const glazing=part.material===template.userData.glass;
           if(glazing||part.material===template.userData.body)vehicleReflections(material,glazing);

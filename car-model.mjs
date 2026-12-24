@@ -1015,6 +1015,8 @@ export function makeCarModel(id = "prius", paint, racing=false) {
   group.userData.body = m.paint;
   const tailNumberHeight={prius:.63,alphard:.93,trail:.51,i30:.49}[id];
   if(racing){
+    m.paint.metalness=.22;
+    m.paint.clearcoat=.76;
     racePaint(m.paint,false,false,tailNumberHeight,id);
     group.add(raceAero(id,car.width,car.length));
   }

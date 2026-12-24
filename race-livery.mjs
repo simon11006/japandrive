@@ -155,10 +155,11 @@ const wrap=`
 `;
 
 // Zero is reserved for street traffic, even in a batch shared with racers.
-export function racePaint(material,grid=false,plate=false,tailHeight=.545,kind){
+export function racePaint(material,grid=false,plate=false,tailHeight=.545,kind,night=false){
   material.customProgramCacheKey=()=>(grid?'kl-grid':'kl-player')+(plate?'-plate':'');
   material.onBeforeCompile=shader=>{
     const style={coupe:0,hatch:1,wagon:2,pickup:3,sedan:4,van:5,kei:6,suv:7,truck:8,prius:4,alphard:2,i30:1,trail:3};
+    shader.uniforms.klFill={value:grid?(night?.39:.135):.32};
     shader.uniforms.klStyle={value:style[kind]??0};
     shader.uniforms.klDigits={value:numbers()};
     shader.uniforms.klTail={value:tailHeight};
@@ -168,8 +169,14 @@ export function racePaint(material,grid=false,plate=false,tailHeight=.545,kind){
         klBody=${plate?'vec3(uv,0.0)':'position'};
         klId=${grid?'klNumber':'20.0'};
       `);
-    shader.fragmentShader=design+'uniform float klStyle; uniform float klTail;\n'+
+    shader.fragmentShader=design+'uniform float klStyle; uniform float klTail; uniform float klFill;\n'+
       shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+(plate?panel:wrap));
+    // Soft track lighting for numbered race paint, including garage previews.
+    // Preserve the black graphics, reflections and the oncoming traffic.
+    if(!plate)shader.fragmentShader=shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\nif(klId>.5) totalEmissiveRadiance+=diffuseColor.rgb*klFill;'
+    );
   };
 }
 
