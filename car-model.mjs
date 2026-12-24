@@ -261,12 +261,12 @@ function makeMaterials(id, paint) {
       side: T.DoubleSide,
     }),
     sideGlass: new T.MeshPhysicalMaterial({
-      name: "tinted side glass", transparent:true, depthWrite:false, opacity:.46,
+      name: "tinted side glass", transparent:true, depthWrite:false, opacity:.51,
       color: "#16282e",
       metalness: 0.08,
-      roughness: 0.23,
-      clearcoat: 0.45,
-      clearcoatRoughness: 0.12,
+      roughness: 0.32,
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.29,
       envMapIntensity: 0.45,
       side: T.DoubleSide,
     }),
@@ -274,9 +274,10 @@ function makeMaterials(id, paint) {
       name: "rear privacy glass", transparent:true, depthWrite:false, opacity:.68,
       color: "#0c151d",
       metalness: 0.08,
-      roughness: 0.22,
-      clearcoat: 0.45,
-      envMapIntensity: 0.45,
+      roughness: 0.42,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.4,
+      envMapIntensity: 0.32,
       side: T.DoubleSide,
     }),
     black: new T.MeshStandardMaterial({ color: "#12161b", roughness: 0.8 }),
@@ -360,7 +361,7 @@ function makeWheel(p, m, id, faceSide) {
     m.rubber,
   );
   tyre.rotation.z = Math.PI / 2;
-  for (const x of [-0.07, -0.025, 0.025, 0.07]) {
+  for (const x of [-0.033, 0.033]) {
     if (Math.abs(x) > W * 0.4) continue;
     const o = mesh(
       g,
@@ -389,27 +390,58 @@ function makeWheel(p, m, id, faceSide) {
     );
     ring.rotation.y = Math.PI / 2;
     ring.position.x = face + s * 0.009;
-    const n = ({alphard:12,prius:7,i30:6,trail:8})[id],
-      spokes = new T.InstancedMesh(
-        roundBox(0.018, p.rim * 0.78, id === "alphard" ? 0.021 : id==="prius"?.065:.032, 0.006),
-        m.alloy||m.chrome,
-        n,
-      ),
-      dummy = new T.Object3D();
-    spokes.name = id === "alphard" ? "multi-spoke-alloy" : "aero-wheel-spokes";
-    spokes.castShadow = true;
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2 + (k % 2 ? ({i30:.37,prius:.26,trail:.18,alphard:.045})[id] : 0);
-      dummy.position.set(
-        face + s * 0.012,
-        Math.cos(a) * p.rim * 0.52,
-        Math.sin(a) * p.rim * 0.52,
-      );
-      dummy.rotation.set(a+(id==="prius"?.19:id==="i30"?.085:0), 0, 0);
-      dummy.updateMatrix();
-      spokes.setMatrixAt(k, dummy.matrix);
+    // Lay out each branch by its two endpoints on the rim. A swept spoke
+    // must reach the barrel even when the hub and tip angles differ.
+    const segments=[];
+    const repeat=(n,draw)=>{
+      for(let k=0;k<n;k++){
+        const a=k*2*Math.PI/n;
+        draw((from,to,start,end,width)=>{
+          const y0=from*Math.cos(a+start),z0=from*Math.sin(a+start);
+          const y1=to*Math.cos(a+end),z1=to*Math.sin(a+end);
+          segments.push([y0,z0,y1,z1,width]);
+        });
+      }
+    };
+    switch(id){
+      case 'prius':
+        repeat(5,arm=>{
+          arm(.15,.548,0,.076,.186);
+          for(const d of [-1,1])arm(.504,.963,.076,.134+d*.214,.095);
+        });
+        break;
+      case 'alphard':
+        repeat(9,arm=>{
+          for(const d of [-1,1])arm(.226,.957,d*.059,d*.147,.072);
+        });
+        break;
+      case 'i30':
+        repeat(6,arm=>{
+          arm(.18,.96,-.19,.128,.148);
+          arm(.487,.957,-.013,-.155,.057);
+        });
+        break;
+      case 'trail':
+        repeat(6,arm=>arm(.178,.924,0,0,.24));
+        break;
     }
+    const spokes=new T.InstancedMesh(roundBox(.016,p.rim,p.rim*.1,.004,2),m.alloy,segments.length);
+    const dummy=new T.Object3D();
+    spokes.name="forged-spokes-"+id;
+    spokes.castShadow=true;
+    segments.forEach(([a,b,c,d,width],i)=>{
+      dummy.position.set(face+s*.012,(a+c)*p.rim*.5,(b+d)*p.rim*.5);
+      dummy.rotation.x=Math.atan2(d-b,c-a);
+      dummy.scale.set(1,Math.hypot(c-a,d-b),width*10);
+      dummy.updateMatrix();
+      spokes.setMatrixAt(i,dummy.matrix);
+    });
     g.add(spokes);
+    if(id==='trail'){
+      const lock=mesh(g,'reinforced-rim',new T.TorusGeometry(p.rim*.861,.015,8,48),m.alloy);
+      lock.rotation.y=Math.PI/2;
+      lock.position.x=face+s*.015;
+    }
     const hub = mesh(
       g,
       "wheel-centre",
@@ -423,7 +455,7 @@ function makeWheel(p, m, id, faceSide) {
       const bolt = mesh(
         g,
         "wheel-bolt",
-        new T.SphereGeometry(0.009, 8, 6),
+        new T.SphereGeometry(0.009, 6, 4),
         m.chrome,
       );
       bolt.position.set(
@@ -432,14 +464,6 @@ function makeWheel(p, m, id, faceSide) {
         Math.sin(a) * p.rim * 0.17,
       );
     }
-    box(
-      g,
-      "brake-caliper",
-      [0.025, 0.11, 0.045],
-      [face - s * 0.03, 0.018, p.rim * 0.65],
-      m.darkChrome,
-      0.009,
-    );
   }
   return g;
 }
@@ -647,7 +671,7 @@ function addCabin(group, p, m, id, sideX) {
         group,
         `side-window-${side}-${i}`,
         poly,
-        i === 0 ? m.sideGlass : m.privacy,
+        i === 0 || (id==="trail" && i===1) ? m.sideGlass : m.privacy,
         (z, y) => point([z, y], 0.001),
         [side, 0, 0],
       );
@@ -685,7 +709,7 @@ function addCabin(group, p, m, id, sideX) {
     mappedPanel(
       group,
       "B-pillar",
-      [front.at(-1), front[2], rear[1], rear[0]],
+      [front.at(-1), front.at(-2), rear[1], rear[0]],
       m.piano,
       (z, y) => point([z, y], 0.005),
       [side, 0, 0],
@@ -693,7 +717,7 @@ function addCabin(group, p, m, id, sideX) {
     mappedPanel(
       group,
       "C-pillar",
-      [rear.at(-1), rear.at(-2), p.windows[2][1], p.windows[2][0]],
+      [...rear.slice(id==="prius"?3:2).reverse(), p.windows[2][1], p.windows[2][0]],
       m.piano,
       (z, y) => point([z, y], 0.005),
       [side, 0, 0],
@@ -991,13 +1015,14 @@ export function makeCarModel(id = "prius", paint, racing=false) {
   group.userData.body = m.paint;
   const tailNumberHeight={prius:.63,alphard:.93,trail:.51,i30:.49}[id];
   if(racing){
-    racePaint(m.paint,false,false,tailNumberHeight);
+    racePaint(m.paint,false,false,tailNumberHeight,id);
     group.add(raceAero(id,car.width,car.length));
   }
-  if(paint){
-    m.alloy=m.chrome.clone();
-    m.alloy.color.set(paint).lerp(new T.Color('#fafafa'),.23);
-  }
+  m.alloy=new T.MeshStandardMaterial({
+    color:racing?({prius:'#d6ebff',alphard:'#ebc688',i30:'#ffffff',trail:'#d4ad77'})[id]:'#becbd4',
+    roughness:.28,metalness:.49,envMapIntensity:1.05,
+  });
+  m.caliper=racing?new T.MeshStandardMaterial({color:'#e33420',roughness:.36}):m.brake;
   group.userData.mirrors = [];
   group.userData.wheels = [];
   const belt = (z) => sample(p.body, z, 2),
@@ -1030,6 +1055,8 @@ export function makeCarModel(id = "prius", paint, racing=false) {
     }
     return h;
   };
+  const crease=z=>id==='trail'?.65:id==='alphard'?.38+.034*z:
+    id==='i30'?.492+.202*z:.571+.105*z;
   const sideX = (z, y) => {
     const b = belt(z),
       h = halfWidth(z);
@@ -1051,7 +1078,9 @@ export function makeCarModel(id = "prius", paint, racing=false) {
     return (
       h -
       0.079 * (1 - t) ** 3 -
-      0.021 * (1 - fender) * Math.sin(t * Math.PI) ** 2
+      (1 - fender) * Math.sin(t * Math.PI) ** 2 * (
+        .024 + .032*Math.exp(-(((t-crease(z))/.113)**2))
+      )
     );
   };
   for (const side of [-1, 1]) {
@@ -1106,17 +1135,22 @@ export function makeCarModel(id = "prius", paint, racing=false) {
       for(const z of [.39,1.28,2.13])box(group,'kl-bed-latch',[.046,.17,.059],[side*.902,1.153,z],m.darkChrome);
       box(group,'kl-rack-post',[.055,.701,.054],[side*.733,1.452,.324],m.black);
     }
-    tube(
-      group,
-      "rocker-chrome",
-      [
-        [side * 0.84, 0.23, -0.96],
-        [side * 0.86, 0.23, 0.2],
-        [side * 0.84, 0.26, 0.99],
-      ],
-      id === "alphard" ? 0.012 : 0.006,
-      id === "alphard" ? m.chrome : m.piano,
-    );
+    const start=axles[0]+p.tyre+.055,end=axles[1]-p.tyre-.055;
+    const step=id==='trail',van=id==='alphard',sport=id==='i30';
+    // Swept sill follows the door skin, including the return at each arch.
+    const skirt=(u,v,offset=0)=>{
+      const z=lerp(start,end,u);
+      const rise=step?0:van?.012*u:sport?.118*u**5:.066*u**3;
+      const y=sill+.008+rise+(step?.079:van?.056:.042)*v;
+      return [side*(sideX(z,y)+.008+offset),y,z];
+    };
+    surface(group,'rocker-panel',32,3,(u,v)=>skirt(u,v),m.black,[side,0,0]);
+    tube(group,'rocker-edge',Array.from({length:33},(_,i)=>skirt(i/32,.94,.004)),
+      van?.009:.005,van||step?m.alloy:m.darkChrome);
+    if(step){
+      box(group,'cab-step',[.103,.058,end-start],[side*.882,.254,(end+start)/2],m.seam,.017);
+      box(group,'bed-rail',[.055,.057,1.951],[side*.883,.965,1.244],m.seam,.014);
+    }
     const doors = id==="trail"?[[-.97,.11]]:
       id === "alphard"
         ? [
@@ -1138,12 +1172,12 @@ export function makeCarModel(id = "prius", paint, racing=false) {
         ],
         pts = [];
       for (let j = 1; j < corners.length; j++)
-        for (let k = 0; k <= 8; k++) {
-          const z = lerp(corners[j - 1][0], corners[j][0], k / 8),
-            y = lerp(corners[j - 1][1], corners[j][1], k / 8);
-          pts.push([side * (sideX(z, y) + 0.001), y, z]);
+        for (let k = 0; k <= 24; k++) {
+          const z = lerp(corners[j - 1][0], corners[j][0], k / 24),
+            y = lerp(corners[j - 1][1], corners[j][1], k / 24);
+          pts.push([side * (sideX(z, y) + 0.003), y, z]);
         }
-      tube(group, "door-panel-gap", pts, 0.0016, m.seam);
+      tube(group, "door-panel-gap", pts, 0.0023, m.seam);
       const concealed=id==='prius'&&a>0;
       const z = id==='alphard'&&a>0?a+.155:concealed?1.345:b-.18,
         y = belt(z) + (concealed?.079:-.1),
@@ -1169,10 +1203,10 @@ export function makeCarModel(id = "prius", paint, racing=false) {
       tube(
         group,
         "sliding-door-track",
-        [
-          [side * 0.929, 1.2, 1.45],
-          [side * 0.923, 1.21, 2.15],
-        ],
+        Array.from({length:18},(_,i)=>{
+          const z=1.456+.674*i/17, y=belt(z)-.082;
+          return [side*(sideX(z,y)+.004),y,z];
+        }),
         0.008,
         m.piano,
       );
@@ -1300,6 +1334,9 @@ export function makeCarModel(id = "prius", paint, racing=false) {
       );
       group.add(w);
       group.userData.wheels.push(w);
+      // The rotor turns through a caliper rigidly attached to the upright.
+      box(group,"brake-caliper",[.014,.127,.061],
+        [side*(car.width/2-.019),p.tyre+.018,axle+p.rim*.65],m.caliper,.005);
     }
   for (const side of [-1, 1]) {
     const mirror = new T.Group(),

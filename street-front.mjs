@@ -25,6 +25,7 @@ export function fitStreetFront(parts){
         panel(ice,.024,[.285,.64,.647],[.51,.644,.672],[.785,.692,.716],[.93,.719,.727]);
         for(const q of [.525,.619,.713])bar(bright,.025,q,q+.066,.611+(q-.52)*.14,.023,.011);
         indicator(.79,.886,.646,.022,.036);
+        if(parts.racing)break;
         panel(black,.012,[0,.272,.536],[.402,.287,.514],[.569,.321,.411],[.59,.343,.366]);
         for(let i=0;i<3;i++)bar(charcoal,.02,0,.515-i*.055,.329+i*.053,.016,.026-i*.016);
         panel(black,.013,[.635,.313,.342],[.796,.335,.513],[.917,.385,.561],[.937,.43,.543]);
@@ -39,6 +40,7 @@ export function fitStreetFront(parts){
         indicator(.774,.86,.69,.041,.029);
         panel(black,.012,[0,.614,.68],[.254,.63,.685],[.399,.668,.689]);
         bar(silver,.02,0,.233,.658,.014,.007);
+        if(parts.racing)break;
         panel(black,.012,[0,.277,.538],[.28,.293,.532],[.466,.334,.49],[.52,.392,.429]);
         bar(slate,.02,0,.412,.341,.018,.046);
         fog(.736,.392);
@@ -57,6 +59,7 @@ export function fitStreetFront(parts){
         bar(reflector,.02,.513,.789,.69,.056,.006);
         bar(bright,.025,.541,.736,.688,.023,.003);
         indicator(.808,.895,.684,.036,.037);
+        if(parts.racing)break;
         bar(black,.012,0,.913,.352,.128,.025);
         bar(silver,.019,0,.902,.287,.026,.025);
         bar(bright,.023,.634,.852,.371,.033,.004);
@@ -76,6 +79,7 @@ export function fitStreetFront(parts){
         bar(ice,.025,.576,.88,.91,.028);
         bar(ice,.025,.86,.894,.775,.269);
         indicator(.591,.84,.632,.032);
+        if(parts.racing)break;
         panel(charcoal,.014,[0,.202,.54],[.501,.202,.54],[.61,.264,.565],[.974,.317,.565]);
         panel(silver,.02,[0,.213,.324],[.412,.213,.324],[.526,.285,.324]);
         bar(black,.02,.58,.92,.431,.146,.012);
@@ -92,6 +96,7 @@ export function fitStreetFront(parts){
         optic(.712,.686,.05);
         bar(bright,.026,.483,.904,.721,.02,.043);
         indicator(.801,.89,.664,.027,.049);
+        if(parts.racing)break;
         panel(black,.012,[0,.284,.396],[.471,.296,.404],[.563,.397,.415]);
         bar(slate,.018,0,.487,.331,.013,.015);
         panel(charcoal,.013,[.604,.32,.368],[.865,.328,.456],[.913,.398,.46]);
@@ -112,6 +117,7 @@ export function fitStreetFront(parts){
           bar(bright,.023,.66,.833,h,.048);
         }
         indicator(.616,.896,.692,.034,.005);
+        if(parts.racing)break;
         bar(black,.012,0,.911,.283,.097,.037);
         bar(silver,.019,0,.87,.243,.022,.032);
         break;
@@ -125,6 +131,7 @@ export function fitStreetFront(parts){
         for(const y of [.692,.744])bar(silver,.02,0,.308,y,.014);
         bar(black,.014,.566,.814,.497,.066);
         indicator(.59,.79,.497,.042);
+        if(parts.racing)break;
         bar(silver,.012,0,.952,.367,.073);
         bar(bright,.017,0,.951,.388,.016);
         bar(black,.012,0,.511,.268,.072);
@@ -142,6 +149,7 @@ export function fitStreetFront(parts){
         indicator(.63,.836,.784,.022,.037);
         panel(charcoal,.013,[.544,.484,.539],[.641,.421,.682],[.93,.44,.717]);
         bar(black,.018,.661,.881,.565,.209,.008);
+        if(parts.racing)break;
         optic(.77,.573,.077);
         panel(charcoal,.012,[0,.201,.383],[.46,.201,.383],[.612,.257,.413],[.956,.29,.413]);
         panel(silver,.019,[0,.234,.312],[.388,.234,.312],[.544,.337,.37]);

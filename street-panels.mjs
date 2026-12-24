@@ -28,7 +28,7 @@ const finish=new Map([
   [amber,gradient('#b36b22','#ffd486','#8c521e')]
 ]);
 
-export function panels({cap,trim,signals,top},end,side){
+export function panels({cap,trim,signals,top,racing},end,side){
   const point=(q,h,depth)=>cap(end,side*q,(h-.19)/(top-.19),depth);
   function surface(batch,color,depth,...stations){
     for(let i=1;i<stations.length;i++){
@@ -47,6 +47,7 @@ export function panels({cap,trim,signals,top},end,side){
   // Overlay a live flasher on exactly the same lens. The renderer mirrors
   // the lit instance for a left turn, so build that geometry just once.
   function indicator(a,b,y,h,slope=0){
+    if(racing)return bar(ice,.031,a,b,y,h,slope);
     bar(amber,.031,a,b,y,h,slope);
     if(side>0)surface(signals,null,.04,[a,y-h/2,y+h/2],[b,y+slope-h/2,y+slope+h/2]);
   }

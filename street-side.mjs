@@ -88,7 +88,7 @@ export function sideWindows({kind,layout,s,body,glass,trim,cabin,pane}){
 }
 
 // Every sill, shoulder moulding and handle follows the stamped metal.
-export function sideDoors({kind,layout,trim,s,axle,arch,edgeWidth,shoulder,length,front,tail,limit}){
+export function sideDoors({kind,layout,trim,s,axle,arch,edgeWidth,shoulder,length,front,tail,limit,racing}){
   const {posts,crease,sweep}=layout;
   const sill=axle-arch-.061;
   const skin=(z,y,d)=>[s*(edgeWidth(z,y)+d),y,z];
@@ -116,6 +116,7 @@ export function sideDoors({kind,layout,trim,s,axle,arch,edgeWidth,shoulder,lengt
   if(truck){
     seam(-sill,end,.018);
     handle(end-.159,.151);
+    if(racing)return;
     strip(-sill,-.28,()=>.431,.202,.021,rubber);
     strip(-sill+.043,-.407,()=>.386,.036,.036,satin);
     strip(-.176,sill,()=>.498,.237,.021,steel);
@@ -133,6 +134,7 @@ export function sideDoors({kind,layout,trim,s,axle,arch,edgeWidth,shoulder,lengt
       strip(end+.036,limit-.045,()=>van?.73:.79,.044,.008,black);
       strip(end+.036,limit-.045,()=>van?.741:.801,.012,.014,steel);
     }
+    if(racing)return;
     // The shoulder and lower character lines use different slopes. Keep
     // the lower accent between the wheel openings.
     const line=z=>.19+(shoulder(z)-.19)*(crease+sweep*z/length);
@@ -149,7 +151,7 @@ export function sideDoors({kind,layout,trim,s,axle,arch,edgeWidth,shoulder,lengt
 
 // Everything here is baked into the shared rotating axle mesh. The tyre
 // radius and the stationary brake calipers stay with the original chassis.
-export function streetWheel({kind,batch,turn,rim,W,s}){
+export function streetWheel({kind,batch,turn,rim,W,s,racing}){
   const tau=2*Math.PI;
   const radial=(angle,r,x)=>[s*(W+x),r*Math.cos(angle),r*Math.sin(angle)];
   function blade(a,b,from,to,base,tip,finish,depth=0){
@@ -181,6 +183,7 @@ export function streetWheel({kind,batch,turn,rim,W,s}){
     turn([[-.028,rim*.511],[-.028,rim*.476]],'#474c54');
     if(kind==='coupe'||kind==='wagon')pattern(16,a=>disc(a,rim*.651,.005,.005,-.026,rubber));
   });
+  if(racing)return raceWheel({kind,batch,turn,rim,pattern,blade,disc});
   switch(kind){
     case 'coupe':
       pattern(5,a=>{
@@ -237,4 +240,53 @@ export function streetWheel({kind,batch,turn,rim,W,s}){
   turn([[.018,hub*.52],[.02,0]],kind==='kei'?bright:rubber);
   batch.closeUp(()=>pattern(heavy?6:5,a=>disc(a,hub*.716,.005,.005,.019,heavy?bright:rubber)));
   batch.closeUp(()=>disc(.35,rim-.014,.004,.006,.006,black));
+}
+
+// All spokes, lock nuts and rim details rotate with the wheel. Keep the
+// main spoke silhouette in the distance mesh, drop only fasteners.
+function raceWheel({kind,batch,turn,rim,pattern,blade,disc}){
+  const gold='#edb65a', white='#f4f6fc',red='#ff442b';
+  switch(kind){
+    case 'coupe':
+      pattern(6,a=>{
+        blade(a,a,.14,.52,.401,.155,steel);
+        for(const d of [-1,1])blade(a,a+d*.194,.45,.968,.148,.079,bright);
+      });
+      break;
+    case 'hatch':
+      pattern(5,a=>blade(a,a+.12,.17,.96,.72,.269,white));
+      break;
+    case 'wagon':
+      pattern(8,a=>{for(const d of [-1,1])blade(a,a+d*.143,.161,.967,.167,.068,gold)});
+      break;
+    case 'pickup':
+      pattern(6,a=>blade(a,a,.174,.925,.326,.436,steel));
+      turn([[.004,rim*.976],[.004,rim*.817]],gold);
+      batch.closeUp(()=>pattern(18,a=>disc(a,rim*.898,.008,.008,.006,black)));
+      break;
+    case 'sedan':
+      pattern(10,a=>blade(a,a+.312,.159,.967,.218,.082,bright));
+      break;
+    case 'van':
+      pattern(12,a=>blade(a,a-.311,.197,.968,.315,.212,satin));
+      turn([[.009,rim*.59],[.009,rim*.317]],black);
+      break;
+    case 'kei':
+      pattern(4,a=>blade(a,a-.08,.168,.916,.504,.65,white));
+      turn([[.004,rim*.94],[.006,rim*.824]],white);
+      break;
+    case 'suv':
+      pattern(5,a=>{
+        blade(a,a+.236,.168,.961,.425,.145,steel);
+        blade(a,a-.223,.413,.961,.198,.118,bright,.004);
+      });
+      break;
+    case 'truck':
+      turn([[.003,rim*.953],[.002,rim*.28]],satin);
+      pattern(8,a=>disc(a,rim*.716,.028,.042,.006,black));
+      break;
+  }
+  turn([[.001,rim*.248],[.012,rim*.207],[.014,0]],black);
+  turn([[.015,rim*.154],[.019,rim*.122],[.02,0]],kind==='wagon'||kind==='pickup'?white:red);
+  batch.closeUp(()=>pattern(6,a=>disc(a,rim*.189,.004,.004,.015,bright)));
 }

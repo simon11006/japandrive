@@ -123,6 +123,14 @@ const wrap=`
     }
     if(x>.54 && p.y<1.12){
       float slash=p.y-.338-(.34+.045*shift)*max(0.,p.z+.12);
+      if(klStyle==1.)slash=p.y-.47-.51*abs(p.z-.29);
+      if(klStyle==2.)slash=p.y-.64-.133*p.z;
+      if(klStyle==3.)slash=p.y-.88+.45*max(0.,p.z+.025);
+      if(klStyle==4.)slash=p.y-.29-.52*max(0.,p.z-.245);
+      if(klStyle==5.)slash=p.y-.48-.34*smoothstep(.14,.9,p.z);
+      if(klStyle==6.)slash=p.y-.61+.26*abs(p.z-.34);
+      if(klStyle==7.)slash=p.y-.32-.58*max(0.,1.-abs(p.z-.79));
+      if(klStyle==8.)slash=p.y-.78+.17*p.z;
       float mask=smoothstep(.631,.65,x)*(1.-smoothstep(1.055,1.067,p.y));
       paint=mix(paint,ink,klBand(slash,.141)*mask);
       paint=mix(paint,accent,klBand(slash-.105,.035)*mask);
@@ -130,6 +138,10 @@ const wrap=`
       float cut=p.z-1.24*(p.y-.45);
       paint=mix(paint,accent,klBand(cut-.62,.044)*klBand(slash,.083)*mask);
       paint=mix(paint,paper,klBand(cut-.765,.026)*klBand(slash,.083)*mask);
+      if(klStyle==1. || klStyle==3. || klStyle==6. || klStyle==8.){
+        float checkers=mod(floor(cut*9.)+floor(p.y*9.),2.);
+        paint=mix(paint,paper,.9*checkers*mask*klBand(slash,.087));
+      }
       vec2 door=vec2(-sign(p.x)*(p.z+.326),p.y-.596);
       float edge=door.x-.22*door.y;
       if(abs(edge)<.36 && abs(door.y)<.197){
@@ -143,9 +155,11 @@ const wrap=`
 `;
 
 // Zero is reserved for street traffic, even in a batch shared with racers.
-export function racePaint(material,grid=false,plate=false,tailHeight=.545){
+export function racePaint(material,grid=false,plate=false,tailHeight=.545,kind){
   material.customProgramCacheKey=()=>(grid?'kl-grid':'kl-player')+(plate?'-plate':'');
   material.onBeforeCompile=shader=>{
+    const style={coupe:0,hatch:1,wagon:2,pickup:3,sedan:4,van:5,kei:6,suv:7,truck:8,prius:4,alphard:2,i30:1,trail:3};
+    shader.uniforms.klStyle={value:style[kind]??0};
     shader.uniforms.klDigits={value:numbers()};
     shader.uniforms.klTail={value:tailHeight};
     const vary='varying vec3 klBody; varying float klId;\n';
@@ -154,7 +168,7 @@ export function racePaint(material,grid=false,plate=false,tailHeight=.545){
         klBody=${plate?'vec3(uv,0.0)':'position'};
         klId=${grid?'klNumber':'20.0'};
       `);
-    shader.fragmentShader=design+'uniform float klTail;\n'+
+    shader.fragmentShader=design+'uniform float klStyle; uniform float klTail;\n'+
       shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+(plate?panel:wrap));
   };
 }
@@ -183,12 +197,16 @@ export function raceAero(kind,width,length,height,belt,roofEnd){
     geometry.dispose();
   };
   // Lower valance with vertical fins, a rain light and a narrow front lip.
-  block(span-.24,.091,.21,0,.217,rear-.073);
+  const finCount=({coupe:4,hatch:2,wagon:3,sedan:3,van:4,kei:2,suv:3,pickup:2,truck:2})[kind]??3;
+  const diffuser=span*(finCount===2?.67:finCount===3?.79:.89);
+  block(diffuser,.091,.21,0,.217,rear-.073);
   block(.175,.035,.016,0,.23,rear+.036,light);
   block(span,.035,.254,0,.198,-rear+.079,carbon,0,.122);
   for(const s of [-1,1]){
-    for(const distance of [.17,.35,.53])
-      block(.022,.117,.245,s*distance,.196,rear-.057,edge,-.09);
+    for(let i=1;i<=finCount;i++){
+      const distance=i*(diffuser/2-.03)/finCount;
+      block(.019,.084+.03*i/finCount,.218,s*distance,.196,rear-.067,edge,-.09);
+    }
     block(.15,.057,length*.39,s*(width/2-.072),.209,0);
   }
   if(kind!=='truck'){

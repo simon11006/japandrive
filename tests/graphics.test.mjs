@@ -173,31 +173,49 @@ test('street traffic has stock trim, mirrored flashers and independent near/far 
  assert.ok(parts.every(p=>!p.mesh.count&&!p.farMesh?.count));
 });
 
-test('street side glass is divided into matching left and right panes and the sill survives distance changes',()=>{
+test('street and race side glass is divided into matching left and right panes and the sill survives distance changes',()=>{
  const panes={coupe:2,hatch:2,wagon:3,pickup:2,sedan:3,van:3,kei:3,suv:3,truck:1};
  for(const [kind,[length,width,height,belt]] of Object.entries(fleet)){
-   const car=makeTrafficCar(kind);
-   const glass=car.children.find(c=>c.material===car.userData.glass);
-   const body=car.children.find(c=>c.material===car.userData.body);
-   for(const far of [false,true]){
-     for(const {geometry:g} of [glass,body]){
-       const n=g.userData.nearCount;
-       g.setDrawRange(far?n:0,far?g.index.count-n:n);
-     }
-     for(const s of [-1,1]){
-       const ray=new T.Raycaster(new T.Vector3(s*width,(height+belt-.06)/2,0),new T.Vector3(-s,0,0));
-       let count=0,previous=false;
-       for(let z=-length/2;z<length/2;z+=.018){
-         ray.ray.origin.z=z;
-         const hit=ray.intersectObject(glass)[0];
-         const side=!!hit&&Math.abs(hit.face.normal.x)>.65;
-         if(side&&!previous)count++;
-         previous=side;
+   for(const car of [makeTrafficCar(kind),makeRaceBody(kind)]){
+     const glass=car.children.find(c=>c.material===car.userData.glass);
+     const body=car.children.find(c=>c.material===car.userData.body);
+     for(const far of [false,true]){
+       for(const {geometry:g} of [glass,body]){
+         const n=g.userData.nearCount;
+         g.setDrawRange(far?n:0,far?g.index.count-n:n);
        }
-       assert.equal(count,panes[kind],kind+' side windows at '+(far?'distance':'close range'));
-       ray.ray.origin.set(s*width,.215,0);
-       assert.ok(ray.intersectObject(body).length,kind+' has no gap below the doors');
+       for(const s of [-1,1]){
+         const ray=new T.Raycaster(new T.Vector3(s*width,(height+belt-.06)/2,0),new T.Vector3(-s,0,0));
+         let count=0,previous=false;
+         for(let z=-length/2;z<length/2;z+=.018){
+           ray.ray.origin.z=z;
+           const hit=ray.intersectObject(glass)[0];
+           const side=!!hit&&Math.abs(hit.face.normal.x)>.65;
+           if(side&&!previous)count++;
+           previous=side;
+         }
+         assert.equal(count,panes[kind],kind+' side windows at '+(far?'distance':'close range'));
+         ray.ray.origin.set(s*width,.215,0);
+         assert.ok(ray.intersectObject(body).length,kind+' has no gap below the doors');
+       }
      }
+   }
+ }
+});
+
+test('race rear brake cores are visible outside both sides of the number panel',()=>{
+ for(const kind of Object.keys(fleet)){
+   const car=makeRaceBody(kind);
+   const lamps=car.children.find(c=>car.userData.lamps.includes(c.material));
+   const p=lamps.geometry.attributes.position;
+   for(const side of [-1,1]){
+     let visible=false;
+     for(let i=0;i<p.count && !visible;i++){
+       if(side*p.getX(i)<.4)continue;
+       const ray=new T.Raycaster(new T.Vector3(p.getX(i)-side*.001,p.getY(i)+.001,4),new T.Vector3(0,0,-1));
+       visible=ray.intersectObject(car,true)[0]?.object===lamps;
+     }
+     assert.ok(visible,kind+' brake lights on side '+side);
    }
  }
 });
@@ -325,6 +343,15 @@ test('race plates face outwards and keep the door number when grid order changes
 test('only racing variants get a complete aero kit and low-profile number panels',()=>{
  for(const id of ['prius','alphard','i30','trail']){
    const road=makeCarModel(id),race=makeCarModel(id,undefined,true);
+   for(const car of [road,race]){
+     const calipers=car.children.filter(c=>c.name==='brake-caliper');
+     assert.equal(calipers.length,4,'calipers remain fixed to the chassis');
+     for(const wheel of car.userData.wheels){
+       const spokes=wheel.getObjectByName('forged-spokes-'+id);
+       assert.ok(spokes?.isInstancedMesh && spokes.count>=6);
+       assert.ok(spokes.instanceMatrix.array.every(Number.isFinite));
+     }
+   }
    assert.equal(road.getObjectByName('race-aero'),undefined);
    const kit=race.getObjectByName('race-aero');
    kit.geometry.computeBoundingBox();

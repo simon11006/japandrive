@@ -1,3 +1,4 @@
+import {fitRaceTrim} from './race-trim.mjs';
 import {streetSide,sideDoors,sideWindows,streetWheel} from './street-side.mjs';
 import * as T from './vendor/three.module.js';
 import {fleet} from './traffic-fleet.mjs';
@@ -97,12 +98,12 @@ export function makeRaceBody(kind){
 // Shared shell for the track and the road. Road fittings replace the race
 // bumpers, lights, trim and wheel package without duplicating the skin.
 export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={}){
-  const road=!!streetTrim,layout=road?streetSide(kind):null;
+  const road=!!streetTrim,layout=streetSide(kind);
   const [length,width,height,belt,nose,roofEnd,tail]=fleet[kind];
   const [radius,track,rake,rise]=profiles[kind];
   const pickup=kind==='pickup',truck=kind==='truck',fastback=kind==='sedan'||kind==='coupe';
   const tall=kind==='van'||kind==='kei'||truck;
-  const body=new Panels(road),trim=new Panels(road),glass=new Panels(road),brakes=new Panels(road),signals=new Panels();
+  const body=new Panels(true),trim=new Panels(true),glass=new Panels(true),brakes=new Panels(true),signals=new Panels();
   const L=length/2,W=width/2,axle=track*L,arch=radius+.022;
   const shoulder=z=>belt+rise*(z/length+.5)
     -(tall?.06:.113)*Math.max(0,-z/L)**3+.022*Math.exp(-(((Math.abs(z)-axle)/.38)**2));
@@ -115,7 +116,7 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={})
   // cuts diagonally across the sill when the low-detail mesh is drawn.
   const sideSteps=new Map();
   for(const a of [-axle,axle]){
-    if(road)for(let i=0;i<16;i+=4)sideSteps.set(stations.length+1+i,4);
+    for(let i=0;i<16;i+=4)sideSteps.set(stations.length+1+i,4);
     stations.push(a-arch-.045);
     for(let i=0;i<=16;i++)stations.push(a-arch*Math.cos(pi*i/16));
     stations.push(a+arch+.045);
@@ -125,7 +126,7 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={})
   stations.sort((a,b)=>a-b);
   const edgeWidth=(z,y)=>{
     const t=unit((y-.19)/(shoulder(z)-.19));
-    const fold=road?.016*layout.fold(t,z/length)*unit((limit-Math.abs(z))/.36):0;
+    const fold=.016*layout.fold(t,z/length)*unit((limit-Math.abs(z))/.36);
     const haunch=Math.exp(-(((Math.abs(z)-axle)/.48)**2));
     return W+fold-.076*(1-t)**4-.087*t**9-.044*(1-haunch)*Math.sin(pi*t)**2
       -.054*(Math.abs(z)/L)**6+.015*haunch;
@@ -136,7 +137,7 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={})
     const z=d*limit;
     const y=mix(.19,shoulder(z),t)+.044*(1-q*q)*t**6;
     let reach=endDepth(t,q);
-    if(road&&d<0){
+    if(d<0){
       const [setback,ridge,projection]=streetNoses[kind];
       const fade=4*t*(1-t)*(1-q*q);
       const crest=Math.exp(-(((y-ridge)/.106)**2));
@@ -161,7 +162,7 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={})
       const floor=dz>arch+.00001?.19:radius+Math.sqrt(Math.max(0,arch*arch-dz*dz));
       const y=mix(floor,shoulder(z),1-(1-v)**1.58);
       return [s*edgeWidth(z,y),y,z];
-    },s>0,undefined,road?x=>sideSteps.get(x)??1:undefined);
+    },s>0,undefined,x=>sideSteps.get(x)??1);
     for(const a of [-axle,axle]){
       const lip=(u,v)=>{
         const angle=pi*u,r=arch+v*.035;
@@ -177,21 +178,7 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={})
       // Calipers stay with the chassis, between the brake disc and spokes.
       trim.closeUp(()=>trim.box(road?graphite:'#de4021',s*(W-.023),radius+.016,a-Math.sign(a)*radius*.465,.011,radius*.466,radius*.152));
     }
-    if(road){
-      sideDoors({kind,layout,trim,s,axle,arch,edgeWidth,shoulder,length,front,tail,limit});
-      continue;
-    }
-    // Fine shut lines and recessed handles, on the same skin as the doors.
-    const doors=truck?[-1.1]:kind==='coupe'?[.40]:pickup?[-.49,.31]:[.02,axle-arch-.095];
-    for(const z of doors){
-      trim.patch(1,9,(u,v)=>{
-        const d=z+.038+u*.009-.051*Math.sin(v*pi);
-        const y=mix(.274,shoulder(d)-.04,v);
-        return [s*(edgeWidth(d,y)+.004),y,d];
-      },s>0,graphite);
-      const y=shoulder(z)-.105;
-      trim.box(dark,s*(edgeWidth(z-.08,y)+.003),y,z-.08,.019,.029,.147);
-    }
+    sideDoors({kind,layout,trim,s,axle,arch,edgeWidth,shoulder,length,front,tail,limit,racing:!road});
   }
   // Rounded bumper returns, deck and bonnet share a common perimeter.
   const across=u=>Math.sin((u-.5)*pi);
@@ -204,7 +191,7 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={})
   }
   body.patch(24,14,(u,v)=>{
     const q=across(u),z=mix(-limit,limit,v);
-    const bed=road&&pickup?unit((z-length*tail)/.35)*.078*(1-q*q):0;
+    const bed=pickup?unit((z-length*tail)/.35)*.078*(1-q*q):0;
     return [q*edgeWidth(z,shoulder(z)),shoulder(z)+.044*(1-q*q)-bed,z];
   },true);
   trim.box(seal,0,.198,0,width-.33,.022,length-.38);
@@ -222,8 +209,7 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={})
   const pane=(s,u,v,offset=0)=>{
     const [a,b,w]=cabin(v);
     const z=mix(a,b,u);
-    const kick=fastback?.103:tall?.019:.066;
-    const lift=(road?layout.belt(u):kick*u**4*(1-u)*7)*(1-v)**3;
+    const lift=layout.belt(u)*(1-v)**3;
     return [s*(w+offset+.023*Math.sin(u*pi)),edgeY(z,v)+lift,z];
   };
   const glassTint=(u,v)=>{
@@ -231,29 +217,7 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={})
     return new T.Color().setRGB(.007+.076*sky,.011+.109*sky,.019+.145*sky);
   };
   for(const s of [-1,1]){
-    if(road){
-      sideWindows({kind,layout,s,body,glass,trim,cabin,pane});
-    }else{
-      glass.patch(8,8,(u,v)=>pane(s,u,v),s>0,glassTint);
-      for(const rear of [false,true]){
-        body.patch(2,8,(u,v)=>{
-          const [a,b]=cabin(v);
-          const band=(rear?(fastback?.125+.24*(1-v):.102+.085*(1-v)**3):.064)/(b-a);
-          return pane(s,rear?1-u*band:u*band,v,.005);
-        },rear?s<0:s>0);
-      }
-      if(!truck){
-        for(const split of ['wagon','van','suv'].includes(kind)?[.42,.735]:[.50]){
-          trim.patch(1,8,(u,v)=>{
-            const [a,b]=cabin(v);
-            return pane(s,split+((u-.5)*.079+.067*v)/(b-a),v,.008);
-          },s>0,seal);
-        }
-      }
-      for(const v of [0,.957])trim.patch(10,1,(u,t)=>pane(s,u,v+.043*t,.008),s>0,dark);
-      // Small triangular sail at the foot of the mirror.
-      trim.patch(2,2,(u,v)=>pane(s,.107*u*(1-v)+.009,.223*v,.009),s>0,dark);
-    }
+    sideWindows({kind,layout,s,body,glass,trim,cabin,pane});
     const mz=front*length+.28,my=shoulder(mz)+.088;
     trim.box(dark,s*(W-.013),my-.023,mz,.24,.044,.067);
     trim.solid(new T.SphereGeometry(1,10,6).scale(.133,.058,.084).translate(s*(W+.102),my+.024,mz),dark);
@@ -271,7 +235,7 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={})
       trim.patch(16,2,(u,v)=>screen(-1,1.89*(u-.5),.823+.13*v,.006),true,dark);
       trim.patch(16,1,(u,v)=>screen(-1,1.885*(u-.5),.815+.012*v,.008),true,metal);
     }
-    if(d>0&&!truck&&(!pickup||road)){
+    if(d>0&&!truck){
       trim.patch(8,1,(u,v)=>screen(d,(u-.5)*.66,.824+.093*v,.008),false,dark);
       brakes.patch(8,1,(u,v)=>screen(d,(u-.5)*.60,.845+.047*v,.012));
     }
@@ -284,92 +248,17 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={})
   },true);
   // A curved painted shoulder closes the base of the glazing.
   for(const s of [-1,1]){
-    body.patch(road?24:12,2,(u,v)=>{
+    body.patch(24,2,(u,v)=>{
       const [x,y,z]=pane(s,u,0);
-      return [mix(x,s*edgeWidth(z,shoulder(z)),v),mix(y+(road?.004:.018),shoulder(z)-.003,v),z];
-    },s<0,undefined,road?2:undefined);
+      return [mix(x,s*edgeWidth(z,shoulder(z)),v),mix(y+.004,shoulder(z)-.003,v),z];
+    },s<0,undefined,2);
   }
 
-  // Recessed light housings and thin luminous blades curve around the
-  // corners with the bumper. Keep the active LED strips in a separate draw.
-  function strip(target,color,d,s,start,end,y1,y2,thickness,offset,kick=0){
-    target.patch(12,2,(u,v)=>{
-      const bevel=thickness>.09?.026*Math.abs(v-.5)*2:0;
-      const q=s*mix(start+bevel,end-bevel,u);
-      const h=mix(y1,y2,u)+kick*Math.sin(pi*u)+thickness*(v-.5)*(1-.26*u);
-      const t=(h-.19)/(shoulder(d*limit)-.19);
-      return cap(d,q,t,offset);
-    },s!==d,color);
-  }
-  function raceBumper(s){
-    const y=shoulder(limit)-.143;
-    const upright=kind==='van'||kind==='kei'||pickup;
-    const inset=fastback?.354:upright?.69:kind==='wagon'?.255:.505;
-    const tip=upright?-.062:kind==='hatch'?-.026:.046;
-    const lensHeight=upright?.264:.143;
-    strip(trim,seal,1,s,inset,.974,y,y+tip,lensHeight,.013,.016);
-    strip(trim,'#490b1b',1,s,inset+.013,.958,y,y+tip,lensHeight-.034,.018,.016);
-    strip(brakes,null,1,s,inset+.032,.934,y+.028,y+tip+.027,.029,.024,.017);
-    if(fastback||kind==='wagon'){
-      strip(trim,dark,1,s,0,inset+.01,y+.026,y+.026,.054,.012);
-      strip(brakes,null,1,s,0,inset+.035,y+.026,y+.026,.016,.023);
-      strip(brakes,null,1,s,.585,.925,y-.023,y+tip-.017,.018,.024,.017);
-    }else if(upright){
-      for(const level of [-.014,-.058]){
-        strip(brakes,null,1,s,.726,.925,y+level,y+tip+level,.026,.024,.015);
-      }
-    }else{
-      for(const q of [.63,.719,.808])
-        strip(brakes,null,1,s,q,q+.052,y+tip*.55-.028,y+tip*.55-.005,.031,.027);
-    }
-    // Boot seam and lower bumper cooling ducts.
-    if(!truck&&!pickup){
-      const seam=upright?.625:.68;
-      strip(trim,graphite,1,s,0,seam,.374,.39,.009,.014,-.007);
-      trim.patch(1,8,(u,v)=>cap(1,s*(seam+.012*u+.025*v),mix(.20/(shoulder(limit)-.19),upright?.95:.587,v),.014),s<0,graphite);
-    }
-    strip(trim,dark,1,s,.737,.926,.371,.43,.086,.012);
-    strip(trim,graphite,1,s,.762,.915,.369,.419,.014,.015);
-    strip(trim,'#af1f2c',1,s,.618,.816,.329,.358,.022,.018);
-    // Bonnet creases taper towards the nose, following the deck profile.
-    if(!truck){
-      const bonnet=(q,z)=>[s*q*edgeWidth(z,shoulder(z)),shoulder(z)+.044*(1-q*q)+.006,z];
-      trim.patch(1,12,(u,v)=>bonnet(.625+.115*v+.011*u,mix(-limit,front*length,v)),s>0,graphite);
-      if(fastback||kind==='hatch'){
-        for(let j=0;j<3;j++){
-          trim.patch(4,1,(u,v)=>bonnet(.337+.199*u,-limit+.128+j*.064+.043*v+.053*u),s>0,dark);
-        }
-      }
-    }
-    const fy=shoulder(-limit)-.149;
-    const brow=fastback?.073:kind==='hatch'?.055:.016;
-    strip(trim,seal,-1,s,.337,.973,fy-.013,fy+brow,tall?.199:.131,.014,-.014);
-    strip(trim,'#e1f5ff',-1,s,.385,.955,fy+.019,fy+brow+.028,.027,.022,-.015);
-    strip(trim,'#96b4c7',-1,s,.62,.889,fy-.028,fy+brow-.041,.017,.021);
-    if(tall||pickup)for(const q of [.446,.552,.658]){
-      strip(trim,metal,-1,s,q,q+.061,fy-.028,fy-.022,.038,.022);
-    }
-    strip(trim,dark,-1,s,0,.34,fy-.022,fy-.013,.04,.013);
-    strip(trim,graphite,-1,s,0,.34,fy-.018,fy-.009,.009,.016);
-    strip(trim,dark,-1,s,.58,.904,.374,.412,.126,.015);
-    for(let i=0;i<2;i++)strip(trim,graphite,-1,s,.626,.852,.345+i*.046,.387+i*.046,.016,.02);
-    strip(trim,seal,-1,s,0,.547,.419,.387,.195,.009);
-    for(let i=0;i<3;i++)strip(trim,graphite,-1,s,0,.514,.349+i*.046,.329+i*.046,.011,.016);
-    // Dark exhaust bores inside spun metal collars.
-    if(fastback||kind==='hatch'){
-      for(const [r,z,finish] of [[.052,L-.067,metal],[.043,L-.061,seal]])
-        trim.solid(new T.CylinderGeometry(r,r,.146,14).rotateX(pi/2).translate(s*.56,.269,z),finish);
-    }
-  }
-  if(!road&&!truck&&!pickup){
-    const y=shoulder(limit)-.049;
-    trim.box(dark,0,y,L-.016,.147,.022,.042);
-  }
-  if(road){
-    streetTrim({kind,trim,brakes,signals,screen,pane,cap,edgeWidth,
-      W,L,limit,shoulder,fastback,tall,pickup,truck,height,length,axle,arch});
-  }else{
-    for(const side of [-1,1])raceBumper(side);
+  const fittings={kind,trim,brakes,signals,screen,pane,cap,edgeWidth,
+    W,L,limit,shoulder,fastback,tall,pickup,truck,height,length,axle,arch,front};
+  if(road)streetTrim(fittings);
+  else{
+    fitRaceTrim(fittings);
     trim.box(dark,0,.48,-L-.016,.35,.154,.05);
     trim.box('#dddedb',0,.48,-L-.045,.33,.134,.018);
     trim.box(dark,0,.545,L+.009,.4,.187,.027);
@@ -378,53 +267,33 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={})
       trim.box(graphite,(j-1.5)*.055,d<0?.48:.545,d*(L+(d<0?.057:.032)),.026,.055,.003);
   }
   if(pickup){
-    const start=length*tail+.08,span=(road?limit:L-.12)-start,mid=start+span/2;
-    trim.box(dark,0,1.161,mid,width-(road?.32:.22),.05,span);
+    const start=length*tail+.08,span=limit-start,mid=start+span/2;
+    trim.box(dark,0,1.161,mid,width-.32,.05,span);
     for(let j=-4;j<=4;j++)trim.box(graphite,j*.143,1.19,mid,.057,.018,span);
-    if(road){
-      // Carry the painted corner radii up to the bed rail. Keep the liner
-      // inside that perimeter so it never protrudes through the tailgate.
-      const rail=W-.116;
-      for(const s of [-1,1]){
-        body.patch(12,3,(u,v)=>{
-          const z=mix(start,limit,u);
-          return [s*mix(edgeWidth(z,shoulder(z)),rail,v),mix(shoulder(z)-.003,1.285,v),z];
-        },s>0);
-        trim.box(dark,s*(rail-.056),1.205,mid,.08,.17,span);
-        trim.box(graphite,s*(rail-.042),1.29,mid,.113,.026,span);
-      }
-      body.patch(24,4,(u,v)=>{
-        const q=across(u),[x,y,z]=cap(1,q,1);
-        return [mix(x,q*rail,v),mix(y,1.285,v),z];
-      });
-      trim.patch(24,1,(u,v)=>{
-        const q=across(u);
-        return [q*(rail+.009),1.288,mix(limit,endDepth(1,q)+.005,v)];
-      },true,graphite);
-      trim.patch(24,1,(u,v)=>{
-        const q=across(u);
-        return [q*(rail+.009),1.263+.029*v,endDepth(1,q)+.006];
-      },false,dark);
-      trim.box(dark,0,1.22,limit,rail*2-.12,.135,.025);
-    }else{
-      for(const s of [-1,1]){
-        trim.box(dark,s*(W-.107),1.174,mid,.127,.246,span);
-        trim.box(graphite,s*(W-.104),1.294,mid,.146,.024,span);
-      }
-      trim.box(dark,0,1.196,L-.124,width-.213,.204,.081);
-      trim.box(graphite,0,1.266,L-.04,.257,.036,.026);
-      // Painted tailgate and the outside of the bed wrap around the liner.
-      for(const s of [-1,1]){
-        body.patch(8,4,(u,v)=>{
-          const z=mix(start,L-.108,u);
-          return [s*(W-.016-.018*v-.039*u**8),mix(shoulder(z)-.09,1.278,v),z];
-        },s>0);
-      }
-      body.patch(16,3,(u,v)=>{
-        const q=2*u-1;
-        return [q*(W-.073),1.136+.142*v,L-.037-.071*q**6];
-      });
+    // Carry the painted corner radii up to the bed rail. Keep the liner
+    // inside that perimeter so it never protrudes through the tailgate.
+    const rail=W-.116;
+    for(const s of [-1,1]){
+      body.patch(12,3,(u,v)=>{
+        const z=mix(start,limit,u);
+        return [s*mix(edgeWidth(z,shoulder(z)),rail,v),mix(shoulder(z)-.003,1.285,v),z];
+      },s>0);
+      trim.box(dark,s*(rail-.056),1.205,mid,.08,.17,span);
+      trim.box(graphite,s*(rail-.042),1.29,mid,.113,.026,span);
     }
+    body.patch(24,4,(u,v)=>{
+      const q=across(u),[x,y,z]=cap(1,q,1);
+      return [mix(x,q*rail,v),mix(y,1.285,v),z];
+    });
+    trim.patch(24,1,(u,v)=>{
+      const q=across(u);
+      return [q*(rail+.009),1.288,mix(limit,endDepth(1,q)+.005,v)];
+    },true,graphite);
+    trim.patch(24,1,(u,v)=>{
+      const q=across(u);
+      return [q*(rail+.009),1.263+.029*v,endDepth(1,q)+.006];
+    },false,dark);
+    trim.box(dark,0,1.22,limit,rail*2-.12,.135,.025);
   }
   if(truck){
     // Low, radiused cargo fairing, recessed rear doors and protective strips.
@@ -478,7 +347,7 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={})
     group.userData.indicator=indicator;
     group.add(signals.mesh(indicator));
   }
-  const wheel=makeAxle(radius,W,fastback?6:5,detail,road?kind:null,layout);
+  const wheel=makeAxle(radius,W,detail,kind,layout,!road);
   for(const s of [-1,1]){
     const wheels=s<0?wheel:new T.Mesh(wheel.geometry,wheel.material);
     wheels.name=s<0?'front-axle':'rear-axle';
@@ -491,34 +360,20 @@ export function makeVehicleBody(kind,{color='#ffffff',streetTrim,streetRear}={})
 
 // Revolve a tyre cross-section around the axle. Both wheels spin with the
 // same transform, including the machined rim, offset spokes and centre lock.
-function makeAxle(radius,W,pairs,material,streetKind,layout){
-  const batch=new Panels(!!streetKind),rim=radius*(layout?.rim??.716);
+function makeAxle(radius,W,material,kind,layout,racing){
+  const batch=new Panels(true),rim=radius*(racing?.41+.52*layout.rim:layout.rim);
   for(const s of [-1,1]){
     function turn(profile,color){
-      batch.patch(streetKind?32:24,profile.length-1,(u,v)=>{
+      batch.patch(32,profile.length-1,(u,v)=>{
         const [x,r]=profile[Math.round(v*(profile.length-1))];
         return [s*(W+x),Math.cos(u*2*pi)*r,Math.sin(u*2*pi)*r];
-      },s<0,color,streetKind?2:undefined,streetKind&&profile.length<=5?profile.length-1:undefined);
+      },s<0,color,2,profile.length<=5?profile.length-1:undefined);
     }
     turn([[-.216,0],[-.216,.92*radius],[-.19,radius],[-.037,radius],
       [-.013,.966*radius],[.001,.87*radius],[-.003,rim]],'#14161b');
     turn([[-.003,rim],[.003,rim], [.003,rim-.013],[-.028,rim-.021]],metal);
-    if(streetKind){
-      turn([[-.028,rim-.021],[-.034,rim*.81],[-.035,0]],'#30363d');
-      streetWheel({kind:streetKind,batch,turn,rim,W,s});
-      continue;
-    }
-    turn([[-.028,rim-.021],[-.034,rim*.81]],dark);
-    turn([[-.034,rim*.81],[-.035,rim*.41],[-.035,0]],'#4f5660');
-    for(let j=0;j<pairs;j++)for(const branch of [-1,1]){
-      const angle=j*2*pi/pairs+.095*branch;
-      const spoke=new T.BoxGeometry(.017,.018,rim-.014);
-      spoke.translate(0,0,rim*.49).rotateX(angle).translate(s*(W-.009),0,0);
-      batch.solid(spoke,branch<0?'#748599':'#c4cdd6');
-    }
-    turn([[-.025,.052],[.009,.052],[.014,.035],[.014,0]],dark);
-    turn([[.015,.023],[.015,0]],'#f6b04b');
-    batch.box('#f7d88c',s*W,rim+.023,0,.006,.018,.038);
+    turn([[-.028,rim-.021],[-.034,rim*.81],[-.035,0]],'#30363d');
+    streetWheel({kind,batch,turn,rim,W,s,racing});
   }
   return batch.mesh(material);
 }
