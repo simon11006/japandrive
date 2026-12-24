@@ -1,4 +1,4 @@
-import {tuning} from './vehicles.mjs';
+import {tuning,gridPaint} from './vehicles.mjs';
 import {trafficBody} from './traffic-fleet.mjs';
 import {distance,headingBetween,rectanglesOverlap} from './simulation.mjs';
 import {routeProgress} from './map-data.mjs';
@@ -12,10 +12,10 @@ const styles=[
  {name:'hunter',gap:-.5,trigger:.5,pace:1,corner:1,swap:1.26}
 ];
 export const finishes={
-  prius:[['STOCK',''],['ION BLUE','#416aff'],['RUBY','#d72a4b'],['GLACIER','#d5faff']],
-  alphard:[['STOCK',''],['PEARL','#fff6db'],['FOREST','#148069'],['ONYX','#34343d']],
-  i30:[['STOCK',''],['CHERRY','#e72442'],['PLASMA','#ce32ab'],['CITRUS','#ccff34']],
-  trail:[['STOCK',''],['MOSS','#71934b'],['COPPER','#cc6327'],['GOLD','#ffce47']]
+  prius:[gridPaint.prius,['ION BLUE','#416aff'],['RUBY','#d72a4b'],['GLACIER','#d5faff']],
+  alphard:[gridPaint.alphard,['PEARL','#fff6db'],['FOREST','#148069'],['ONYX','#34343d']],
+  i30:[gridPaint.i30,['CHERRY','#e72442'],['PLASMA','#ce32ab'],['CITRUS','#ccff34']],
+  trail:[gridPaint.trail,['MOSS','#71934b'],['COPPER','#cc6327'],['GOLD','#ffce47']]
 };
 const legendCaps=[154,160,166,168,170];
 export const legendSpeed=(stars,model='wagon')=>legendCaps[stars-1]-(model==='van'?3:0);

@@ -1,5 +1,5 @@
 import * as T from "./vendor/three.module.js";
-import { VEHICLES } from "./vehicles.mjs";
+import { VEHICLES, gridPaint } from "./vehicles.mjs";
 
 // KL concept bodies. Legacy IDs keep saved vehicle settings compatible.
 const PROFILES = {
@@ -1005,7 +1005,7 @@ export function makeCarModel(id = "prius", paint, racing=false) {
   const car = VEHICLES.find((v) => v.id === id) || VEHICLES[0];
   id = car.id;
   const p = PROFILES[id],
-    m = makeMaterials(id, paint || p.paint),
+    m = makeMaterials(id, paint || (racing ? gridPaint[id][1] : p.paint)),
     group = new T.Group(),
     half = car.length / 2,
     // Approximate front overhang from manufacturer profile images, in metres.

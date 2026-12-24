@@ -4,7 +4,7 @@ import {finishes,legendSpeed,tracks,makeRace,trackPose,sprintPreviewPose,RaceClo
 import {integrateVehicle,VEHICLES,tuning} from '../vehicles.mjs';
 import {nearestOnSegment} from '../simulation.mjs';
 test('each paint unlock is different across the four vehicles',()=>{
- for(const tier of [1,2,3])assert.equal(new Set(VEHICLES.map(car=>finishes[car.id][tier][1])).size,4);
+ for(const tier of [0,1,2,3])assert.equal(new Set(VEHICLES.map(car=>finishes[car.id][tier][1])).size,4);
 });
 test('legend speed follows chassis and star limits on an open straight',()=>{
  for(const model of ['van','wagon'])for(let stars=1;stars<=5;stars++){

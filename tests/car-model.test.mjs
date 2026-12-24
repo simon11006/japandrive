@@ -4,6 +4,19 @@ import * as T from "../vendor/three.module.js";
 import { makeCarModel, disposeCarModel } from "../car-model.mjs";
 import { VEHICLES } from "../vehicles.mjs";
 
+test('standard race colours follow garage order and leave practice and custom finishes intact',()=>{
+  const expected=['1662ed','ff6817','19c958','963eff'];
+  VEHICLES.forEach(({id},i)=>{
+    for(const [paint,racing] of [[undefined,true],[undefined,false],['#abcd12',true]]){
+      const model=makeCarModel(id,paint,racing);
+      const color=model.userData.body.color.getHexString();
+      if(racing)assert.equal(color,paint?'abcd12':expected[i]);
+      else assert.notEqual(color,expected[i]);
+      disposeCarModel(model);
+    }
+  });
+});
+
 test("switching a car releases shared geometry, materials and instance buffers once", () => {
   const model = makeCarModel("alphard"),
     releases = new Map();

@@ -56,6 +56,14 @@ export const VEHICLES = [
   },
 ];
 
+// Standard race liveries, in garage order. Practice uses the body profile.
+export const gridPaint={
+  prius:['APEX BLUE','#1662ed'],
+  alphard:['SOLAR ORANGE','#ff6817'],
+  i30:['VECTOR GREEN','#19c958'],
+  trail:['PULSE PURPLE','#963eff']
+};
+
 // Race-only tuning. Damage scales collision speed loss, not practice handling.
 export const tuning={
   prius:  {kmh:166,grip:9.4,damage:1.12,role:['직선 특화','Straight-line speed']},

@@ -927,7 +927,7 @@ function finishRace(){
   const prize=rewards(points,race);
   const unlocked=prize.tier>paintTier();
   points=prize.total;
-  if(unlocked)paints[car.id]=prize.tier;
+  // Unlock new options without replacing the paint the driver chose.
   const persisted=measuring||saveCareer();
   const record=!race.best||race.elapsed<race.best.time;
   let stored=false;
