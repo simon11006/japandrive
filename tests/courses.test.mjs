@@ -90,6 +90,33 @@ test('E58 has two town districts, both tolls, 220m parallel merge and 60m taper'
  assert.equal(b.route.legs[0].steps.filter(s=>s.maneuver.type==='turn').length,4);
 });
 
+test('E58 town stays level across both lanes on steep terrain and rejoins the original surface',async()=>{
+ const b=await read('../data/courses/e58-express.json'),p=projection(b.origin),roads=courseRoadStore(b,p).roads;
+ const raw=({x,y})=>20+13*Math.sin(x/27)+8*Math.cos(y/37);
+ const gates=b.tolls.map(g=>p.toLocal(g.geo)),goal=courseParking(b.parking,p);
+ const graded=groundSurface(courseElevation(raw,roads,gates,goal));
+ const original=groundSurface(courseElevation(raw,roads.map(r=>({...r,id:'other'})),gates,goal));
+ for(const {id,points} of roads){
+   if(!id.startsWith('town-'))continue;
+   for(let i=1;i<points.length;i++){
+     const a=points[i-1],z=points[i],len=distance(a,z);
+     const heading=Math.atan2(z.x-a.x,a.y-z.y);
+     for(let d=0;d<=len;d+=2)for(const offset of [-3,0,3]){
+       const q={x:a.x+(z.x-a.x)*d/len+offset*Math.cos(heading),
+                y:a.y+(z.y-a.y)*d/len+offset*Math.sin(heading)};
+       if(id.startsWith('town-1-')){
+         assert.equal(graded.height(q),original.height(q));
+       }else{
+         const pose=surfacePose(graded.height,q,heading);
+         assert.ok(Math.abs(pose.roll)<.01&&Math.abs(pose.pitch)<.04,id+' at '+d);
+       }
+     }
+   }
+ }
+ const booth=surfacePose(graded.height,gates[0],b.tolls[0].heading);
+ assert.ok(Math.abs(booth.pitch)<.001&&Math.abs(booth.roll)<.001);
+});
+
 import {planSigns} from '../road-signs.mjs';
 import {TrafficSimulation} from '../simulation.mjs';
 test('each course has speed and local-language route signs independent of menu locale',async()=>{
