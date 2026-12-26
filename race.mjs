@@ -46,14 +46,21 @@ const stages=[
  {id:'blue',name:['블루 코스트','Blue Coast'],label:['해상 교량 · 연속 S자','Sea bridge · Sweeping bends'],accent:'#4de3fa',metres:3100,seconds:180,line:[[0,0],[100,0],[280,-52],[350,-52],[630,58],[910,-45],[1080,0],[1410,0],[1570,55],[1630,55],[1890,-58],[1950,-58],[2200,48],[2320,48],[2580,-49],[2730,-49],[2900,0],[3100,0]],width:17.6},
  {id:'pine',name:['파인 리지','Pine Ridge'],label:['산악 능선 · 연속 급커브','Ridge climb · Switchbacks'],accent:'#d5fc77',metres:2700,seconds:210,line:[[0,0],[90,0],[230,58],[470,-62],[510,-62],[760,65],[940,-25],[1020,-25],[1190,58],[1390,-50],[1450,-50],[1680,63],[1710,63],[1960,-64],[2000,-64],[2240,59],[2420,-33],[2540,0],[2700,0]],width:17.6}
 ];
-// Connect the timed sprint to a reversed sequence of bends, without a warp.
+// Headings in degrees at measured distances from the end of the opening sector.
+// Leave acceleration zones between technical bends, especially on the ridge.
+const extensions={
+  neon:[[160,48],[280,48],[500,-52],[700,30],[840,0],[1090,0],[1240,-46],[1470,58],[1560,58],[1780,-42],[1930,0],[2090,0],[2240,55],[2480,-50],[2660,28],[2770,0],[2950,0],[3120,-56],[3350,48],[3490,48],[3700,-40],[3860,22],[3980,0],[4200,0]],
+  blue:[[200,-55],[350,-55],[640,55],[840,-16],[990,0],[1280,0],[1450,48],[1730,-57],[1860,-57],[2110,35],[2310,0],[2480,0],[2710,-60],[2960,50],[3090,50],[3380,-60],[3530,-60],[3790,43],[3980,0],[4300,0]],
+  pine:[[160,61],[390,-60],[490,-60],[710,52],[890,-25],[990,0],[1210,0],[1390,-57],[1620,58],[1850,-52],[1950,-52],[2180,57],[2320,0],[2550,0],[2690,59],[2920,-61],[3040,-61],[3270,49],[3440,0],[3690,0],[3880,-45],[4130,57],[4250,57],[4480,-50],[4650,0],[4900,0]]
+};
 export const tracks=stages.map(stage=>{
-  const split=stage.metres;
-  const second=stage.line.slice(0,-1).reverse().map(([s,h])=>[2*split-s,-h]);
+  const middle=extensions[stage.id].map(([s,h])=>[stage.metres+s,h]);
+  const metres=middle.at(-1)[0]+stage.metres;
+  const second=stage.line.slice(0,-1).reverse().map(([s,h])=>[metres-s,-h]);
   // A tighter series of switchbacks on the return leg.
   const k=second.findIndex((p,i)=>i>0&&p[1]*second[i-1][1]<0&&p[0]-second[i-1][0]>=190);
-  if(k>0)for(const p of [second[k-1],second[k]])p[1]=Math.sign(p[1])*78;
-  return {...stage,split,metres:split*2,seconds:300,line:[...stage.line,...second]};
+  if(k>0&&stage.id!=='pine')for(const p of [second[k-1],second[k]])p[1]=Math.sign(p[1])*78;
+  return {...stage,split:metres/2,metres,seconds:300,line:[...stage.line,...middle,...second]};
 });
 export function clock(seconds){
   if(!Number.isFinite(seconds))return '—';
@@ -147,7 +154,9 @@ export function makeRace(def,trafficSeed=1){
   });
   const pads=({neon:[75,865,1610,2480,3020],blue:[60,960,1210,1980,2930],pine:[50,890,1440,1980,2570]})[def.id]
     .map((s,i)=>({s,lane:i%2?-2.2:2.2}));
-  pads.push(...pads.slice().reverse().map(p=>({s:def.metres-p.s,lane:-p.lane})));
+  const returning=pads.slice().reverse().map(p=>({s:def.metres-p.s,lane:-p.lane}));
+  const extra={neon:[3340,4080,5200,6010,7030],blue:[3290,4080,5260,6190,7040],pine:[2870,3680,4520,5050,6180,6960,7450]}[def.id];
+  pads.push(...extra.map((s,i)=>({s,lane:i%2?2.2:-2.2})),...returning);
   const centre=route.map((_,i)=>trackPose(route,i*10,def.width/4));
   const roads=[{id:'circuit',points:[{x:def.width/4,y:80},...centre,...Array.from({length:18},(_,i)=>trackPose(route,def.metres+(i+1)*10,def.width/4))],
     tags:{highway:'motorway',oneway:'no',lanes:'4',width:def.width,overtaking:'no'}}];
@@ -274,6 +283,9 @@ export class RaceClock{
     }));
     for(const bot of this.rivals){
       [bot.grip,bot.damage]=chassis[bot.model];
+      // Longer technical sectors otherwise split the midfield from the
+      // front pack early. Preserve each class's top speed and boost cap.
+      if(bot.tier>=2){bot.corner*=1.08;bot.pace*=1.08}
       bot.topKmh=bot.tier===0?legendSpeed(stars,bot.model):bot.tier===1?Math.min(bot.profile.top,legendSpeed(stars)-5):bot.profile.top;
     }
     this.charge=100;this.rechargeAt=0;this.bursts=0;this.impacts=0;this.topSpeed=0;
@@ -290,6 +302,17 @@ export class RaceClock{
     if(this.time>=this.rechargeAt)this.charge=Math.min(100,this.charge+amount);
   }
   get rolling(){return this.rollStart!=null&&this.time<this.rollStart+1.55}
+  // Leave a passing lane open instead of parking a rolled car between lanes.
+  // Prefer the near edge, unless a rival already occupies its landing zone.
+  landingLane(car){
+    const edge=this.world.def.width/4-car.width/2-.34;
+    const left=-edge+Math.max(0,-shoulder(this.world,this.metres));
+    const options=this.offset<0?[left,edge,0]:[edge,left,0];
+    const free=lane=>this.rivals.every(b=>Number.isFinite(b.finish)||
+      Math.abs(b.progress-this.metres)>(b.length+car.length)/2+.8||
+      Math.abs(lane-b.lane)>(b.width+car.width)/2+.38);
+    return options.find(free)??options[0];
+  }
   get flip(){
     if(!this.rolling)return null;
     const t=(this.time-this.rollStart)/1.55;
@@ -381,8 +404,16 @@ export class RaceClock{
       const skill=this.skill,profile=bot.profile;
       const curve=this.world.bends.find(b=>b.end>bot.progress&&b.start<bot.progress+95);
       const final=bot.progress>=def.metres*.8;
-      const ahead=this.rivals.some(b=>b!==bot&&!Number.isFinite(b.finish)&&
-        b.progress-bot.progress>9&&b.progress-bot.progress<90);
+      let gapAhead=Infinity;
+      for(const b of this.rivals){
+        const d=b.progress-bot.progress;
+        if(d>0&&!Number.isFinite(b.finish))gapAhead=Math.min(gapAhead,d);
+      }
+      const ahead=gapAhead>9&&gapAhead<90;
+      // On the ridge, chase the next car out of a hairpin. Vary attack
+      // windows by driver and keep the normal tyre and engine limits.
+      const ridge=def.id==='pine'?Math.max(0,Math.min(1,(bot.progress-def.split*.7)/1200)):0;
+      const catchUp=ridge*Math.min(1,gapAhead/45)*(Number.isFinite(gapAhead)?1:0);
       const chase=bot.progress>def.metres*.35&&(ahead||(gap<0&&gap>-90));
       // Keep pursuing even when the player is beyond visual range. No position warps.
       const pursuit=bot.ace&&gap<0&&speed>9;
@@ -390,7 +421,7 @@ export class RaceClock{
       const clearRun=!curve||curve.start-bot.progress>70;
       const top=bot.topKmh/3.6;
       const cruise=bot.pace*profile.pace*style.pace*(1+(.175-.06*skill)*attack)*(1+adjust)*duel*
-        (chase?1.065:1)*(final?1.085:1);
+        (chase?1.065:1)*(final?1.085:1)*(1+.12*catchUp);
       const mistake=bot.tier>=3&&Math.sin(now*.29+bot.phase)>(bot.tier===4?.94:.986);
       if(pursuit)bot.pressUntil=now+4;
       const intensity=Math.min(1,Math.max(0,((bot.pressUntil||0)-now)/2.5));
@@ -403,7 +434,8 @@ export class RaceClock{
       // sustained steering envelope instead of lifting whenever a bend is visible.
       const gripFloor=hardChase?(bot.tier===0?1.32:1.20)+.34*skill:0;
       const cornerSpeed=curve?curve.limit*bot.grip*Math.max(gripFloor,(chase?1.032:1)*(this.cornerFactor+intensity*(1-skill)*.11)*profile.turn*
-        style.corner*bot.corner*(1+.085*attack)*(mistake?.81:1)*(final?1.04:1)*(hardChase?1.11:1)):Infinity;
+        style.corner*bot.corner*(1+.085*attack)*(mistake?.81:1)*(final?1.04:1)*(hardChase?1.11:1)*
+        (1+catchUp*.085+ridge*.085*attack)):Infinity;
       const approach=curve?Math.max(0,curve.start-bot.progress-3-(1-bot.grip)*40):0;
       const safeSpeed=Math.sqrt(cornerSpeed**2+2*(3.8+skill*2.5+bot.launch)*approach);
       let target=Math.min(top,Math.max(push,cruise,openThrottle?top:0)*(mistake?.9:1),safeSpeed);
@@ -429,11 +461,12 @@ export class RaceClock{
       const tucked=lead&&lead.delta>6&&lead.delta<32&&bot.speed>10;
       bot.draft=Math.min(1,Math.max(0,(bot.draft||0)+dt*(tucked?1.2:-.65)));
       const straight=!curve||approach>bot.speed*1.55;
-      const attackNow=fullThrottle||pursuit||bot.draft>.45||final||bot.passUntil>now;
+      const ridgePass=ridge>.5&&gapAhead<65&&attack>.05;
+      const attackNow=fullThrottle||pursuit||bot.draft>.45||final||bot.passUntil>now||ridgePass;
       if(straight&&attackNow&&now>=(bot.cooldown||0)&&bot.speed>13&&
           (!lead||lead.delta>13)&&!mistake){
         bot.burstUntil=now+1.4+skill+(bot.ace?.5:0);
-        bot.cooldown=Math.max(bot.burstUntil+6,now+(final?9:hardChase?11:16)+bot.tier*2-5*skill);
+        bot.cooldown=Math.max(bot.burstUntil+6,now+(final||ridgePass?9:hardChase?11:16)+bot.tier*2-5*skill);
       }
       const burst=bot.burstUntil>now;
       const cap=top*(burst?1.1:1);
@@ -480,6 +513,15 @@ export class RaceClock{
           if(choice.passing&&!(bot.passUntil>now))bot.passUntil=now+2.2;
         }
       }
+      // Commit to the free side even when the normal passing planner is
+      // cooling down. A stopped queue must also be able to pull out.
+      const avoiding=this.rollStart!=null&&now<this.rollStart+5&&speed<12&&
+        gap<7&&gap> -95&&!outside&&Math.abs(bot.lane-this.offset)<2.65;
+      if(avoiding){
+        bot.swap=0;
+        bot.line=this.offset>0?-2.65:2.65;
+        bot.planAt=now+.35;
+      }
       const oldLane=bot.lane;
       bot.indicator=0;
       if(bot.swap){
@@ -495,7 +537,7 @@ export class RaceClock{
         if(bot.change===1){bot.lane=bot.swap;bot.swap=0;bot.line=bot.lane;bot.nextPass=now+.65;}
       }else if(!outside&&Number.isFinite(bot.line)){
         const diff=bot.line-oldLane;
-        const maxRate=Math.min(bot.speed*.21,3.6*bot.grip/style.swap);
+        const maxRate=avoiding?Math.min(5.4,1.8+bot.speed*.22):Math.min(bot.speed*.21,3.6*bot.grip/style.swap);
         const rate=Math.max(-maxRate,Math.min(maxRate,diff*2.3));
         const step=Math.sign(diff)*Math.min(Math.abs(diff),Math.abs(rate)*dt);
         const safe=(d,other,width)=>Math.abs(d)>6.5||Math.abs(oldLane+step-other)>=width||
@@ -522,8 +564,8 @@ export class RaceClock{
         const cap=other.progress-(other.length+bot.length)/2-.42;
         if(nextD>cap){nextD=Math.max(bot.progress,cap);bot.speed=Math.min(bot.speed,other.speed);bot.braking=true;}
       }
-      if(following&&-gap>6&&nextD>this.along-6){
-        nextD=this.along-6;
+      if(following&&(avoiding||-gap>6)&&nextD>this.along-6){
+        nextD=Math.max(bot.progress,this.along-6);
         bot.speed=Math.min(bot.speed,speed);
       }
       bot.progress=nextD;
@@ -547,7 +589,7 @@ export class RaceClock{
   }
   resolveContact(state,car){
     const {route,def}=this.world,axis=trackPose(route,this.along);
-    if(this.rolling)return {...trackPose(route,this.metres),speed:0,steer:0};
+    if(this.rolling)return {...trackPose(route,this.metres,this.rollLane),speed:0,steer:0};
     const lane=def.width/4,relative=this.offset-lane;
     const yaw=state.heading-axis.heading;
     const radius=(car.width*Math.abs(Math.cos(yaw))+car.length*Math.abs(Math.sin(yaw)))/2;
@@ -560,10 +602,15 @@ export class RaceClock{
     const threshold=(car.height>1.7?22:25)/Math.sqrt(damage);
     const reset=(roll=false,direction=side,barrier=true)=>{
       this.finished=false;
-      const back=trackPose(route,this.metres);
+      const landing=roll?this.landingLane(car):0;
+      const back=trackPose(route,this.metres,landing);
       this.reportImpact();this.penalty+=3;this.recovery=this.elapsed+1.4;
       this.boost=this.draft=0;
-      if(roll){this.rollStart=this.time;this.rollSide=direction||1;this.rollOffset=this.offset;this.flips=(this.flips||0)+1;}
+      if(roll){
+        this.rollStart=this.time;this.rollSide=direction||1;
+        this.rollLane=landing;this.rollOffset=this.offset-landing;
+        this.flips=(this.flips||0)+1;
+      }
       return {...back,speed:0,steer:0,impact:roll,barrier,force:1,reset:true};
     };
     if(penetration>0&&normalSpeed>threshold)return reset(true);

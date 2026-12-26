@@ -19,7 +19,7 @@ test('each grid number has its own bright paint, independent of the course',()=>
 });
 test('legend speed follows chassis and star limits on an open straight',()=>{
  for(const model of ['van','wagon'])for(let stars=1;stars<=5;stars++){
-  const w=makeRace({...tracks[0],line:[[0,0],[6400,0]]});
+  const w=makeRace({...tracks[0],line:[[0,0],[tracks[0].metres,0]]});
   w.fork={start:Infinity,end:Infinity};
   const r=new RaceClock(w,null,stars),legend=r.rivals.find(b=>b.tier===0&&b.model===model);
   r.rivals=[legend];legend.cooldown=999;
@@ -82,6 +82,7 @@ test(def.id+' preview camera and rivals turn smoothly through sample boundaries'
 });
 for(const car of VEHICLES)test(def.id+' '+car.id+' can cross the finish at speed',()=>{
  const race=new RaceClock(world);
+ race.rivals=[]; // Solo handling and pace, independent of traffic and drafting.
  let v={...trackPose(route,0),speed:0,steer:0,gear:1};
  let off=0,t=0,d=0;
  const step=.05;
@@ -93,13 +94,18 @@ for(const car of VEHICLES)test(def.id+' '+car.id+' can cross the finish at speed
    d=measured;
    off=Math.max(off,best);
 
-   const remaining=def.metres-d;
    const aim=trackPose(route,d+Math.max(3,v.speed*.86),0);
    const da=Math.atan2(aim.x-v.x,v.y-aim.y)-v.heading;
    const steer=Math.abs(da)>.002?Math.sign(da):0;
-   let target=def.metres/(def.seconds-17);
-   for(const bend of world.bends)if(bend.end>d&&bend.start<d+45)target=Math.min(target,bend.limit);
-   v=integrateVehicle(v,{gas:v.speed<target?1:0,brake:v.speed>target+.3?.56:0,steer,racing:true},car,step);
+   // Drive at the car's own pace, independent of the menu's time estimate.
+   const spec=tuning[car.id];
+   let target=spec.kmh/3.6;
+   for(const bend of world.bends)if(bend.end>d&&bend.start<d+150){
+     // Leave some lateral grip for corrections from digital steering.
+     const cornerSpeed=.97*bend.limit*Math.sqrt(spec.grip/6.2);
+     target=Math.min(target,Math.sqrt(cornerSpeed**2+10*Math.max(0,bend.start-d-12)));
+   }
+   v=integrateVehicle(v,{gas:v.speed<target?1:0,brake:v.speed>target+.3?.76:0,steer,racing:true,pad:race.padBoost},car,step);
    race.update(step,v,v.speed);
    if(race.finished)break;
  }
@@ -242,7 +248,11 @@ test('barrier scrape rebounds, departure and severe sideways impact recover',()=
   r.update(.01,state,state.speed);
   const hit=r.resolveContact(state,VEHICLES[1]);
   assert.equal(hit.impact,offset!==-6);
-  if(reset){assert.equal(hit.speed,0);assert.equal(hit.x,0);assert.equal(r.penalty,3)}
+  if(reset){
+    assert.equal(hit.speed,0);assert.equal(r.penalty,3);
+    if(offset===-6)assert.equal(hit.x,0);
+    else assert.ok(r.rolling&&hit.x< -2.2&&hit.x-VEHICLES[1].width/2> -4.4);
+  }
   else {assert.ok(hit.speed>0&&hit.speed<36);assert.equal(r.penalty,0);assert.ok(hit.heading*angle<0)}
  }
 });
@@ -287,6 +297,49 @@ test('default pack returns from overtakes and runs about five minutes',()=>{
    const median=r.rivals.map(b=>b.finish).sort((a,b)=>a-b)[9];
    assert.ok(median>260&&median<340,def.id+' '+median);
  }
+});
+
+test('all courses have new timed sectors and ordered boost pads through the finish',()=>{
+ for(const def of tracks){
+   assert.ok(def.metres>=10000&&def.metres<=11000);
+   assert.equal(def.split,def.metres/2);
+   const [end,heading]=def.line.at(-1);
+   assert.ok(end===def.metres&&heading===0);
+   assert.ok(def.line.every(([s],i)=>i===0||s>def.line[i-1][0]));
+   const {pads}=makeRace(def);
+   let last=0;
+   for(const pad of pads){
+     assert.ok(pad.s>last&&pad.s-last<1200&&pad.s<def.metres);
+     last=pad.s;
+   }
+   assert.ok(def.metres-last<300);
+ }
+});
+
+test('Pine Ridge sees clear rival passes and counterattacks in the last third',()=>{
+ const world=makeRace(tracks.find(def=>def.id==='pine'),12345);
+ const race=new RaceClock(world,null,3);
+ const order=new Map(),pairs=new Set(),drivers=new Set();
+ let passes=0,replies=0,late=0;
+ for(let i=0;i<3000;i++){
+   const d=i*world.def.metres/3000;
+   race.update(.1,trackPose(world.route,d,-2.2),world.def.metres/300);
+   for(const a of race.rivals)for(const b of race.rivals){
+     if(a.id>=b.id||Number.isFinite(a.finish)||Number.isFinite(b.finish))continue;
+     const gap=a.progress-b.progress;
+     if(Math.abs(gap)<(a.length+b.length)/2+.2)continue;
+     const key=a.id*20+b.id;
+     if(order.get(key)*gap<0&&Math.min(a.progress,b.progress)>world.def.metres*2/3){
+       passes++;
+       if(pairs.has(key))replies++;
+       if(a.progress>world.def.metres*.9)late++;
+       pairs.add(key);drivers.add(a.id);drivers.add(b.id);
+     }
+     order.set(key,gap);
+   }
+ }
+ assert.ok(passes>=12&&drivers.size>=6&&replies>=2&&late>=1,
+   JSON.stringify({passes,drivers:drivers.size,replies,late}));
 });
 
 import {rewards,shoulder} from '../race.mjs';
@@ -401,6 +454,30 @@ test('strong vehicle collision rolls and recovers once, ordinary bump does not',
     assert.ok(!r.fire());r.resolveContact(hit,VEHICLES[0]);
     assert.equal(r.penalty,3);r.time+=1;assert.equal(r.flip,null);
   }
+ }
+});
+
+test('rivals bypass both sides of a rollover and take positions before restart',()=>{
+ for(const def of tracks)for(const side of [-1,1]){
+   const w=makeRace(def),r=new RaceClock(w),car=VEHICLES[0];
+   r.rivals=r.rivals.slice(0,3);
+   const d=900;
+   r.along=r.metres=d;r.offset=side<0?-3.9:12.7;
+   for(const [i,b] of r.rivals.entries())
+     Object.assign(b,{progress:d-19-i*11,speed:38,lane:i===1?-side*2.2:side*2.2});
+   const p=trackPose(w.route,d,r.offset);
+   let state=r.resolveContact({...p,heading:p.heading+side,speed:42,gear:1},car);
+   assert.ok(r.rolling&&state.reset&&r.rank===1);
+   for(let i=0;i<30;i++){
+     r.update(.05,state,0);
+     state=r.resolveContact({...state,gear:1},car);
+     for(const b of r.rivals)if(Math.abs(b.progress-d)<5)
+       assert.ok(Math.abs(b.lane-r.rollLane)>(b.width+car.width)/2);
+   }
+   assert.ok(r.rolling&&r.rank>=3,def.id+' '+side+' '+r.rank);
+   r.update(.1,state,0);
+   assert.ok(!r.resolveContact({...state,gear:1},car).impact);
+   assert.equal(r.penalty,3);
  }
 });
 

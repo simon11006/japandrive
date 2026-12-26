@@ -819,7 +819,7 @@ if(measuring)
 let race=null,chosenTrack=tracks[0],practiceCar=null;
 const raceText=tr;
 const trackName=def=>tr(...def.name);
-const bestKey=(def,stars)=>'keep-left-endurance-2-'+def.id+'-'+stars;
+const bestKey=(def,stars)=>'keep-left-endurance-'+def.id+'-'+def.metres+'-'+stars;
 function loadBest(def,stars){
   try{
     const best=JSON.parse(localStorage.getItem(bestKey(def,stars)));
@@ -841,15 +841,16 @@ const paintFor=model=>paints[model.id]??0;
 try{
   const saved=JSON.parse(localStorage.getItem(careerKey));
   if(Number.isSafeInteger(saved?.points)&&saved.points>=0)points=saved.points;
-  for(const model of VEHICLES){
-    // Old versions stored one shared selection. Keep its tier with new model-specific finishes.
-    const shade=saved?.paints?.[model.id]??saved?.paint;
+  // Legacy saves auto-equipped unlocks, sometimes across the whole garage.
+  // Keep XP and all unlocks, and only restore deliberate choices in the new palette.
+  if(saved?.palette===2)for(const model of VEHICLES){
+    const shade=saved.paints?.[model.id];
     if(Number.isInteger(shade)&&shade>=0&&shade<=paintTier())paints[model.id]=shade;
   }
 }catch{}
 function paintTier(){return points>=360?3:points>=180?2:points>0?1:0}
 function saveCareer(){
-  try{localStorage.setItem(careerKey,JSON.stringify({points,paints}));return true}catch{return false}
+  try{localStorage.setItem(careerKey,JSON.stringify({points,paints,palette:2}));return true}catch{return false}
 }
 const racingSpec=model=>({...model,racing:true,finish:finishes[model.id][paintFor(model)][1]});
 let raceLevel=raceLevels[2];

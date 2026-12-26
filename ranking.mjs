@@ -8,24 +8,29 @@ const config={
   appId:'1:16916476904:web:d0eedf8765ce1a0e3d6a5d',
   databaseURL:'https://drive-e56d9-default-rtdb.asia-southeast1.firebasedatabase.app'
 };
-async function connect(){
+// The pre-extension sprints shared the practice identity. Keep that session
+// intact. A new, persistent race season lets the same browser post a longer
+// time without overwriting its old short-course personal best.
+const longCourseStart=Date.parse('2026-12-26T06:36:00Z');
+async function connect(name){
   const [{initializeApp},auth,db]=await Promise.all([
     import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
     import('https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js'),
     import('https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js')
   ]);
-  const app=initializeApp(config,'keep-left');
+  const app=initializeApp(config,name);
   return {auth,db,session:auth.getAuth(app),store:db.getDatabase(app)};
 }
-let connection;
+const connections=new Map();
 export function bestEntry(old,tag,value,at,timed){
   const field=timed?'cs':'score';
   if(old&&(timed?old.cs<=value:old.score>=value))return;
   return {tag,[field]:value,at};
 }
 async function submit(path,tag,score,timed){
-  connection??=connect().catch(error=>{connection=null;throw error});
-  const {auth,db,session,store}=await connection;
+  const name=timed?'keep-left-10km':'keep-left';
+  if(!connections.has(name))connections.set(name,connect(name).catch(error=>{connections.delete(name);throw error}));
+  const {auth,db,session,store}=await connections.get(name);
   await session.authStateReady();
   const user=session.currentUser||(await auth.signInAnonymously(session)).user;
   const target=db.ref(store,path+'/'+user.uid);
@@ -38,12 +43,17 @@ export function sortedEntries(data,timed){
     .map(([uid,row])=>({uid,tag:row.tag,score:row[field],at:row.at}))
     .sort((a,b)=>(timed?a.score-b.score:b.score-a.score)||a.at-b.at).slice(0,10);
 }
+export function currentEntries(data,timed){
+  if(!timed)return sortedEntries(data,false);
+  const season=Object.entries(data||{}).filter(([,row])=>row?.at>=longCourseStart);
+  return sortedEntries(Object.fromEntries(season),true);
+}
 async function top(path,timed){
   const query=timed?'orderBy=%22cs%22&limitToFirst=10':'orderBy=%22score%22&limitToLast=10';
   const response=await fetch(config.databaseURL+'/'+path+'.json?'+query,
     {cache:'no-store',signal:AbortSignal.timeout(8500)});
   if(!response.ok)throw Object.assign(new Error('Board unavailable'),{status:response.status});
-  return sortedEntries(await response.json(),timed);
+  return currentEntries(await response.json(),timed);
 }
 export function raceBoardPath(track,stars){
   if(!Number.isInteger(stars)||stars<1||stars>5)throw new RangeError('Invalid difficulty');
@@ -89,7 +99,7 @@ export function openRanking(course,traffic,score,preview=false){
     const id=++request;
     status.textContent=tr('순위를 불러오는 중…','Loading scores…');
     try{
-      const rows=preview?[{tag:'KLP',score:timed?12853:150},{tag:'ABC',score:timed?13881:120},{tag:'CAR',score:timed?13881:120}]:await top(path,timed);
+      const rows=preview?[{tag:'KLP',score:timed?28353:150},{tag:'ABC',score:timed?29881:120},{tag:'CAR',score:timed?29881:120}]:await top(path,timed);
       if(request!==id)return;
       list.replaceChildren();
       let rank=0;
