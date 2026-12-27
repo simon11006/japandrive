@@ -51,8 +51,12 @@ export function decorateSky(view,world){
   function add(shape,s,x,y,w,h,d,c,rz=0){
     dummy.position.set(...point(s,x,y));dummy.rotation.set(0,-trackPose(route,s).heading,rz,'YXZ');
     dummy.scale.set(w,h,d);dummy.updateMatrix();
-    if(!batches.has(shape))batches.set(shape,[]);
-    batches.get(shape).push([dummy.matrix.clone(),c]);
+    // Clouds, trees and balloons dominate the vertex budget. Cull in
+    // sections beyond the fog, including in the three rear views.
+    const section=shape===orb?Math.floor(s/300):-1;
+    const key=shape.uuid+':'+section;
+    if(!batches.has(key))batches.set(key,{shape,section,items:[]});
+    batches.get(key).items.push([dummy.matrix.clone(),c]);
   }
   for(let i=0;i<60;i++){
     const s=i*60,side=i%2?1:-1,x=4.4+side*(52+26*Math.sin(i*7)**2);
@@ -84,9 +88,15 @@ export function decorateSky(view,world){
     for(let i=0;i<3;i++)add(hoop,s,4.4,0,10+i,11+i,10,[pink,gold,mint][i]);
     if(!s)for(let i=-6;i<=6;i++)for(let j=0;j<2;j++)add(box,s,4.4+i,9+j,1,1,.6,(i+j)%2?navy:white);
   }
-  for(const [shape,items] of batches){
-    const mesh=new T.InstancedMesh(shape,new T.MeshToonMaterial(),items.length);
+  view.cloudSections=[];
+  const toon=new T.MeshToonMaterial();
+  for(const {shape,section,items} of batches.values()){
+    const mesh=new T.InstancedMesh(shape,toon,items.length);
     items.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,ink.set(c))});
+    if(section>=0){
+      mesh.computeBoundingSphere();
+      view.cloudSections.push(mesh);
+    }
     group.add(mesh);
   }
 }

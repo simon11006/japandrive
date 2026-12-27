@@ -78,6 +78,14 @@ function projectLoop(route,p,near){
     const dist=(p.x-a.x-t*x)**2+(p.y-a.y-t*y)**2;
     if(dist<best){best=dist;travelled=(i+t)*10}
   }
+  // Refine against the continuous centreline rather than snapping the
+  // projection to successive 10 m chords when crossing a bend off-centre.
+  for(let k=0;k<3;k++){
+    const q=trackPose(route,travelled);
+    const delta=(p.x-q.x)*Math.sin(q.heading)-(p.y-q.y)*Math.cos(q.heading);
+    if(Math.abs(delta)<1e-6)break;
+    travelled=Math.min((route.length-1)*10,Math.max(0,travelled+delta));
+  }
   return travelled;
 }
 
@@ -95,6 +103,14 @@ function skyWorld(def,route,bends,trafficSeed){
     }
     return base;
   }
+  // Vehicle progress is already known. Compute the local slope in the
+  // steering direction once instead of searching the loop for every wheel.
+  function deckPose(s,lane,heading){
+    const q=trackPose(route,s),angle=heading-q.heading;
+    const a=trackPose(route,s-1,lane),b=trackPose(route,s+1,lane);
+    const grade=(height(s+1)-height(s-1))/Math.max(.5,Math.hypot(b.x-a.x,b.y-a.y));
+    return {height:height(s),pitch:Math.atan(grade*Math.cos(angle)),roll:Math.atan(-grade*Math.sin(angle))};
+  }
   function elevation(p){
     let nearest=Infinity,index=0;
     for(let i=0;i<=def.lap/10;i+=5){
@@ -103,7 +119,7 @@ function skyWorld(def,route,bends,trafficSeed){
     }
     return height(projectLoop(route,p,index*10));
   }
-  return {def,trafficSeed,route,bends,pads,jumps,height,elevation,terrainHeight:elevation,
+  return {def,trafficSeed,route,bends,pads,jumps,height,deckPose,elevation,terrainHeight:elevation,
     roads:[],fork:bends.find(b=>b.side<0),pinch:1250};
 }
 

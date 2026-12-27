@@ -2806,7 +2806,7 @@ function frameBody(t) {
       tolls:tollSession?.gates||[],
       traffic:field,
       engine:sound.state,
-      raceStatus:race?{lift:race.lift,airPitch:race.airPitch,track:race.world,along:race.along||0,rivals:race.rivals,charge:race.charge,brake:brakeLevel,gas:gasLevel,slip:race.slip||0,rank:race.rank,time:clock(race.elapsed),boost:race.boost||race.padBoost,
+      raceStatus:race?{offset:race.offset||0,lift:race.lift,airPitch:race.airPitch,track:race.world,along:race.along||0,rivals:race.rivals,charge:race.charge,brake:brakeLevel,gas:gasLevel,slip:race.slip||0,rank:race.rank,time:clock(race.elapsed),boost:race.boost||race.padBoost,
         recovered:race.recovery>race.elapsed}:null,
       flip:race?.flip,
       shake:race?.nextHit>race?.time?race.shake*Math.sin((race.nextHit-race.time)*56)*Math.min(1,(race.nextHit-race.time)*4):0,

@@ -442,6 +442,8 @@ export class DriveRenderer {
       disposeGroup(this.trafficGroup,this.shared);this.trafficBatches.clear();
     }
     this.course = course;
+    this.skyAttitude=null;
+    this.cloudSections=null;
     this.turnGuides=[];
     this.courseRoads = roads;
     this.coastRing = coast?.map(p=>[p.x,p.y]);
@@ -1437,7 +1439,7 @@ export class DriveRenderer {
       const travel=group.map(car=>car.parked?0:this.travel.sample(car.id,car,time));
       const spin=new THREE.Matrix4();
       const poses=group.map(car=>{
-        const pose=surfacePose(this.surface?.profile||this.elevation,car,car.heading,car.length*.65,car.width*.85);
+        const pose=this.course?.race?.deckPose&&Number.isFinite(car.progress)?this.course.race.deckPose(car.progress,car.lane,car.heading):surfacePose(this.surface?.profile||this.elevation,car,car.heading,car.length*.65,car.width*.85);
         const position=new THREE.Vector3(car.x-this.base.x,pose.height+(car.lift||0)+(car.parked?.14:.12),car.y-this.base.y);
         rotation.setFromEuler(new THREE.Euler(car.airPitch??pose.pitch,-car.heading,pose.roll,"YXZ"));
         return new THREE.Matrix4().compose(position,rotation,scale);
@@ -1600,6 +1602,10 @@ export class DriveRenderer {
     if (this.surface) this.setTerrain(state.position);
     if (state.tolls) updateTollObjects(this,state.tolls);
     this.syncWheels(state);
+    if(this.cloudSections)for(const part of this.cloudSections){
+      const {center,radius}=part.boundingSphere;
+      part.visible=Math.hypot(state.position.x-this.base.x-center.x,state.position.y-this.base.y-center.z)<radius+820;
+    }
     this.syncTraffic([...(state.traffic||[]),...(this.parkedCars||[])], state.time,state.position);
     this.peopleModels?.update(this.encounters?[...this.encounters.people,...this.encounters.officers,...this.encounters.strollers]:[],this,state.time,state.position);
     if(studio){
@@ -1674,7 +1680,8 @@ export class DriveRenderer {
     }
     this.interior.visible = true;
     this.externalCar.visible = false;
-    const pose = surfacePose(
+    const sprint=state.raceStatus;
+    const pose = sprint?.track?.deckPose?.(sprint.along,sprint.offset,state.heading)??surfacePose(
       this.surface?.profile||this.elevation,
       state.position,
       state.heading,
@@ -1686,9 +1693,13 @@ export class DriveRenderer {
       pose.height + 0.125+(state.raceStatus?.lift||0),
       state.position.y - this.base.y,
     );
-    const sprint=state.raceStatus;
+    if(sprint?.track?.deckPose){
+      const next=skyAttitude(this.skyAttitude,pose,sprint,state.dt);
+      this.skyAttitude=next;
+      pose.pitch=next.pitch;pose.roll=next.roll;
+    }
     const pitch=sprint&&state.speed>1?sprint.gas*.009-sprint.brake*.024:0;
-    this.rig.rotation.set((sprint?.airPitch??pose.pitch)+pitch, -state.heading, pose.roll+(sprint?.slip||0)*.28+(state.roll||0)+(state.shake||0), "YXZ");
+    this.rig.rotation.set(pose.pitch+pitch, -state.heading, pose.roll+(sprint?.slip||0)*.28+(state.roll||0)+(state.shake||0), "YXZ");
     this.sun.target.position.copy(this.rig.position);
     this.sun.position.copy(this.rig.position).addScaledVector(SUN_DIRECTION, 220);
     this.sky.position.copy(this.rig.position);
@@ -1803,4 +1814,17 @@ export class DriveRenderer {
       else for(const m of this.overlayMirrors)if(!m.label.hidden)m.label.hidden=true;
     }
   }
+}
+
+// Filter only the camera's pitch and bank. Steering yaw and the contact
+// position stay synchronous with physics, even on a slow frame.
+export function skyAttitude(last,pose,sprint,dt){
+  const pitch=sprint.airPitch??pose.pitch;
+  const roll=pose.roll*Math.max(0,1-(sprint.lift||0));
+  if(!last||Math.abs(sprint.along-last.along)>12)return {pitch,roll,along:sprint.along};
+  const step=(from,to,tau,rate)=>{
+    const d=(to-from)*(1-Math.exp(-dt/tau));
+    return from+Math.sign(d)*Math.min(Math.abs(d),rate*dt);
+  };
+  return {pitch:step(last.pitch,pitch,.095,.8),roll:step(last.roll,roll,.12,.55),along:sprint.along};
 }

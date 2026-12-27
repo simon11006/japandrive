@@ -43,3 +43,25 @@ test('a crest changes pitch continuously and does not tilt a level axle',()=>{
    prev=pose;
  }
 });
+
+import {skyAttitude} from '../drive-renderer.mjs';
+test('Sky Loop cockpit eases pitch and roll through steering, takeoff and touchdown',()=>{
+ const w=makeRace(tracks.find(t=>t.id==='sky'));
+ for(const hz of [30,60,120])for(const sign of [-1,1]){
+   const r=new RaceClock(w),dt=1/hz;
+   r.rivals=[];r.metres=r.along=2850;
+   let last,peak=0;
+   for(let d=2850;d<3100;d+=40*dt){
+     const lane=sign*3*Math.sin(d/17),q=trackPose(w.route,d,lane);
+     r.update(dt,q,40);
+     const p=w.deckPose(r.along,r.offset,q.heading+sign*.17*Math.cos(d/17));
+     const a=skyAttitude(last,p,r,dt);
+     if(last){
+       assert.ok(Math.abs(a.pitch-last.pitch)<=.801*dt);
+       assert.ok(Math.abs(a.roll-last.roll)<=.551*dt);
+     }
+     peak=Math.max(peak,r.lift||0);last=a;
+   }
+   assert.ok(peak>3&&!r.flight);
+ }
+});
