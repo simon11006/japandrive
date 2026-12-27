@@ -18,8 +18,40 @@ export function courseTags(bundle,way){
    Number(tags.lanes)>=4?60:['primary','trunk'].includes(tags.highway)?50:40):urban[bundle.id];
  return trainingLimit?{...tags,trainingLimit}:tags;
 }
+// Round only the free portions of each way. Shared map nodes belong to
+// intersections, and the authored toll/merge sections use numbered segments.
+export function roundBends(points,pinned=()=>false){
+ if(points.length<3)return points;
+ const out=[points[0]];
+ for(let i=1;i<points.length-1;i++){
+  const p=points[i],a=points[i-1],b=points[i+1],l=distance(a,p),r=distance(p,b);
+  if(pinned(p)||Math.min(l,r)<1){out.push(p);continue}
+  const ux=(a.x-p.x)/l,uy=(a.y-p.y)/l,vx=(b.x-p.x)/r,vy=(b.y-p.y)/r;
+  const angle=Math.acos(Math.max(-1,Math.min(1,-ux*vx-uy*vy)));
+  if(angle<.025||angle>1.35){out.push(p);continue}
+  // Limit the deviation from the map to 0.8 m even on a sharp corner.
+  const cut=Math.min(.46*l,.46*r,30,1.6/Math.sin(angle/2));
+  const count=Math.max(4,Math.ceil(angle/.09),Math.ceil(cut/3));
+  for(let j=0;j<=count;j++){
+    const t=j/count,u=cut*(1-t)**2,v=cut*t*t;
+    out.push({x:p.x+ux*u+vx*v,y:p.y+uy*u+vy*v});
+  }
+ }
+ out.push(points.at(-1));
+ return out;
+}
 export function courseRoadStore(bundle,proj){
  const roads=bundle.roads.elements.map(e=>({id:String(e.id),tags:courseTags(bundle,e),points:e.geometry.map(p=>proj.toLocal([p.lon,p.lat]))}));
+ const key=p=>p.x.toFixed(2)+','+p.y.toFixed(2),seen=new Set(),shared=new Set();
+ for(const road of roads)for(const p of road.points){
+   const k=key(p);if(seen.has(k))shared.add(k);seen.add(k);
+ }
+ for(const road of roads){
+   if(road.id==='practice-acceleration')continue;
+   const locked=road.id==='e58-main'?3:road.id==='practice-entry'?2:0;
+   const fixed=road.points.slice(0,locked);
+   road.points=roundBends(road.points,p=>fixed.includes(p)||shared.has(key(p)));
+ }
  return {roads,hasCoverage:()=>true,ensure:async()=>{},near:(p)=>roads.filter(r=>r.points.some(q=>distance(p,q)<950))};
 }
 export function courseParking(data,proj){

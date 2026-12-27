@@ -1,5 +1,30 @@
 // Every render mesh and vehicle samples the same triangular ground surface.
-// It matches the 25 m terrain lattice exactly, including triangle diagonals.
+// Grade practice roads with a cubic B-spline through the coarse height samples.
+// Evaluate the deck and terrain on the same half-cell grid. Keep the continuous
+// profile for wheel contact so the view does not snap at a triangle boundary.
+export function practiceSurface(raw){
+  const cache=new Map();
+  function at(x,y){
+    const key=x*1000000+y;
+    if(!cache.has(key))cache.set(key,Number(raw({x:x*25,y:y*25}))||0);
+    return cache.get(key);
+  }
+  function weights(t){
+    return [(1-t)**3/6,(4-6*t*t+3*t**3)/6,(1+3*t+3*t*t-3*t**3)/6,t**3/6];
+  }
+  const even=weights(0),odd=weights(.5);
+  const basis=t=>t===0?even:t===.5?odd:weights(t);
+  function profile(p){
+    const x=p.x/25,y=p.y/25,i=Math.floor(x),j=Math.floor(y);
+    const wx=basis(x-i),wy=basis(y-j);
+    let h=0;
+    for(let b=0;b<4;b++)for(let a=0;a<4;a++)
+      if(wx[a]&&wy[b])h+=wx[a]*wy[b]*at(i+a-1,j+b-1);
+    return h;
+  }
+  const surface=groundSurface(profile,12.5);
+  return {...surface,profile,clear(){cache.clear();surface.clear()}};
+}
 export function groundSurface(elevation, cell = 25) {
   const samples = new Map();
   const at = (x, y) => {

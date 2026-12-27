@@ -227,9 +227,9 @@ test('game home links every region and race in all locales and keeps advertising
     assert.equal(html.match(/<aside hidden data-ad-slot="[\w-]+"><\/aside>/g).length,2);
     for (const region of sections.filter(s=>/^(japan|australia|new-zealand)\//.test(s)))
       assert.ok(html.includes('href="./'+lang+'/'+region+'"'),lang+' '+region);
-    for (const id of ['neon','blue','pine'])
+    for (const id of ['neon','blue','pine','sky'])
       assert.ok(html.includes('href="?lang='+lang+'&amp;mode=race&amp;track='+id+'"'));
-    assert.equal(html.match(/class="home-track"/g).length,3);
+    assert.equal(html.match(/class="home-track"/g).length,4);
     assert.equal(html.match(/screenshots\/garage-/g).length,4);
   }
 });

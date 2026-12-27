@@ -988,7 +988,7 @@ function raceHud(){
   document.body.classList.toggle('boosting',(race.boost>0||race.padBoost>0)&&!paused&&!done);
   $('#race-place strong').textContent=race.rank;
   const {fork,pinch,def}=race.world;
-  const d=race.metres,t=race.time;
+  const d=def.lap?race.metres%def.lap:race.metres,t=race.time;
   const [front,back]=race.gaps();
   // Estimated interval at current player speed. Show metres at low speed.
   const gap=x=>!Number.isFinite(x)?'—':speed<8?Math.round(x)+' m':x/speed<.05?'<0.1s':'~'+(x/speed).toFixed(1)+'s';
@@ -1006,12 +1006,12 @@ function raceHud(){
     race.emptyUntil>t?race.cooldown>0?raceText('재충전 대기','COOLING'):raceText('100% 필요','NEED 100%'):
     d>fork.start-100&&d<fork.end-95?raceText('↖ 안쪽 지름길','↖ SHORTCUT'):
     Math.abs(pinch-45-d)<78?raceText('차로 좁아짐','NARROW'):
-    def.metres-d<350?tr('마지막 질주','FINAL PUSH'):
+    def.metres-race.metres<350?tr('마지막 질주','FINAL PUSH'):
     race.passUntil>race.elapsed?tr('추월','PASS')+' ×'+race.combo:
     race.cleanUntil>t?tr('무충돌','CLEAN'):race.padUntil>t?tr('가속 패드','PAD BOOST'):
     race.draft>.3?tr('추격','DRAFT'):race.slipUntil>t?tr('슬립스트림','SLIPSTREAM'):'';
   const stage=race.splitTime==null?'1/2':'2/2';
-  $('#race-place small').textContent=status||stage+' · '+distanceText(Math.max(0,def.metres-d));
+  $('#race-place small').textContent=(def.lap?"⚑ "+stage+" · ":"")+(status||(def.lap?"":stage+" · ")+distanceText(Math.max(0,def.metres-race.metres)));
   $('#race-place i').style.transform='scaleX('+race.metres/race.world.def.metres+')';
   $('#race-place').classList.toggle('leading',race.rank===1);
   $('#hint').hidden=true;
@@ -2806,7 +2806,7 @@ function frameBody(t) {
       tolls:tollSession?.gates||[],
       traffic:field,
       engine:sound.state,
-      raceStatus:race?{track:race.world,along:race.along||0,rivals:race.rivals,charge:race.charge,brake:brakeLevel,gas:gasLevel,slip:race.slip||0,rank:race.rank,time:clock(race.elapsed),boost:race.boost||race.padBoost,
+      raceStatus:race?{lift:race.lift,airPitch:race.airPitch,track:race.world,along:race.along||0,rivals:race.rivals,charge:race.charge,brake:brakeLevel,gas:gasLevel,slip:race.slip||0,rank:race.rank,time:clock(race.elapsed),boost:race.boost||race.padBoost,
         recovered:race.recovery>race.elapsed}:null,
       flip:race?.flip,
       shake:race?.nextHit>race?.time?race.shake*Math.sin((race.nextHit-race.time)*56)*Math.min(1,(race.nextHit-race.time)*4):0,
@@ -2837,7 +2837,7 @@ function frameBody(t) {
     sound.update(dt,{running:false});
     const {route,def}=showcase.world;
     if(roomTab!==2)showcase.t+=dt;
-    const s=({neon:760,blue:1040,pine:290})[def.id]+(showcase.t*19)%1200;
+    const s=({neon:760,blue:1040,pine:290,sky:380})[def.id]+(showcase.t*19)%1200;
     const pose=sprintPreviewPose(route,s);
     const previewNav={action:trackName(def),street:'APEX SPRINT',destination:tr('결승','FINISH'),remainingMeters:def.metres-s,
       routeIndex:Math.floor(s/10),toTurn:def.metres-s,maneuver:{type:'continue'}};

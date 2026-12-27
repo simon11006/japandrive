@@ -34,11 +34,11 @@ test('automatic shifts drop revs and reverse starts in low gear',()=>{
    assert.ok(cabinState(second,.1,{vehicle,speed:10,brake:1,steer:.08}).scrub>0);
  }
 });
-test('race times use 15 independent boards and accept 1 to 6 letters or digits',()=>{
+test('race times use 20 independent boards and accept 1 to 6 letters or digits',()=>{
  const boards=new Set();
- for(const course of ['neon','blue','pine'])for(let stars=1;stars<=5;stars++)
+ for(const course of ['neon','blue','pine','sky'])for(let stars=1;stars<=5;stars++)
    boards.add(raceBoardPath(course,stars));
- assert.equal(boards.size,15);
+ assert.equal(boards.size,20);
  for(const stars of [0,6,1.5,undefined])assert.throws(()=>raceBoardPath('pine',stars));
  for(const timed of [true,false]){
    const rows=['K','RACER6','KL3','','AB!','TOOLONG'].map(tag=>({tag,cs:16000,score:40}));

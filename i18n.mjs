@@ -249,7 +249,7 @@ const EN = {
   "KEEP LEFT · 좌측통행 운전 연습과 레이싱 게임": "KEEP LEFT · Left-side driving practice and racing",
   "바로 출발 ↗": "Drive now ↗",
   "레이싱 게임": "Racing game",
-  "좌측통행 운전 연습 · 레이싱 게임": "Left-side driving practice · Racing",
+  "일본·호주·뉴질랜드에서 좌측통행을 연습하세요": "Practice driving on the left in Japan, Australia and New Zealand",
   "20대 출전 · 결승선을 먼저 통과하세요!": "20 drivers · First across the line!",
   "레이스 시작 →": "Start race →",
   "가상 폐쇄 코스 · 속도 제한 없음 · AI 차량 19대와 경쟁": "Fictional closed tracks · No speed limit · 19 AI rivals",

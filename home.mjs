@@ -21,9 +21,9 @@ const headings={
 };
 const descriptions={
   ko:['처음이라면 오키나와 모토부에서 시작해 보세요. 오른쪽 운전석에 앉아 왼쪽 차로를 지키고, 내비게이션을 따라 목적지에 도착하면 초록색 칸에 주차하세요.',
-      '도심과 해안, 산길에서 19대의 AI 차량과 경쟁하세요. 추월하고 코너를 깔끔하게 돌면 부스트가 충전됩니다. 같은 코스와 난이도에서 완주 기록을 겨뤄 보세요.'],
+      '도심과 해안, 산길 또는 구름 위 스카이 루프에서 19대의 AI 차량과 경쟁하세요. 추월하고 코너를 깔끔하게 돌면 부스트가 충전됩니다. 같은 코스와 난이도에서 완주 기록을 겨뤄 보세요.'],
   en:['New to driving on the left? Start in Motobu, Okinawa. Get used to the view from the right-hand seat, follow the navigation and park in the green bay at your destination.',
-      'Take on 19 AI rivals in the city, on the coast or in the mountains. Pass cars and take clean turns to charge your boost. Compare finish times on the same track and difficulty.']
+      'Take on 19 AI rivals in the city, on the coast, in the mountains or above the clouds. Pass cars and take clean turns to charge your boost. Compare finish times on the same track and difficulty.']
 };
 const escape=text=>String(text).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const image=(id,w,h)=>'<img loading="lazy" decoding="async" alt="" width="'+w+'" height="'+h+'" src="screenshots/'+id+'">';

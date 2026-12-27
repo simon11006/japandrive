@@ -1,9 +1,11 @@
+import {decorateSky} from './sky-loop.mjs';
 import {sceneryAsset} from './race-forest.mjs';
 import * as T from './vendor/three.module.js';
 import {trackPose,shoulder} from './race.mjs';
 
 // Keep the road, the mirrors and the reverse camera in the same 3D world.
 export function decorateRace(view,world){
+  if(world.def.lap)return decorateSky(view,world);
   const {route,def,bends,pads,fork,pinch}=world;
   const extent=route.map(p=>p.x);
   // No hill can reach the road even across hairpins or after rotation.

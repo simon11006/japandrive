@@ -62,7 +62,7 @@ const COPY = {
       ],
     ],
     raceTitle:"결승선을 먼저 통과하세요!",
-    raceCopy:"네온 시티의 빌딩 사이, 블루 코스트의 해안 고속도로, 파인 리지의 산길에서 3~4분간 펼쳐지는 에이펙스 스프린트. 가상 폐쇄 코스에서 AI 차량 19대와 기록을 겨루세요. 추월과 무충돌 코너 통과로 충전하고 스페이스바나 BOOST 버튼으로 가속하세요. 결승선 통과 즉시 기록이 확정됩니다.",
+    raceCopy:"네온 시티의 빌딩 사이, 블루 코스트의 해안 고속도로, 파인 리지의 산길, 점프 구간이 있는 스카이 루프 두 바퀴 중 하나를 고르세요. 코스마다 3~4분간 펼쳐지는 에이펙스 스프린트. 가상 폐쇄 코스에서 AI 차량 19대와 기록을 겨루세요. 추월과 무충돌 코너 통과로 충전하고 스페이스바나 BOOST 버튼으로 가속하세요. 결승선 통과 즉시 기록이 확정됩니다.",
     racePlay:"레이싱 게임 시작",
     devices: "키보드로도. 터치로도.",
     deviceText:
@@ -141,7 +141,7 @@ const COPY = {
       ],
     ],
     raceTitle:"First across the line!",
-    raceCopy:"Race 19 AI rivals through Neon City, along Blue Coast or around Pine Ridge. Each fictional closed track takes about 3–4 minutes. Charge by passing and cornering cleanly, then press Space or tap BOOST. Your time locks in as you cross the finish line.",
+    raceCopy:"Race 19 AI rivals through Neon City, along Blue Coast, around Pine Ridge or over the jumps on two laps of Sky Loop. Each fictional closed track takes about 3–4 minutes. Charge by passing and cornering cleanly, then press Space or tap BOOST. Your time locks in as you cross the finish line.",
     racePlay:"Start racing",
     devices: "Keys or touch. Your choice.",
     deviceText:

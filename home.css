@@ -61,6 +61,7 @@ body.on-title #splash .title-menu .secondary {padding-inline:2px}
 #home-info .countries h3 {margin-bottom:16px;color:#dcff56}
 #home-info .home-links {display:flex;gap:0 20px;flex-wrap:wrap;margin-top:auto;color:#c7d6e5;font-size:14px;font-weight:600}
 #home-info .home-links a {padding-block:9px}
+#home-info .home-races .home-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
 #home-info .home-races small {color:#c3a6ff}
 #home-info .home-track {display:block}
 #home-info .home-shot {position:relative;aspect-ratio:1.88;overflow:hidden;margin-bottom:18px}
@@ -81,6 +82,7 @@ body.on-title #splash .title-menu .secondary {padding-inline:2px}
 html[lang=ko] #home-info {word-break:keep-all}
 html:is([lang=ar],[lang=bn],[lang=hi]) #home-info h2 {letter-spacing:normal;line-height:1.45}
 @media(max-width:900px){
+  #home-info .home-races .home-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
   #home-info .home-feature,#home-info .home-help {display:block}
   #home-info .home-feature img {margin-top:20px}
   #home-info .home-cars {grid-template-columns:repeat(2,minmax(0,1fr))}

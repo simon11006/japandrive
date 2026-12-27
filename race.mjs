@@ -37,6 +37,7 @@ export function rewards(points,race){
 // Positive opens a shorter inside line, negative narrows the shoulder.
 export function shoulder(world,s){
   const {fork,pinch}=world;
+  if(world.def?.lap)s%=world.def.lap;
   if(s>fork.start&&s<fork.end)return 7*Math.sin(Math.PI*(s-fork.start)/(fork.end-fork.start))**2;
   if(Math.abs(s-pinch)<60)return -.94*Math.cos(Math.PI*(s-pinch)/120)**2;
   return 0;
@@ -62,6 +63,70 @@ export const tracks=stages.map(stage=>{
   if(k>0&&stage.id!=='pine')for(const p of [second[k-1],second[k]])p[1]=Math.sign(p[1])*78;
   return {...stage,split:metres/2,metres,seconds:210,line:[...stage.line,...middle,...second]};
 });
+// Opposite halves have equal lengths and opposite tangents, closing the lap exactly.
+const arc=[[0,0],[160,0],[440,86],[640,86],[850,23],[1020,94],[1330,94],[1600,180],[1800,180]];
+tracks.push({id:'sky',name:['스카이 루프','Sky Loop'],label:['구름 위 점프 · 2바퀴','Sky jumps · 2 laps'],
+  accent:'#ff98cb',metres:7200,seconds:210,split:3600,lap:3600,width:17.6,
+  line:[[0,0],...[0,1,2,3].flatMap(i=>arc.slice(1).map(([s,h])=>[1800*i+s,h+180*i]))]});
+
+function projectLoop(route,p,near){
+  let best=Infinity,travelled=0;
+  const k=Math.floor(near/10);
+  for(let i=Math.max(0,k-6);i<Math.min(route.length-1,k+7);i++){
+    const a=route[i],b=route[i+1],x=b.x-a.x,y=b.y-a.y;
+    const t=Math.max(0,Math.min(1,((p.x-a.x)*x+(p.y-a.y)*y)/100));
+    const dist=(p.x-a.x-t*x)**2+(p.y-a.y-t*y)**2;
+    if(dist<best){best=dist;travelled=(i+t)*10}
+  }
+  return travelled;
+}
+
+function skyWorld(def,route,bends,trafficSeed){
+  const repeat=list=>[...list,...list.map(s=>s+def.lap)];
+  const jumps=repeat([530,1780,2960]);
+  const pads=repeat([75,735,1110,1700,2210,2875,3400]).map((s,i)=>({s,lane:i%7%2?2.2:-2.2}));
+  function height(s){
+    const d=(s%def.lap+def.lap)%def.lap;
+    const base=6*Math.sin(d*Math.PI/450)+3*Math.sin(d*Math.PI/200);
+    for(let i=0;i<3;i++){
+      const x=d-jumps[i],h=i===2?10:6;
+      if(x>=-80&&x<0)return base+h*((x+80)/80)**2;
+      if(x>=0&&x<80)return base+h*Math.cos(x*Math.PI/160)**2;
+    }
+    return base;
+  }
+  function elevation(p){
+    let nearest=Infinity,index=0;
+    for(let i=0;i<=def.lap/10;i+=5){
+      const q=route[i],r=(q.x-p.x)**2+(q.y-p.y)**2;
+      if(r<nearest){nearest=r;index=i}
+    }
+    return height(projectLoop(route,p,index*10));
+  }
+  return {def,trafficSeed,route,bends,pads,jumps,height,elevation,terrainHeight:elevation,
+    roads:[],fork:bends.find(b=>b.side<0),pinch:1250};
+}
+
+function fly(world,car,from,to,speed,dt){
+  if(!world.jumps)return;
+  if(!car.flight&&speed>12){
+    const s=world.jumps.find(j=>from<j&&to>=j);
+    if(s){
+      const y=world.height(s),v=(y-world.height(s-1))*speed;
+      car.flight={y,v,t:0};
+      car.jumps=(car.jumps||0)+1;
+      dt*=(to-s)/(to-from);
+    }
+  }
+  const f=car.flight;
+  if(!f)return;
+  f.t+=dt;
+  const dy=f.y+f.v*f.t-7*f.t*f.t-world.height(to);
+  car.lift=Math.max(0,dy);
+  car.airPitch=Math.atan2(f.v-14*f.t,Math.max(20,speed))*.62;
+  if(dy<=0&&f.t>.05){car.flight=null;car.airPitch=null}
+}
+
 export function clock(seconds){
   if(!Number.isFinite(seconds))return '—';
   return formatTime(Math.round(seconds*100));
@@ -125,6 +190,7 @@ function clearance(along,time,spacing){
   return ((distance%spacing)+spacing)%spacing;
 }
 export function opposingTraffic(world,along,time,detours,stars=3){
+  if(world.def.lap)return [];
   const spacing=trafficSpacing(stars);
   const {route,def}=world,lane=def.width/4,cars=[];
   const phase=stream(time),velocity=opposingSpeed;
@@ -152,6 +218,7 @@ export function makeRace(def,trafficSeed=1){
     const radius=(end-start)*180/Math.PI/Math.abs(angle);
     return [{start,end,side:Math.sign(angle),limit:Math.sqrt(radius*6.2)}];
   });
+  if(def.lap)return skyWorld(def,route,bends,trafficSeed);
   const pads=({neon:[75,865,1610,2480,3020],blue:[60,960,1210,1980,2930],pine:[50,890,1440,1980,2570]})[def.id]
     .map((s,i)=>({s,lane:i%2?-2.2:2.2}));
   const returning=pads.slice().reverse().map(p=>({s:def.metres-p.s,lane:-p.lane}));
@@ -199,7 +266,7 @@ const trafficColors=['#ff7847','#18aac8','#9e9bee','#e3b947','#2975ab','#eeeae1'
 function racingLine(bot,world,curve,rivals,player,lead,wantsPass,now){
   const s=bot.progress,x=bot.lane;
   const margin=bot.width/2+.24;
-  const lo=-world.def.width/4+margin+Math.max(0,1-Math.abs(s-world.pinch)/105);
+  const lo=-world.def.width/4+margin+Math.max(0,1-Math.abs((world.def.lap?s%world.def.lap:s)-world.pinch)/105);
   const hi=world.def.width/4-margin;
   const clamp=v=>Math.max(lo,Math.min(hi,v));
   const bias=((bot.id*7)%19-9)/9;
@@ -367,7 +434,7 @@ export class RaceClock{
     if(this.finished||this.lastPlaceLocked)return;
     this.time+=dt;
     const {route,def}=this.world;
-    const progress=routeProgress(route,pos,def.metres);
+    const progress=def.lap?{travelled:projectLoop(route,pos,this.along??this.metres)}:routeProgress(route,pos,def.metres);
 
     this.previousAlong=this.along??progress.travelled;
     this.previousOffset=this.offset;
@@ -376,7 +443,7 @@ export class RaceClock{
     this.offset=(pos.x-center.x)*Math.cos(center.heading)+(pos.y-center.y)*Math.sin(center.heading);
     this.previousOffset??=this.offset;
     this.topSpeed=Math.max(this.topSpeed,speed);
-    this.offRoad=this.offset< -def.width/4-1-shoulder(this.world,this.along)||this.offset>def.width*.75+1 || pos.y>route[0].y+4;
+    this.offRoad=this.offset< -def.width/4-1-shoulder(this.world,this.along)||this.offset>def.width*.75+1 || !def.lap&&pos.y>route[0].y+4;
     const previous=this.metres;
     if(!this.offRoad && progress.travelled<=previous+15)
       this.metres=Math.max(previous,progress.travelled);
@@ -395,6 +462,7 @@ export class RaceClock{
     this.bend=this.world.bends.find(b=>b.end>this.along && b.start<this.along+Math.max(70,speed*3));
     this.boost=Math.max(0,this.boost-dt);
     this.padBoost=Math.max(0,this.padBoost-dt);
+    fly(this.world,this,previous,this.metres,speed,dt);
     if(crossPad(this,this.world.pads,previous,this.metres,this.previousOffset,this.offset)){
       this.earn(35);this.padUntil=this.time+this.padBoost;
     }
@@ -459,7 +527,7 @@ export class RaceClock{
       const outside=bot.lane>4.4;
       const lane=outside?6.6:bot.lane>0?2.2:-2.2;
       const otherLane=outside?2.2:-lane;
-      const oncoming=clearance(bot.progress,now,this.spacing);
+      const oncoming=def.lap?Infinity:clearance(bot.progress,now,this.spacing);
       const secondsClear=oncoming/(bot.speed+opposingSpeed);
       let passingRoom=true;
       let lead=null,room=Infinity,clear=true;
@@ -589,6 +657,7 @@ export class RaceClock{
         nextD=Math.max(bot.progress,this.along-6);
         bot.speed=Math.min(bot.speed,speed);
       }
+      fly(this.world,bot,bot.progress,nextD,bot.speed,dt);
       crossPad(bot,this.world.pads,bot.progress,nextD,oldLane,bot.lane);
       bot.progress=nextD;
       if(bot.progress>=def.metres)bot.finish=this.elapsed;
@@ -679,6 +748,7 @@ export class RaceClock{
     let d=this.along,x=this.offset,v=state.speed,heading=state.heading,impact=false,hit=false;
     for(const bot of this.rivals){
       if(Number.isFinite(bot.finish))continue;
+      if(Math.abs((bot.lift||0)-(this.lift||0))>1.65)continue;
       const dx=x-bot.lane,dz=bot.progress-d;
       const width=radius+bot.width/2+.05,length=halfLength+bot.length/2+.18;
       const previousGap=(bot.lastProgress??bot.progress)-this.previousAlong;
@@ -770,7 +840,7 @@ export class RaceClock{
       const lane=bot.lane;
       const pose=trackPose(route,d,lane);
       pose.heading+=Math.atan2(bot.lateralSpeed,Math.max(9,bot.speed))*.62;
-      if(distance(pose,position)<350&&d<def.metres)all.push({...bot,...pose});
+      if((!def.lap||Math.abs(d-this.metres)<500)&&distance(pose,position)<350&&d<def.metres)all.push({...bot,...pose});
     }
     return all.concat(opposingTraffic(this.world,this.along??0,this.time,this.detours,this.stars));
   }

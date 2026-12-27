@@ -19,7 +19,7 @@ import {
   nearestOnSegment,
   headingBetween,
 } from "./simulation.mjs";
-import { groundSurface, ribbonSections, surfacePose } from "./road-surface.mjs";
+import { practiceSurface, groundSurface, ribbonSections, surfacePose } from "./road-surface.mjs";
 import { buildCockpit } from "./cockpit.mjs";
 import { makeRaceBody, vehicleReflections } from './vehicle-body.mjs';
 import { racePaint, gridPlates, raceAero } from './race-livery.mjs';
@@ -331,7 +331,7 @@ export class DriveRenderer {
     this.trafficBatches = new Map();this.contact=contactMap();
     this.signalHeads = [];
     this.mirrors = [];
-    this.lastRoads = "";
+    this.lastRoads = null;
     this.lastCar = "";
     this.parked = [];
     this.frame = 0;
@@ -455,8 +455,8 @@ export class DriveRenderer {
     this.scene.fog.color.set(regional?.haze||HAZE);this.scene.fog.density=regional?.fog||.00085;
     this.camera.far=regional?22000:5000;this.camera.updateProjectionMatrix();
     this.introCamera.far=regional?22000:6000;this.introCamera.updateProjectionMatrix();
-    this.surface = groundSurface(p=>this.waterAt?.(p)?(landscape.waterLevel-1.5):(elevation?.(p)||0));
-    this.elevation = this.surface.height;
+    this.surface = (course&&!course.race?practiceSurface:groundSurface)(p=>this.waterAt?.(p)?(landscape.waterLevel-1.5):(elevation?.(p)||0));
+    this.elevation = course?.race?.def.lap?elevation:this.surface.height;
     this.bays = bays || [];
     this.signals = signals || [];
     this.lastNav = -Infinity;
@@ -465,7 +465,9 @@ export class DriveRenderer {
     this.ocean.position.z = 0;
     disposeGroup(this.world,this.shared);
     this.aerialTextures.clear();
-    if(regional){
+    if(course?.race?.def.lap){
+      this.ocean.position.y=-240;
+    }else if(regional){
       if(landscape?.coast.length||landscape?.lakes.length){const water=new THREE.Mesh(new THREE.PlaneGeometry(36000,36000),mat(regional.water||'#3b8195',.28,{metalness:.25,bumpMap:this.ripples,bumpScale:.075}));water.rotation.x=-Math.PI/2;water.position.y=(landscape.waterLevel||0)-.02;this.world.add(water);}
     } else if (coast?.length) {
       const shape = new THREE.Shape(coast.map((p) => new THREE.Vector2(p.x - base.x, -(p.y - base.y))));
@@ -490,7 +492,7 @@ export class DriveRenderer {
     if(course?.race?.def.id==='pine'){
       this.ocean.position.y=-16;
       for(const o of this.world.children)if(o.geometry?.type==='PlaneGeometry')o.position.y=-15;
-    }else this.ocean.position.y=-.45;
+    }else if(!course?.race?.def.lap)this.ocean.position.y=-.45;
     this.terrainCenter = null;
     this.terrainBuild = null;
     disposeGroup(this.terrainGroup,this.shared);
@@ -549,6 +551,7 @@ export class DriveRenderer {
     }
   }
   setTerrain(focus) {
+    if(this.course?.race?.def.lap)return;
     const center = { x: Math.round(focus.x / 400) * 400, y: Math.round(focus.y / 400) * 400 };
     if(!this.terrainBuild){
       if(center.x===this.terrainCenter?.x&&center.y===this.terrainCenter?.y)return;
@@ -563,10 +566,10 @@ export class DriveRenderer {
   }
   *buildTiles(center){
     const regional=REGIONAL_SCENERY[this.course?.style];
-    const tiers=[{range:1600,step:25,inner:0},...(regional?[{range:this.course.style==='queenstown'?14000:8000,step:200,inner:1600}]:[])];
+    const tiers=[{range:1600,step:this.surface?.cell??25,inner:0},...(regional?[{range:this.course.style==='queenstown'?14000:8000,step:200,inner:1600}]:[])];
     const keep=new Set();
     for(const {range,step,inner}of tiers){
-      const span=16*step;
+      const span=inner?16*step:400;
       for(let x=center.x-range;x<center.x+range;x+=span)
         for(let y=center.y-range;y<center.y+range;y+=span){
           // Distant hills have a moving cut-out for the fine road surface.
@@ -1434,9 +1437,9 @@ export class DriveRenderer {
       const travel=group.map(car=>car.parked?0:this.travel.sample(car.id,car,time));
       const spin=new THREE.Matrix4();
       const poses=group.map(car=>{
-        const pose=surfacePose(this.elevation,car,car.heading,car.length*.65,car.width*.85);
-        const position=new THREE.Vector3(car.x-this.base.x,pose.height+(car.parked?.14:.12),car.y-this.base.y);
-        rotation.setFromEuler(new THREE.Euler(pose.pitch,-car.heading,pose.roll,"YXZ"));
+        const pose=surfacePose(this.surface?.profile||this.elevation,car,car.heading,car.length*.65,car.width*.85);
+        const position=new THREE.Vector3(car.x-this.base.x,pose.height+(car.lift||0)+(car.parked?.14:.12),car.y-this.base.y);
+        rotation.setFromEuler(new THREE.Euler(car.airPitch??pose.pitch,-car.heading,pose.roll,"YXZ"));
         return new THREE.Matrix4().compose(position,rotation,scale);
       });
       if(trails)group.forEach((car,i)=>{
@@ -1672,7 +1675,7 @@ export class DriveRenderer {
     this.interior.visible = true;
     this.externalCar.visible = false;
     const pose = surfacePose(
-      this.elevation,
+      this.surface?.profile||this.elevation,
       state.position,
       state.heading,
       this.car.wheelbase,
@@ -1680,12 +1683,12 @@ export class DriveRenderer {
     );
     this.rig.position.set(
       state.position.x - this.base.x,
-      pose.height + 0.125,
+      pose.height + 0.125+(state.raceStatus?.lift||0),
       state.position.y - this.base.y,
     );
     const sprint=state.raceStatus;
     const pitch=sprint&&state.speed>1?sprint.gas*.009-sprint.brake*.024:0;
-    this.rig.rotation.set(pose.pitch+pitch, -state.heading, pose.roll+(sprint?.slip||0)*.28+(state.roll||0)+(state.shake||0), "YXZ");
+    this.rig.rotation.set((sprint?.airPitch??pose.pitch)+pitch, -state.heading, pose.roll+(sprint?.slip||0)*.28+(state.roll||0)+(state.shake||0), "YXZ");
     this.sun.target.position.copy(this.rig.position);
     this.sun.position.copy(this.rig.position).addScaledVector(SUN_DIRECTION, 220);
     this.sky.position.copy(this.rig.position);

@@ -70,7 +70,7 @@ body.on-title #splash .title-menu .menu-item.secondary{background:none;padding:5
 body.on-title #splash .title-menu .menu-item.secondary:is(:hover,.active,:focus-visible){color:var(--boost)}
 body.on-title #splash .title-menu .menu-hint{display:none}
 body.on-title #splash .title-lang{border:none}
-body.on-title #splash .title-tagline{letter-spacing:.025em}
+body.on-title #splash .title-tagline{letter-spacing:0;white-space:normal;max-width:min(87vw,42em);line-height:1.35;text-wrap:balance}
 @media(orientation:portrait){
  #drive-room{--pad:4.5vw;padding-bottom:max(3vh,env(safe-area-inset-bottom));background:linear-gradient(#040b1bd9,transparent 46%,#03091c33 54%,#040b1bfa 88%)}
  #drive-room .room-head{height:62px;gap:6px;font-size:16px}
@@ -116,7 +116,7 @@ body.on-title #splash .title-tagline{letter-spacing:.025em}
  body.on-title #splash .title-menu{width:65vw;bottom:6%;gap:2px}
  body.on-title #splash .title-menu button.menu-item:not(.secondary){min-height:52px;font-size:16px;padding:6px 12px}
  body.on-title #splash .title-menu .menu-item.secondary{font-size:11px}
- body.on-title #splash .title-tagline{display:none}
+ body.on-title #splash .title-tagline{display:block;font-size:11px;max-width:60vw;margin:0}
 }
 @media(max-height:360px){.room-note,.room-head span{display:none}}
 @media(prefers-reduced-motion:reduce){#room-go svg{animation:none}}

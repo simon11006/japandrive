@@ -5,7 +5,7 @@ export function layoutTrack(track,w,h){
   const prev=cache.get(track);
   if(prev&&prev.w===w&&prev.h===h)return prev;
   const a=track.route[0],b=track.route.at(-1);
-  const angle=Math.atan2(b.y-a.y,b.x-a.x),u=Math.cos(angle),v=Math.sin(angle);
+  const angle=track.def.lap?0:Math.atan2(b.y-a.y,b.x-a.x),u=Math.cos(angle),v=Math.sin(angle);
   const points=track.route.map(p=>({x:(p.x-a.x)*u+(p.y-a.y)*v,y:(p.y-a.y)*u-(p.x-a.x)*v}));
   const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
   const l=Math.min(...xs),r=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
@@ -32,7 +32,7 @@ export function drawSprintMap(c,w,h,{track,along,rivals,rank,time,boost,charge,r
   };
   line(track.def.metres,'#233951',.07);
   line(track.def.metres,'#d9ebff',.034);
-  line(Math.max(0,Math.min(along,track.def.metres)),'#15dbed',.037);
+  line(track.def.lap?along%track.def.lap:Math.max(0,Math.min(along,track.def.metres)),'#15dbed',.037);
   const dot=(p,r,color)=>{c.beginPath();c.arc(p.x,p.y,h*r,0,Math.PI*2);c.fillStyle=color;c.fill()};
   dot(points[0],.03,'#29d8dc');
   for(const car of rivals)if(!Number.isFinite(car.finish))dot(sample(car.progress),.019,'#ff925a');
