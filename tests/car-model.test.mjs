@@ -176,3 +176,17 @@ test("paint stops flush at both glass seals without filling the cabin",()=>{
    disposeCarModel(group);
  }
 });
+
+test('door trim meets both opaque sills and side glass stays tinted',()=>{
+ for(const {id} of VEHICLES){
+  const model=makeCarModel(id);
+  for(const name of ['door-liner','inner-window-sill','interior-painted-cabin-side']){
+   const parts=model.children.filter(o=>o.name===name);
+   assert.equal(parts.length,2);
+   for(const part of parts)assert.ok(!part.material.transparent&&part.material.depthWrite);
+  }
+  for(const pane of model.children.filter(o=>o.name.startsWith('side-window-')))
+    assert.ok(pane.material.opacity>=.7&&pane.material.opacity<1);
+  disposeCarModel(model);
+ }
+});

@@ -255,13 +255,13 @@ function makeMaterials(id, paint) {
       clearcoat: 1,
       clearcoatRoughness: 0.05,
       transparent: true,
-      opacity: 0.38,
+      opacity: 0.57,
       depthWrite: false,
       envMapIntensity: 0.8,
       side: T.DoubleSide,
     }),
     sideGlass: new T.MeshPhysicalMaterial({
-      name: "tinted side glass", transparent:true, depthWrite:false, opacity:.51,
+      name: "tinted side glass", transparent:true, depthWrite:false, opacity:.72,
       color: "#16282e",
       metalness: 0.08,
       roughness: 0.32,
@@ -271,7 +271,7 @@ function makeMaterials(id, paint) {
       side: T.DoubleSide,
     }),
     privacy: new T.MeshPhysicalMaterial({
-      name: "rear privacy glass", transparent:true, depthWrite:false, opacity:.68,
+      name: "rear privacy glass", transparent:true, depthWrite:false, opacity:.87,
       color: "#0c151d",
       metalness: 0.08,
       roughness: 0.42,
@@ -568,6 +568,10 @@ function addCabin(group, p, m, id, sideX) {
     m.piano,
     [0, 1, 0],
   );
+  surface(group,'headliner',12,6,(u,v)=>{
+    const z=lerp(p.roof[0][0],p.roof.at(-1)[0],u),t=2*v-1;
+    return [t*sample(p.roof,z,2),sample(p.roof,z,1)-.034*t*t-.009,z];
+  },m.black,[0,-1,0]);
   roof.userData.exteriorShell = true;
   for (const [name, data, mat, normal] of [
     ["windshield", p.windshield, m.glass, [0, 0.5, -1]],
@@ -666,6 +670,8 @@ function addCabin(group, p, m, id, sideX) {
       windows,
       2,
     );
+    mappedPanel(group,'interior-painted-cabin-side',perimeter,m.black,
+      (z,y)=>point([z,y],-.006),[-side,0,0],windows,1);
     windows.forEach((poly, i) => {
       const pane = mappedPanel(
         group,
@@ -752,8 +758,27 @@ function addCabin(group, p, m, id, sideX) {
   box(group,'cabin-display',[.27,.134,.026],[0,height+.047,dashZ+.17],m.piano,.012);
   box(group,'instrument-hood',[.34,.092,.19],[.4,height+.012,dashZ+.1],m.seat,.036);
   box(group,'console',[.21,.24,.74],[0,height-.35,dashZ+.55],m.black,.045);
+  // The inner trim follows the actual glass cutouts, including the rising
+  // rear quarter. Share geometry so the glass seal has no view-dependent gaps.
+  const lining=m.black.clone();
+  lining.side=T.BackSide;
+  for(const panel of [...group.children]){
+    if(['front-pillar-shoulder','rear-pillar-shoulder'].includes(panel.name))
+      mesh(group,'interior-'+panel.name,panel.geometry,lining);
+  }
   for(const sign of [-1,1]){
-    box(group,'door-liner',[.055,height-.38,rear-front],[sign*.764,(height+.32)/2,(front+rear)/2],m.black,.024);
+    const edge=u=>{
+      const z=lerp(front,rear,u),y=sample(p.body,z,2);
+      return [sign*sideX(z,y),y,z];
+    };
+    surface(group,'door-liner',40,2,(u,v)=>{
+      const [x,y,z]=edge(u);
+      return [x-sign*(.085+.015*Math.sin(Math.PI*v)),lerp(.35,y,v),z];
+    },m.black,[-sign,0,0]);
+    surface(group,'inner-window-sill',40,1,(u,v)=>{
+      const [x,y,z]=edge(u);
+      return [x-sign*.085*v,y-.003*v,z];
+    },m.black,[0,1,0]);
   }
   for (const side of [-1, 1])
     for (const row of (id==="trail"?[0]:[0,1])) {

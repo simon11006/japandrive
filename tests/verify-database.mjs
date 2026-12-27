@@ -48,9 +48,10 @@ await check(401,'sprintV1/unknown/'+uid,uid,{tag:'ABC',cs:12000,at:{'.sv':'times
 await check(200,path,uid,{...entry,score:115,tag:'RACER6'});
 await check(401,path,uid,{...entry,score:120,tag:'RACER77'});
 const finish={tag:'RACER6',cs:18000,at:{'.sv':'timestamp'}};
-for(const track of ['neon','blue','pine'])for(let stars=1;stars<=5;stars++){
+for(const track of ['neon','blue','pine','sky'])for(let stars=1;stars<=5;stars++){
  const board='sprintFinishV3/'+track+'/'+stars,own=board+'/'+uid;
  await check(401,own,null,finish);
+ await check(401,own,uid,{...finish,cs:9800});
  await check(200,own,uid,finish);
  await check(401,own,uid,finish);
  await check(401,own,'other',{...finish,cs:16000});
