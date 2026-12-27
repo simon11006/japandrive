@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="result-compact.css" />
     <link rel="stylesheet" href="drive-stage.css?v=32" />
     <link rel="stylesheet" href="drive-room.css?v=28" />
+    <link rel="stylesheet" href="home.css" />
   <style>
 body .lang-switch,body.on-title .title-lang{border:none;background:#0c1829e8}
 .lang-switch select{appearance:none;background:none;color:white;padding:8px 28px 8px 12px;max-width:175px;font:600 14px system-ui;border:none;cursor:pointer}
@@ -27,9 +28,18 @@ body .lang-switch,body.on-title .title-lang{border:none;background:#0c1829e8}
 body.driving .lang-switch{display:none}
 @media(max-width:650px){.lang-switch select{max-width:124px;font-size:12px}}
 html[lang=ar] :is(.menu-item span,.menu-hint,.title-tagline){direction:rtl;letter-spacing:normal}
+/* The very first paint shares the live title's layout and camera framing. */
+body.on-title #splash.title-screen,body.on-title #splash .title-logo{animation:none}
+#title-frame{position:absolute;inset:0;pointer-events:none}
+#title-frame img{width:100%;height:100%;object-fit:cover;object-position:69% 50%}
+@media(orientation:portrait){#title-frame img{object-position:center}}
+.title-lang:not(:has(select)){visibility:hidden}
+#splash[data-localizing] :is(.title-eyebrow,.title-tagline,.title-menu,.title-footer,.stage-card){visibility:hidden}
+#title-menu[data-pending] button{cursor:progress}
+#title-menu button[aria-busy=true]{filter:brightness(1.25);translate:0 -5px}
 </style>
 </head>
-  <body>
+  <body class="on-title">
     <canvas id="scene" aria-label="좌측통행 3D 운전 화면"></canvas><canvas id="world" hidden></canvas>
     <button id="mobile-fullscreen" data-fullscreen aria-label="전체화면으로 전환">⛶ 전체화면</button>
     <dialog id="fullscreen-help"><h2>더 넓은 화면에서 운전하기</h2><p>이 브라우저에서는 전체화면 전환을 지원하지 않습니다.</p><p>iPhone·iPad에서는 Safari의 공유 메뉴에서 <b>홈 화면에 추가</b>한 뒤 아이콘으로 실행하세요. 가로로 돌리면 앞 도로와 조작 버튼을 더 넓게 볼 수 있습니다.</p><form method="dialog"><button class="primary">확인</button></form></dialog>
@@ -41,7 +51,14 @@ html[lang=ar] :is(.menu-item span,.menu-hint,.title-tagline){direction:rtl;lette
         ><button id="view-open">시야 설정</button><button id="help-open">설명서 <kbd>H</kbd></button><button id="menu" hidden>코스 변경</button>
       </div>
     </header>
-    <section id="splash" class="splash title-screen">
+    <section id="splash" class="splash title-screen" data-localizing>
+      <div class="home-hero" id="home-top">
+      <picture id="title-frame" aria-hidden="true">
+        <source media="(max-aspect-ratio: 3/5)" srcset="screenshots/title-phone.webp">
+        <source media="(aspect-ratio < 1/1)" srcset="screenshots/title-tall.webp">
+        <source media="(max-aspect-ratio: 3/2)" srcset="screenshots/title-tablet.webp">
+        <img src="screenshots/title-wide.webp" fetchpriority="high" alt="">
+      </picture>
       <div class="title-shade" aria-hidden="true"></div>
       <span class="lang-switch title-lang" role="group" aria-label="언어">🌐</span>
       <div class="title-letterbox top" aria-hidden="true"></div>
@@ -52,8 +69,8 @@ html[lang=ar] :is(.menu-item span,.menu-hint,.title-tagline){direction:rtl;lette
         <p class="title-tagline">좌측통행 운전 연습 · 레이싱 게임</p>
       </div>
       <button hidden id="press-start" class="press-start"><span>드라이브를 시작하세요 <b>→</b></span><small>아무 키나 누르거나 터치하세요</small></button>
-      <nav id="title-menu" class="title-menu" aria-label="메인 메뉴" hidden>
-        <button id="play" class="menu-item" data-hint="코스와 차량을 고르고, 나만의 드라이브를 시작하세요."><i data-copy="연습|DRIVE">DRIVE</i><span>운전 연습</span><em>→</em></button>
+      <nav id="title-menu" class="title-menu" aria-label="메인 메뉴">
+        <button id="play" class="menu-item active" data-hint="코스와 차량을 고르고, 나만의 드라이브를 시작하세요."><i data-copy="연습|DRIVE">DRIVE</i><span>운전 연습</span><em>→</em></button>
         <button id="race-play" class="menu-item" data-hint="20대 출전 · 결승선을 먼저 통과하세요!"><i data-copy="경주|SPRINT">SPRINT</i><span>레이싱 게임</span><em>»</em></button>
         <button id="quick-play" class="menu-item secondary" data-hint="모토부 · 첫 드라이브 / 6–8분 / 바로 출발"><span>빠른 출발</span></button>
         <button id="title-view" class="menu-item secondary" data-hint="운전석 시야와 좌석 위치를 조절합니다."><span>시야 설정</span></button>
@@ -61,16 +78,18 @@ html[lang=ar] :is(.menu-item span,.menu-hint,.title-tagline){direction:rtl;lette
         <button id="title-sources" class="menu-item secondary" data-hint="지도·차량 자료와 재현 범위"><span>크레딧</span></button>
         <p id="menu-hint" class="menu-hint" aria-live="polite"></p>
       </nav>
-      <div class="title-garage"><button id="title-prev" aria-label="이전 차량">‹</button><span id="title-model" aria-live="polite"></span><button id="title-next" aria-label="다음 차량">›</button></div>
+      <div class="title-garage"><button id="title-prev" aria-label="이전 차량">‹</button><span id="title-model" aria-live="polite">KL   /   AERIS GT</span><button id="title-next" aria-label="다음 차량">›</button></div>
       <aside class="stage-card"><small><span data-copy="운전|DRIVE"></span> / 01</small><strong><span data-copy="일본|Japan"></span> · <span data-copy="호주|Australia"></span> · <span data-copy="뉴질랜드|New Zealand"></span></strong><span id="course-total">3개국 · 19개 코스 · 5–10분</span><a id="game-about" href="./ko/">게임 소개 ↗</a><canvas id="intro-map" hidden aria-label="선택한 드라이브 코스 지도"></canvas></aside>
       <footer class="title-footer">
         <div class="title-loading">
           <p id="intro-status" role="status">드라이브 코스를 불러오는 중…</p>
           <div class="load-bar" aria-hidden="true"><i></i></div>
         </div>
-        <span class="title-keys"><kbd>↑</kbd><kbd>↓</kbd> 선택 <kbd>Enter</kbd> 결정 <kbd>Esc</kbd> 뒤로</span>
+        <a class="explore" href="#home-info" data-lang="localized"><span data-copy="코스 둘러보기|Explore courses">Explore courses</span> <b aria-hidden="true">↓</b></a>
         <span class="title-version"><span data-copy="테스트|Test">TEST</span> 0.34</span>
       </footer>
+      </div>
+      <div id="home-info" data-lang="localized" tabindex="-1"><!-- home-content --></div>
     </section>
     <main id="drive-room" aria-label="드라이브 준비" hidden></main>
     <div hidden inert>
@@ -277,8 +296,8 @@ html[lang=ar] :is(.menu-item span,.menu-hint,.title-tagline){direction:rtl;lette
           <h3>APEX SPRINT</h3>
           <ul class="manual-list">
             <li>20대가 결승 순위를 겨룹니다. 카운트다운 후 ↑로 가속하고 ↓로 제동하세요. ← → 키를 길게 누르면 더 꺾입니다.</li>
-            <li>앞차 뒤에서 달리거나 추월하고, 충돌 없이 코너를 돌거나 청록색 패드를 지나면 충전됩니다. 패드는 35%p 충전과 함께 0.8초간 최대 18 km/h를 더합니다.</li>
-            <li>100%에서 버튼이 빛나면 SPACE 또는 BOOST로 2.6초간 가속합니다. 이후 6초간 충전이 멈춥니다. 충돌하면 부스트가 꺼집니다.</li>
+            <li>앞차 뒤에서 달리거나 추월하고, 충돌 없이 코너를 돌거나 청록색 패드를 지나면 충전됩니다. 패드는 35%p 충전과 함께 1.2초간 최대 18 km/h를 더합니다.</li>
+            <li>100%에서 버튼이 빛나면 SPACE 또는 BOOST를 누르세요. 3.5초간 최고속도가 12% 높아집니다. 이후 6초간 충전이 멈춥니다. 충돌하면 부스트가 꺼집니다.</li>
             <li>왼쪽 지름길과 좁은 구간에 주의하세요. 오른쪽 두 차로에는 맞은편 차량이 옵니다. 도로 이탈 시 3초가 추가됩니다.</li>
             <li>세계 랭킹은 코스와 난이도별로 나뉘며 페널티를 포함한 완주 시간으로 경쟁합니다. 완주 시 순위와 추월, 무충돌 보너스로 XP를 얻고 도색과 휠 색상을 해금합니다.</li>
           </ul>
@@ -460,6 +479,8 @@ html[lang=ar] :is(.menu-item span,.menu-hint,.title-tagline){direction:rtl;lette
     </div>
     <output id="telemetry" class="sr-only" aria-live="off"></output>
     <script type="module" src="game.js"></script>
+    <!-- Resolve through the same build import map as game.js. -->
+    <script type="module" async>import './title-locale.mjs';</script>
   <noscript><a href="./ko/">한국어</a> <a href="./en/">English</a></noscript>
 </body>
 </html>

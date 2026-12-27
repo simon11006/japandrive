@@ -1,4 +1,5 @@
 {
+ "Explore courses": "Посмотреть трассы",
  "Flashing signals in Japan:": "Сигналы вспыхивания в Японии:",
  "Indicators (Japan):": "Показатели (Япония):",
  "Course": "Маршрут",
@@ -554,8 +555,8 @@
  "Naha Airport Intl. Terminal": "Аэропорт Наха Intl.",
  "ODAL Rent-a-car Naha Airport": "ODAL Rent-a-car Аэропорт Наха",
  "Race 19 rivals to the finish. After the countdown use ↑ to accelerate and ↓ to brake. Hold ← or → to steer further.": "На старте 19 соперников. После обратного отсчёта жмите ↑ для разгона и ↓ для торможения. Удерживайте ← или →, чтобы сильнее повернуть руль.",
- "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 0.8 s.": "Держитесь в воздушном мешке за соперником, обгоняйте и проходите повороты без контакта, чтобы накопить заряд. Бирюзовые полосы дают 35 единиц заряда и прибавляют до 18 км/ч за 0,8 с.",
- "When the button glows at 100%, press SPACE or tap BOOST for 2.6 seconds of acceleration. Charging resumes 6 seconds later. Impacts cancel boost.": "При полном заряде нажмите пробел или коснитесь светящейся кнопки. Ускорение действует 2,6 с, затем зарядка приостанавливается на 6 с. Столкновение прерывает ускорение.",
+ "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 1.2 s.": "Держитесь в воздушном мешке за соперником, обгоняйте и проходите повороты без контакта, чтобы накопить заряд. Бирюзовые полосы дают 35 единиц заряда и прибавляют до 18 км/ч за 1,2 с.",
+ "At 100%, press Space or tap the glowing boost button to raise your top speed by 12% for 3.5 seconds. Charging pauses for 6 seconds afterwards. A crash cancels the boost.": "При полном заряде нажмите пробел или коснитесь светящейся кнопки. Максимальная скорость вырастет на 12% на 3,5 с. Затем зарядка приостановится на 6 с. Столкновение прерывает ускорение.",
  "Watch for the inside shortcut and narrowing road. The two right lanes carry oncoming traffic. Leaving the track adds three seconds.": "Слева можно срезать путь. Следите за сужениями дороги. Две правые полосы — встречные. Выезд за пределы трассы добавляет 3 с.",
  "World rankings compare full race times including penalties by track and difficulty. Finish to earn XP for position, passing and clean driving. Unlock paint and rim colors.": "Мировой рейтинг ведётся отдельно для каждой трассы и сложности с учётом штрафов. На финише вы получаете опыт за место, обгоны и чистую езду и открываете новые цвета кузова и дисков.",
  "Brake in practice, boost in racing": "Тормоз на тренировке, ускорение в гонке",

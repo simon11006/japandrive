@@ -31,7 +31,7 @@ import {StreetEncounters,pedestrianGreen} from './street-encounters.mjs';
 import {PeopleModels} from './people-model.mjs';
 import {MenuStage} from './menu-stage.mjs';
 import { driverEye, verticalFov, viewSettings, lookIntoTurn, GLANCE } from "./driver-view.mjs";
-import { steeringLimit } from "./vehicles.mjs";
+import { steeringLimit, sprintBoost } from "./vehicles.mjs";
 import {
   makeSky,
   SUN_DIRECTION,
@@ -217,6 +217,12 @@ export function renderRatio(level,w,h,dpr){
   const pixels=[1300000,2400000,4500000][level];
   const ratio=[.8,Math.min(dpr,1.25),Math.min(2,Math.max(1.4,dpr))][level];
   return Math.min(ratio,Math.sqrt(pixels/Math.max(1,w*h)),4096/Math.max(1,w,h));
+}
+
+// Distribute the three rear views across the existing quality interval.
+// A fresh cockpit needs one complete set before any mirror is displayed.
+export function mirrorDue(frame,interval,index,count){
+  return frame===0 || frame%interval===Math.floor(index*interval/count);
 }
 
 import {WheelTravel} from './wheel-travel.mjs';
@@ -486,6 +492,13 @@ export class DriveRenderer {
       for(const o of this.world.children)if(o.geometry?.type==='PlaneGeometry')o.position.y=-15;
     }else this.ocean.position.y=-.45;
     this.terrainCenter = null;
+    this.terrainBuild = null;
+    disposeGroup(this.terrainGroup,this.shared);
+    this.terrainTiles = new Map();
+    this.terrainMaterial = new THREE.MeshStandardMaterial({
+      vertexColors:true,roughness:1,
+      ...(regional?{bumpMap:this.textures.grass,bumpScale:.06}:{map:this.textures.grass})
+    });
     this.setTerrain(base);
     this.lastRoads = "";
     this.setRoads(roads);
@@ -517,7 +530,19 @@ export class DriveRenderer {
     if(course?.maneuvers)this.setManeuvers(course.route,course.maneuvers,roads);
     this.setCar(car);
     if (projection) this.addAerial(projection, course?.aerial);
-    if(course?.race)decorateRace(this,course.race);
+    this.padTrails=null;
+    if(course?.race){
+      decorateRace(this,course.race);
+      // One shared pair of cyan ribbons per rival, only on a real pad hit.
+      const strip=new THREE.BufferGeometry();
+      strip.setAttribute('position',new THREE.Float32BufferAttribute([-.085,0,0,.085,0,0,0,0,1],3));
+      this.padTrails=new THREE.InstancedMesh(strip,new THREE.MeshBasicMaterial({
+        color:0x37ffeb,side:THREE.DoubleSide,transparent:true,opacity:.84,depthWrite:false,toneMapped:false
+      }),38);
+      this.padTrails.frustumCulled=false;
+      this.padTrails.count=0;
+      this.environmentGroup.add(this.padTrails);
+    }
     else if (course) {
       const paths=buildCourseEnvironment(this, {...course, roads, features, coast});
       this.encounters.connectSidewalks(paths,this.pedestrianObstacles);
@@ -525,16 +550,46 @@ export class DriveRenderer {
   }
   setTerrain(focus) {
     const center = { x: Math.round(focus.x / 400) * 400, y: Math.round(focus.y / 400) * 400 };
-    if (this.terrainCenter && center.x === this.terrainCenter.x && center.y === this.terrainCenter.y) return;
-    this.terrainCenter = center;
-    disposeGroup(this.terrainGroup,this.shared);
-    const positions = [],
-      colors = [],
-      regional=REGIONAL_SCENERY[this.course?.style];
+    if(!this.terrainBuild){
+      if(center.x===this.terrainCenter?.x&&center.y===this.terrainCenter?.y)return;
+      this.terrainBuild=this.buildTiles(center);
+    }
+    // Keep the previous surface until the incoming strip is complete.
+    // The initial build must finish before the first view of a course.
+    const start=performance.now();
+    do {
+      if(this.terrainBuild.next().done){this.terrainBuild=null;return}
+    } while(!this.terrainCenter||performance.now()-start<1.25);
+  }
+  *buildTiles(center){
+    const regional=REGIONAL_SCENERY[this.course?.style];
     const tiers=[{range:1600,step:25,inner:0},...(regional?[{range:this.course.style==='queenstown'?14000:8000,step:200,inner:1600}]:[])];
+    const keep=new Set();
     for(const {range,step,inner}of tiers){
-    for (let x = center.x - range; x < center.x + range; x += step)
-      for (let y = center.y - range; y < center.y + range; y += step) {
+      const span=16*step;
+      for(let x=center.x-range;x<center.x+range;x+=span)
+        for(let y=center.y-range;y<center.y+range;y+=span){
+          // Distant hills have a moving cut-out for the fine road surface.
+          const key=[step,x,y,inner?center.x:0,inner?center.y:0].join('/');
+          keep.add(key);
+          if(this.terrainTiles.has(key))continue;
+          const tile=this.terrainTile(x,y,Math.min(x+span,center.x+range),Math.min(y+span,center.y+range),step,inner,center);
+          this.terrainTiles.set(key,tile);
+          yield;
+        }
+    }
+    for(const [key,tile] of this.terrainTiles){
+      if(!keep.has(key)){
+        this.terrainTiles.delete(key);
+        if(tile){this.terrainGroup.remove(tile);tile.geometry.dispose()}
+      }else if(tile&&!tile.parent)this.terrainGroup.add(tile);
+    }
+    this.terrainCenter=center;
+  }
+  terrainTile(left,top,right,bottom,step,inner,center){
+    const positions=[],colors=[];
+    for (let x = left; x < right; x += step)
+      for (let y = top; y < bottom; y += step) {
         if(inner&&Math.abs(x+step/2-center.x)<inner&&Math.abs(y+step/2-center.y)<inner)continue;
         if (this.coastRing && !pointInRing([x + step / 2, y + step / 2], this.coastRing)) continue;
         const pts = [
@@ -543,30 +598,31 @@ export class DriveRenderer {
           { x: x + step, y: y + step },
           { x, y: y + step },
         ];
-        for (const i of [0, 2, 1, 0, 3, 2]) {
-          const h = this.elevation(pts[i]);
-          const ground=this.course?.race?.terrainHeight?.(pts[i],h)??h;
-          positions.push(pts[i].x - this.base.x, ground, pts[i].y - this.base.y);
+        for (const p of pts) {
+          const h = this.elevation(p);
+          p.ground=this.course?.race?.terrainHeight?.(p,h)??h;
           // Lowland fields and settlements are paler; hills carry denser forest.
-          const slope=Math.abs(this.elevation({x:pts[i].x+step,y:pts[i].y})-h)/step;
-          const c = this.course?.race?.def.id==='pine'
+          const slope=Math.abs(this.elevation({x:p.x+step,y:p.y})-h)/step;
+          p.color = this.course?.race?.def.id==='pine'
             ? new THREE.Color('#586348').lerp(new THREE.Color('#9c915e'),.5+.25*Math.sin(x*.12)+.25*Math.cos(y*.09))
             : new THREE.Color(regionalGroundColor(this.course?.style,h,slope));
+        }
+        for(const i of [0,2,1,0,3,2]){
+          const p=pts[i],c=p.color;
+          positions.push(p.x-this.base.x,p.ground,p.y-this.base.y);
           colors.push(c.r, c.g, c.b);
         }
       }
-    }
+    if(!positions.length)return null;
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     g.computeVertexNormals();
     planarUV(g, 9);
-    const mesh = new THREE.Mesh(
-      g,
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, ...(regional?{bumpMap:this.textures.grass,bumpScale:.06}:{map:this.textures.grass}) }),
-    );
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g,this.terrainMaterial);
     mesh.receiveShadow = true;
-    this.terrainGroup.add(mesh);
+    return mesh;
   }
   addAerial(projection, tiles) {
     tiles ||= Array.from({length:15},(_,i)=>({z:18,x:224191+Math.floor(i/3),y:110898+i%3,path:`references/gsi-18-${224191+Math.floor(i/3)}-${110898+i%3}.jpg`}));
@@ -957,6 +1013,7 @@ export class DriveRenderer {
     for (const m of this.mirrors) m.target.dispose();
     this.mirrors = [];
     for(const mirror of this.overlayMirrors||[])mirror.label.remove();
+    this.frame=0;
     this.overlayMirrors = [];
     this.meter.texture.dispose();
     this.meter = canvasTexture(car.id === "prius" ? 640 : 768, 256);
@@ -1291,6 +1348,8 @@ export class DriveRenderer {
     }
   }
   syncTraffic(cars, time, eye) {
+    const trails=this.padTrails;
+    if(trails)trails.count=0;
     // Batch each shared body part so dense traffic also works on small screens.
     const matrix = new THREE.Matrix4(),
       rotation = new THREE.Quaternion(),
@@ -1380,6 +1439,15 @@ export class DriveRenderer {
         rotation.setFromEuler(new THREE.Euler(pose.pitch,-car.heading,pose.roll,"YXZ"));
         return new THREE.Matrix4().compose(position,rotation,scale);
       });
+      if(trails)group.forEach((car,i)=>{
+        if(!car.padBoost||car.braking||car.oncoming||car.parked||car.speed<2)return;
+        const fade=Math.min(1,car.padBoost*4,(sprintBoost.padSeconds-car.padBoost)*8);
+        for(const side of [-1,1]){
+          spin.makeScale(fade,1,fade*Math.min(2.6,car.speed*.08));
+          spin.setPosition(side*car.width*.34,.22,car.length*.5-.14);
+          trails.setMatrixAt(trails.count++,matrix.multiplyMatrices(poses[i],spin));
+        }
+      });
       for (const part of parts) {
         const geo=part.mesh.geometry,near=geo.userData.nearCount;
         if(near)geo.setDrawRange(distant?near:0,distant?geo.index.count-near:near);
@@ -1412,6 +1480,7 @@ export class DriveRenderer {
         }
       }
     }
+    if(trails?.count)trails.instanceMatrix.needsUpdate=true;
     for (const item of this.signalHeads) {
       for (const head of item.heads) {
         const phase=signalPhase(item.signal,head.heading,time),flashing=phase.startsWith('flash'),
@@ -1649,7 +1718,7 @@ export class DriveRenderer {
       if (portrait) this.camera.position.set(eye.x - 0.22, eye.y + 0.02, eye.z + 0.1);
       else this.camera.position.copy(eye);
       const boost=state.raceStatus?.boost||0;
-      const rush=boost>0?Math.min(1,(2.6-boost)*5,boost*2.4):0;
+      const rush=boost>0?Math.min(1,(sprintBoost.manualSeconds-boost)*5,boost*2.4):0;
       this.camera.fov = verticalFov(view, this.camera.aspect)+rush*13+(sprint?Math.min(5,state.speed*.13):0);
     }
     this.camera.updateProjectionMatrix();
@@ -1674,13 +1743,15 @@ export class DriveRenderer {
       this.reverseGuidesGroup.visible = false;
       this.navigation.material.map = this.reverseTarget.texture;
     } else this.navigation.material.map = this.nav.texture;
-    if (this.frame++ % this.mirrorEvery === 0) {
+    const frame=this.frame++;
+    if (frame===0 || this.mirrors.some((_,i)=>mirrorDue(frame,this.mirrorEvery,i,this.mirrors.length))) {
       this.interior.visible = false;
       this.externalCar.position.copy(this.rig.position);
       this.externalCar.rotation.copy(this.rig.rotation);
       this.rig.updateMatrixWorld(true);
       for (const part of this.externalCar.userData.mirrors || []) part.visible = false;
-      for (const m of this.mirrors) {
+      for (const [index,m] of this.mirrors.entries()) {
+        if(!mirrorDue(frame,this.mirrorEvery,index,this.mirrors.length))continue;
         this.externalCar.visible = m.side !== 0;
         const source = this.rig.localToWorld(m.mount.clone()),
           // Adjusted as taught: the car's flank just visible on the inner edge.
@@ -1690,7 +1761,11 @@ export class DriveRenderer {
         m.camera.up.copy(up);
         m.camera.lookAt(source.clone().addScaledVector(direction, 30));
         this.renderer.setRenderTarget(m.target);
-        this.renderer.render(this.scene, m.camera);
+        // Reuse the sun's shadow map. Only the forward pass refreshes it.
+        const shadows=this.renderer.shadowMap,auto=shadows.autoUpdate;
+        shadows.autoUpdate=false;
+        try {this.renderer.render(this.scene, m.camera)}
+        finally {shadows.autoUpdate=auto}
       }
       this.externalCar.visible = false;
       for (const part of this.externalCar.userData.mirrors || []) part.visible = true;

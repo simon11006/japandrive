@@ -1,4 +1,5 @@
 {
+ "Explore courses": "استكشف المسارات",
  "Flashing signals in Japan:": "إشارات الارتطام في اليابان:",
  "Indicators (Japan):": "المؤشرات (اليابان):",
  "Course": "المسار",
@@ -489,8 +490,8 @@
  "Naha Airport Intl. Terminal": "مطار نهى",
  "ODAL Rent-a-car Naha Airport": "مطار نهـا",
  "Race 19 rivals to the finish. After the countdown use ↑ to accelerate and ↓ to brake. Hold ← or → to steer further.": "نافس 19 متسابقًا. بعد العد التنازلي اضغط ↑ للتسارع و↓ للفرملة. اضغط مطولًا على ← أو → لزيادة زاوية التوجيه.",
- "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 0.8 s.": "استفد من السحب الهوائي خلف المنافسين وتجاوزهم واجتز المنعطفات دون احتكاك لشحن التعزيز. تمنحك الشرائط الفيروزية 35 نقطة شحن وتزيد سرعتك بما يصل إلى 18 كم/س خلال 0.8 ثانية.",
- "When the button glows at 100%, press SPACE or tap BOOST for 2.6 seconds of acceleration. Charging resumes 6 seconds later. Impacts cancel boost.": "عند اكتمال الشحن، اضغط على مفتاح المسافة أو زر التعزيز المضيء للتسارع لمدة 2.6 ثانية. يتوقف الشحن بعدها لمدة 6 ثوانٍ. الاصطدام يلغي التعزيز.",
+ "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 1.2 s.": "استفد من السحب الهوائي خلف المنافسين وتجاوزهم واجتز المنعطفات دون احتكاك لشحن التعزيز. تمنحك الشرائط الفيروزية 35 نقطة شحن وتزيد سرعتك بما يصل إلى 18 كم/س خلال 1.2 ثانية.",
+ "At 100%, press Space or tap the glowing boost button to raise your top speed by 12% for 3.5 seconds. Charging pauses for 6 seconds afterwards. A crash cancels the boost.": "عند اكتمال الشحن، اضغط على مفتاح المسافة أو زر التعزيز المضيء لرفع السرعة القصوى بنسبة 12% لمدة 3.5 ثانية. يتوقف الشحن بعدها لمدة 6 ثوانٍ. الاصطدام يلغي التعزيز.",
  "Watch for the inside shortcut and narrowing road. The two right lanes carry oncoming traffic. Leaving the track adds three seconds.": "انتبه للطريق المختصر يسارًا وللمقاطع الضيقة. المساران على اليمين لحركة السير المعاكسة. الخروج عن المسار يضيف 3 ثوانٍ إلى زمنك.",
  "World rankings compare full race times including penalties by track and difficulty. Finish to earn XP for position, passing and clean driving. Unlock paint and rim colors.": "لكل حلبة ومستوى صعوبة ترتيب عالمي مستقل يشمل وقت العقوبات. عند إنهاء السباق تكسب نقاط خبرة حسب مركزك وتجاوزاتك والقيادة دون اصطدام، لتفتح ألوانًا جديدة للسيارة والجنوط.",
  "Brake in practice, boost in racing": "فرامل في التدريب وتعزيز في السباق",

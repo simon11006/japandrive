@@ -282,7 +282,7 @@ test('each race field changes lanes and passes at different speeds without overl
  }
 });
 
-test('default pack returns from overtakes and runs about five minutes',()=>{
+test('default pack returns from overtakes and finishes in three to four minutes',()=>{
  for(const def of tracks){
    const world=makeRace(def),r=new RaceClock(world);
    const outside=new Set(),returned=new Set();
@@ -295,13 +295,13 @@ test('default pack returns from overtakes and runs about five minutes',()=>{
    }
    assert.ok(returned.size>0&&r.detours.size>0,def.id);
    const median=r.rivals.map(b=>b.finish).sort((a,b)=>a-b)[9];
-   assert.ok(median>260&&median<340,def.id+' '+median);
+   assert.ok(median>180&&median<240,def.id+' '+median);
  }
 });
 
 test('all courses have new timed sectors and ordered boost pads through the finish',()=>{
  for(const def of tracks){
-   assert.ok(def.metres>=10000&&def.metres<=11000);
+   assert.ok(def.metres>=7000&&def.metres<=8000&&def.seconds===210);
    assert.equal(def.split,def.metres/2);
    const [end,heading]=def.line.at(-1);
    assert.ok(end===def.metres&&heading===0);
@@ -321,9 +321,9 @@ test('Pine Ridge sees clear rival passes and counterattacks in the last third',(
  const race=new RaceClock(world,null,3);
  const order=new Map(),pairs=new Set(),drivers=new Set();
  let passes=0,replies=0,late=0;
- for(let i=0;i<3000;i++){
-   const d=i*world.def.metres/3000;
-   race.update(.1,trackPose(world.route,d,-2.2),world.def.metres/300);
+ for(let i=0;i<2100;i++){
+   const d=i*world.def.metres/2100;
+   race.update(.1,trackPose(world.route,d,-2.2),world.def.metres/210);
    for(const a of race.rivals)for(const b of race.rivals){
      if(a.id>=b.id||Number.isFinite(a.finish)||Number.isFinite(b.finish))continue;
      const gap=a.progress-b.progress;
@@ -347,10 +347,11 @@ test('boost consumes a full meter and blocks all charge through the six second c
  const r=new RaceClock(makeRace(tracks[0]));
  assert.ok(r.boostReady&&r.fire());
  r.earn(100);assert.equal(r.charge,0);
- r.time=2.6;r.boost=0;
+ assert.equal(r.boost,3.5);
+ r.time=3.5;r.boost=0;
  assert.equal(r.cooldown,6);
- r.time=8.59;r.earn(100);assert.equal(r.charge,0);
- r.time=8.6;r.earn(99);assert.ok(!r.fire());
+ r.time=9.49;r.earn(100);assert.equal(r.charge,0);
+ r.time=9.5;r.earn(99);assert.ok(!r.fire());
  r.earn(1);assert.ok(r.boostReady&&r.fire());
  r.reportImpact();r.earn(100);assert.ok(!r.fire());
 });
@@ -434,10 +435,21 @@ test('burst accelerates beyond top speed, tapers off, and stays out of practice'
  const step=(s,racing,boost)=>integrateVehicle(s,{gas:1,racing,boost},VEHICLES[0],.05);
  assert.equal(step(v,false,2).speed,44);
  const low={...v,speed:14};
- assert.ok(Math.abs((step(low,true,2).speed-14)/(step(low,true,0).speed-14)-1.1)<1e-8);
+ assert.ok(Math.abs((step(low,true,2).speed-14)/(step(low,true,0).speed-14)-1.12)<1e-8);
  const top=tuning.prius.kmh/3.6,b=step({...v,speed:top},true,2);
- assert.ok(b.speed>top&&b.speed<=top*1.1);
+ assert.ok(b.speed>top&&b.speed<=top*1.12);
  assert.ok(step(b,true,0).speed<b.speed);
+});
+test('one manual burst reaches +12% on a clear straight, pads alone cap at +10%',()=>{
+ for(const car of VEHICLES){
+   const top=tuning[car.id].kmh/3.6;
+   let state={x:0,y:0,heading:0,speed:top,gear:1,steer:0};
+   const step=(v,boost,pad)=>integrateVehicle(v,{gas:1,racing:true,boost,pad},car,.05);
+   for(let i=0;i<70;i++)state=step(state,3.5-i*.05,0);
+   assert.ok(Math.abs(state.speed-top*1.12)<1e-6,car.english);
+   assert.equal(step(state,1,1).speed,top*1.12);
+   assert.equal(step({...state,speed:top*1.10},0,1).speed,top*1.10);
+ }
 });
 test('strong vehicle collision rolls and recovers once, ordinary bump does not',()=>{
  for(const speed of [18,55]){
@@ -510,16 +522,16 @@ test('near miss with a visible gap must not trigger impact',()=>{
  assert.equal(r.resolveContact(state,car).impact,undefined);assert.equal(r.impacts,0);
 });
 
-test('pad adds a bounded speed impulse for 0.8 s without spending manual charge',()=>{
+test('pad adds a bounded speed impulse for 1.2 s without spending manual charge',()=>{
  const w=makeRace(tracks[0]),r=new RaceClock(w),car=VEHICLES[0];
  r.rivals=[];
  r.charge=50;r.metres=w.pads[0].s-1;
  const pos=trackPose(w.route,w.pads[0].s+.1,w.pads[0].lane);
  r.update(.05,pos,25);
- assert.equal(r.padBoost,.8);
+ assert.equal(r.padBoost,1.2);
  assert.equal(r.charge,85);
  let v={...pos,speed:25,gear:1,steer:0},added=0;
- for(let i=0;i<17;i++){
+ for(let i=0;i<25;i++){
    const step=pad=>integrateVehicle(v,{gas:1,racing:true,pad},car,.05);
    const next=step(r.padBoost);
    added+=next.speed-step(0).speed;
@@ -528,9 +540,41 @@ test('pad adds a bounded speed impulse for 0.8 s without spending manual charge'
  }
  assert.ok(Math.abs(added*3.6-18)<1e-6);
  assert.equal(r.padBoost,0);
- assert.equal(integrateVehicle(v,{gas:1,pad:.8},car,.05).speed,integrateVehicle(v,{gas:1},car,.05).speed);
+ assert.equal(integrateVehicle(v,{gas:1,pad:1.2},car,.05).speed,integrateVehicle(v,{gas:1},car,.05).speed);
 });
 
+test('each rival must cross the pad in its own lane and gets an independent 1.2 second impulse',()=>{
+ const w=makeRace(tracks[0]);
+ w.pads=[{s:35,lane:-2.2}];w.bends=[];
+ const r=new RaceClock(w),[a,b,c]=r.rivals;
+ r.rivals=[a,b,c];
+ for(const [bot,lane,d] of [[a,-2.2,34.8],[b,2.2,34.8],[c,-2.2,55]]){
+   Object.assign(bot,{lane,progress:d,speed:15,reaction:0,cooldown:99,launch:1,pace:60});
+ }
+ r.update(.05,w.route[0],0);
+ assert.equal(a.padBoost,1.2);
+ assert.deepEqual([r.padsHit,a.padsHit,b.padsHit,c.padsHit],[0,1,0,0]);
+ const twin=structuredClone(a);
+ twin.padBoost=0;
+ const baseline=new RaceClock(w);
+ baseline.time=baseline.botClock=.05;
+ baseline.rivals=[twin];
+ r.rivals=[a];
+ for(let i=0;i<25;i++)for(const race of [r,baseline])race.update(.05,w.route[0],0);
+ assert.ok(Math.abs((a.speed-twin.speed)*3.6-18)<.01);
+ assert.equal(a.padBoost,0);
+ assert.equal(a.padsHit,1);
+});
+test('a player-only pad never propagates a boost to the field',()=>{
+ const w=makeRace(tracks[1]);
+ const player=new RaceClock({...w,pads:[{s:3,lane:-2.2}]}),control=new RaceClock({...w,pads:[{s:3,lane:2.2}]});
+ for(let i=1;i<=40;i++){
+   for(const race of [player,control])race.update(.05,trackPose(w.route,i*1.5,-2.2),30);
+   assert.deepEqual(player.rivals,control.rivals);
+ }
+ assert.equal(player.padsHit,1);
+ assert.equal(control.padsHit,0);
+});
 test('four sprint builds have different caps, sustained cornering and recoverable contact damage',()=>{
  const w=makeRace(tracks[0]);
  const stats=VEHICLES.map(car=>{

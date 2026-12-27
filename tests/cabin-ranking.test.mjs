@@ -4,9 +4,9 @@ import {cabinState} from '../audio.mjs';
 import {bestEntry,sortedEntries,raceBoardPath,currentEntries} from '../ranking.mjs';
 import {clock} from '../race.mjs';
 
-test('long sprints exclude historic short-course times without hiding practice scores',()=>{
- const old={tag:'OLD',cs:15980,at:Date.parse('2026-12-21T10:00:00Z')};
- const recent={tag:'NEW',cs:29942,at:Date.parse('2026-12-26T07:00:00Z')};
+test('three-minute sprints exclude historic course times without hiding practice scores',()=>{
+ const old={tag:'OLD',cs:15980,at:Date.parse('2026-12-27T04:55:00Z')};
+ const recent={tag:'NEW',cs:20942,at:Date.parse('2026-12-27T07:00:00Z')};
  assert.deepEqual(currentEntries({old,recent},true).map(row=>row.tag),['NEW']);
  assert.equal(currentEntries({old:{...old,score:160}},false)[0].score,160);
  assert.deepEqual(currentEntries(null,true),[]);

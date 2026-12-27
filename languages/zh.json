@@ -1,4 +1,5 @@
 {
+ "Explore courses": "浏览赛道与路线",
  "Flashing signals in Japan:": "日本的闪烁信号:",
  "Indicators (Japan):": "指标(日本):",
  "Course": "路线",
@@ -523,7 +524,7 @@
  "Michi-no-Eki Kyoda": "千代田美纪",
  "Naha Airport Intl. Terminal": "纳哈机场综合机场",
  "ODAL Rent-a-car Naha Airport": "UNDAL 纳哈机场",
- "When the button glows at 100%, press SPACE or tap BOOST for 2.6 seconds of acceleration. Charging resumes 6 seconds later. Impacts cancel boost.": "能量满格后按钮会发光。按空格键或点加速按钮可加速 2.6 秒，之后暂停充能 6 秒。碰撞会中断加速。",
+ "At 100%, press Space or tap the glowing boost button to raise your top speed by 12% for 3.5 seconds. Charging pauses for 6 seconds afterwards. A crash cancels the boost.": "能量满格后按钮会发光。按空格键或点加速按钮，最高车速提高 12%，持续 3.5 秒。之后暂停充能 6 秒。碰撞会中断加速。",
  "Watch for the inside shortcut and narrowing road. The two right lanes carry oncoming traffic. Leaving the track adds three seconds.": "留意左侧捷径和道路变窄的路段。右侧两条是对向车道，驶离赛道罚时 3 秒。",
  "World rankings compare full race times including penalties by track and difficulty. Finish to earn XP for position, passing and clean driving. Unlock paint and rim colors.": "全球榜按赛道和难度分别排名，成绩包含罚时。完赛后根据名次、超车和无碰撞表现获得经验值，解锁车漆和轮圈颜色。",
  "Brake in practice, boost in racing": "练习时刹车，比赛时加速",
@@ -824,7 +825,7 @@
  "4th gen · 2WD · 15-inch wheels": "第4个基因 · 2维 · 15英寸轮子",
  "4th gen · brown interior · 18-inch wheels": "第4个基因 · 棕色内部 · 18英寸轮子",
  "Race 19 rivals to the finish. After the countdown use ↑ to accelerate and ↓ to brake. Hold ← or → to steer further.": "与 19 名对手同场竞速。倒计时结束后按 ↑ 加速、↓ 刹车，按住 ← 或 → 可加大转向幅度。",
- "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 0.8 s.": "跟车利用尾流、超车、无碰撞过弯都能积攒能量。驶过青色加速带可获得 35 点能量，0.8 秒内最多提速 18 km/h。",
+ "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 1.2 s.": "跟车利用尾流、超车、无碰撞过弯都能积攒能量。驶过青色加速带可获得 35 点能量，1.2 秒内最多提速 18 km/h。",
  "Brake. A tap is gentle, holding brakes harder.": "刹车. 水龙头很温柔 刹车也比较用力",
  "Switch D (drive) ↔ R (reverse) (after a full stop)": "切换 D( 驱动) QQ R( 逆向) (在全站后)",
  "Hold to look toward the left / right mirror": "按住左/右镜子看",

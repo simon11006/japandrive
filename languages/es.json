@@ -1,4 +1,5 @@
 {
+ "Explore courses": "Explorar circuitos",
  "Flashing signals in Japan:": "Las señales de inmovilización en Japón:",
  "Indicators (Japan):": "Indicadores (Japón):",
  "Course": "Ruta",
@@ -462,8 +463,8 @@
  "Chinen Misaki Park": "Parque Chinen Misaki",
  "Naha Airport Intl. Terminal": "Naha Aeropuerto Intl. Terminal",
  "Race 19 rivals to the finish. After the countdown use ↑ to accelerate and ↓ to brake. Hold ← or → to steer further.": "Compite contra 19 rivales. Tras la cuenta atrás, acelera con ↑ y frena con ↓. Mantén ← o → para girar más.",
- "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 0.8 s.": "Gana carga al ir a rebufo, adelantar o tomar curvas sin rozar a nadie. Las franjas turquesa suman 35 puntos de carga y hasta 18 km/h en 0,8 s.",
- "When the button glows at 100%, press SPACE or tap BOOST for 2.6 seconds of acceleration. Charging resumes 6 seconds later. Impacts cancel boost.": "Al llegar al 100 %, pulsa la barra espaciadora o toca el botón iluminado para activar el turbo durante 2,6 s. La recarga se pausa 6 s. Un choque corta el turbo.",
+ "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 1.2 s.": "Gana carga al ir a rebufo, adelantar o tomar curvas sin rozar a nadie. Las franjas turquesa suman 35 puntos de carga y hasta 18 km/h en 1,2 s.",
+ "At 100%, press Space or tap the glowing boost button to raise your top speed by 12% for 3.5 seconds. Charging pauses for 6 seconds afterwards. A crash cancels the boost.": "Al llegar al 100 %, pulsa la barra espaciadora o toca el botón iluminado. La velocidad máxima aumenta un 12 % durante 3,5 s. La recarga se pausa 6 s. Un choque corta el turbo.",
  "Watch for the inside shortcut and narrowing road. The two right lanes carry oncoming traffic. Leaving the track adds three seconds.": "Busca el atajo de la izquierda y vigila los estrechamientos. Los dos carriles de la derecha son de sentido contrario. Salir de pista añade 3 s.",
  "World rankings compare full race times including penalties by track and difficulty. Finish to earn XP for position, passing and clean driving. Unlock paint and rim colors.": "La clasificación mundial se divide por circuito y dificultad e incluye las penalizaciones. Al terminar, ganas XP por posición, adelantamientos y conducción limpia para desbloquear colores de carrocería y llantas.",
  "Brake in practice, boost in racing": "Freno en prácticas, turbo en carrera",

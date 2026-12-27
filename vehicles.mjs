@@ -65,6 +65,7 @@ export const gridPaint={
 };
 
 // Race-only tuning. Damage scales collision speed loss, not practice handling.
+export const sprintBoost = {manualSeconds:3.5, manualFactor:1.12, padSeconds:1.2, padKmh:18, padFactor:1.10};
 export const tuning={
   prius:  {kmh:166,grip:9.4,damage:1.12,role:['직선 특화','Straight-line speed']},
   i30:    {kmh:158,grip:11,damage:1.24,role:['코너 특화','Corner specialist']},
@@ -132,9 +133,18 @@ export function integrateVehicle(state, input, car, dt) {
   const boosted=input.racing&&input.boost>0&&state.gear>0&&!input.brake;
   const pad=input.racing&&state.gear>0&&!input.brake?Math.max(0,Math.min(dt,input.pad||0)):0;
   const top=profile?profile.kmh/3.6:TOP_SPEED;
-  const cap=state.gear<0?REVERSE_LIMIT:boosted||pad?top*1.1:Math.max(top,state.speed-4*dt);
+  const limitFactor=boosted?sprintBoost.manualFactor:pad?sprintBoost.padFactor:1;
+  const cap=state.gear<0?REVERSE_LIMIT:Math.max(top*limitFactor,state.speed-4*dt);
   const thrust=longitudinal(state.speed,state.gear,input,car)+(input.racing?(input.draftPower||0):0);
-  const speed=Math.max(0,Math.min(cap,state.speed+pad*6.25+thrust*(boosted&&thrust>0?1.10:1)*(input.racing&&thrust>0?1-(input.loss||0):1)*dt));
+  // At high speed drag can absorb almost all the extra engine power. Give
+  // a full-throttle burst enough thrust to reach the cap over its duration.
+  const push=top*(sprintBoost.manualFactor-1)/sprintBoost.manualSeconds;
+  const acceleration=boosted&&input.gas>0
+    ? Math.max(thrust*sprintBoost.manualFactor,push*Math.min(1,input.gas||0))
+    : thrust;
+  const padGain=pad*sprintBoost.padKmh/3.6/sprintBoost.padSeconds;
+  const damage=input.racing&&acceleration>0?input.loss||0:0;
+  const speed=Math.max(0,Math.min(cap,state.speed+padGain+acceleration*(1-damage)*dt));
   const velocity = speed * state.gear;
   const yaw = (velocity / car.wheelbase) * Math.tan(steer);
   // Controlled tyre slip: braking into a loaded corner rotates the chassis

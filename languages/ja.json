@@ -1,4 +1,5 @@
 {
+ "Explore courses": "コースを見る",
  "Flashing signals in Japan:": "日本での点滅信号:",
  "Indicators (Japan):": "インジケーター(日本):",
  "Course": "コース",
@@ -548,8 +549,8 @@
  "Naha Airport Intl. Terminal": "那覇空港国際線ターミナル",
  "ODAL Rent-a-car Naha Airport": "那覇空港 那覇空港 レンタカー",
  "Race 19 rivals to the finish. After the countdown use ↑ to accelerate and ↓ to brake. Hold ← or → to steer further.": "ライバルは19台。カウントダウンが終わったら↑で加速、↓でブレーキ。← →を長押しするとハンドルを大きく切れます。",
- "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 0.8 s.": "前の車のスリップストリームに入る、追い抜く、接触せずにコーナーを抜けるとゲージがたまります。水色のパッドではゲージが35ポイント増え、0.8秒で最大18 km/h加速します。",
- "When the button glows at 100%, press SPACE or tap BOOST for 2.6 seconds of acceleration. Charging resumes 6 seconds later. Impacts cancel boost.": "満タンでボタンが光ったら、スペースキーかブーストボタンで2.6秒間加速。使用後6秒間は充電できません。衝突すると効果が切れます。",
+ "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 1.2 s.": "前の車のスリップストリームに入る、追い抜く、接触せずにコーナーを抜けるとゲージがたまります。水色のパッドではゲージが35ポイント増え、1.2秒で最大18 km/h加速します。",
+ "At 100%, press Space or tap the glowing boost button to raise your top speed by 12% for 3.5 seconds. Charging pauses for 6 seconds afterwards. A crash cancels the boost.": "満タンでボタンが光ったら、スペースキーかブーストボタンを押すと、3.5秒間、最高速度が12%上がります。使用後6秒間は充電できません。衝突すると効果が切れます。",
  "World rankings compare full race times including penalties by track and difficulty. Finish to earn XP for position, passing and clean driving. Unlock paint and rim colors.": "世界ランキングはコース・難易度別で、ペナルティ込みのタイムを競います。完走すると順位、追い抜き、無接触走行に応じてXPを獲得し、ボディとホイールの色を解放できます。",
  "Brake in practice, boost in racing": "練習ではブレーキ、レースではブースト",
  "Accelerate. The longer you hold, the deeper the pedal.": "加速。保持する時間が長く、ペダルがより深くなります。",

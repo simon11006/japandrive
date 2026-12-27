@@ -10,6 +10,7 @@ import {
   seoHead,
 } from "../site-pages.mjs";
 import {sections} from "../guide-pages.mjs";
+import {renderHome} from "../home.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const config = JSON.parse(
   await readFile(join(root, "site.config.json"), "utf8"),
@@ -60,7 +61,7 @@ if (!pagesOnly) {
     const runtime =
       !entry.isDirectory() &&
       (/\.(?:html|css|js|mjs|svg)$/.test(name) || name === "manifest.json") &&
-      !["server.mjs", "site-pages.mjs","guide-copy.mjs","guide-pages.mjs","intro-copy.mjs","regional-copy.mjs","help-copy.mjs"].includes(name);
+      !["server.mjs", "site-pages.mjs","guide-pages.mjs"].includes(name);
     if (!assetDir && !runtime) continue;
     await cp(join(root, name), join(out, name), {
       recursive: true,
@@ -69,6 +70,8 @@ if (!pagesOnly) {
     });
   }
   let game = await readFile(join(out, "index.html"), "utf8");
+  game = game.replace('</head>','<meta name="static-game" content="true"></head>');
+  game = game.replace('<!-- home-content -->',()=>renderHome('ko',ko=>ko));
   // A cached parent module otherwise keeps requesting stale dependencies.
   // Resolve all local modules to the same build, including on Pages subpaths.
   const modules = (await readdir(out)).filter(name => /\.m?js$/.test(name)).sort();

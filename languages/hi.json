@@ -1,4 +1,5 @@
 {
+ "Explore courses": "रूट देखें",
  "Flashing signals in Japan:": "जापान में फ्लैशिंग संकेत:",
  "Indicators (Japan):": "संकेतक (जापान):",
  "Course": "मार्ग",
@@ -550,7 +551,7 @@
  "Naha Airport Intl. Terminal": "नाहा हवाई अड्डे Intl टर्मिनल",
  "ODAL Rent-a-car Naha Airport": "ओडल रेंट-ए-कार नाहा हवाई अड्डे",
  "Race 19 rivals to the finish. After the countdown use ↑ to accelerate and ↓ to brake. Hold ← or → to steer further.": "19 प्रतिद्वंद्वियों से रेस लगाएँ। उलटी गिनती के बाद ↑ से रफ़्तार बढ़ाएँ और ↓ से ब्रेक लगाएँ। ज़्यादा मोड़ने के लिए ← या → दबाए रखें।",
- "When the button glows at 100%, press SPACE or tap BOOST for 2.6 seconds of acceleration. Charging resumes 6 seconds later. Impacts cancel boost.": "100% पर बटन चमके तो स्पेस दबाएँ या बूस्ट बटन पर टैप करें। बूस्ट 2.6 सेकंड चलता है। इसके बाद 6 सेकंड तक चार्ज नहीं होता। टक्कर से बूस्ट रुक जाता है।",
+ "At 100%, press Space or tap the glowing boost button to raise your top speed by 12% for 3.5 seconds. Charging pauses for 6 seconds afterwards. A crash cancels the boost.": "100% पर बटन चमके तो स्पेस दबाएँ या बूस्ट बटन पर टैप करें। 3.5 सेकंड के लिए अधिकतम रफ़्तार 12% बढ़ जाती है। इसके बाद 6 सेकंड तक चार्ज नहीं होता। टक्कर से बूस्ट रुक जाता है।",
  "Watch for the inside shortcut and narrowing road. The two right lanes carry oncoming traffic. Leaving the track adds three seconds.": "बाईं ओर शॉर्टकट और संकरे हिस्सों पर नज़र रखें। दाईं ओर की दो लेन में सामने से गाड़ियाँ आती हैं। ट्रैक छोड़ने पर समय में 3 सेकंड जुड़ते हैं।",
  "World rankings compare full race times including penalties by track and difficulty. Finish to earn XP for position, passing and clean driving. Unlock paint and rim colors.": "विश्व रैंकिंग हर ट्रैक और कठिनाई स्तर के लिए अलग है। समय में पेनल्टी शामिल है। रेस पूरी करने पर स्थान, ओवरटेक और बिना टकराए चलने के लिए XP मिलते हैं। इनसे गाड़ी और रिम के नए रंग खुलते हैं।",
  "Brake in practice, boost in racing": "अभ्यास में ब्रेक, रेस में बूस्ट",
@@ -831,7 +832,7 @@
  "Official address 207-3 Zayasu, Tomigusuku · pin is the listed location · car park entrance not verified": "आधिकारिक पता 207-3 Zayasu, Tomigusuku · पिन सूचीबद्ध स्थान है · कार पार्क प्रवेश सत्यापित नहीं",
  "4th gen · 2WD · 15-inch wheels": "4th gen · 2wd · 15 इंच पहियों",
  "4th gen · brown interior · 18-inch wheels": "4th gen · भूरे रंग के इंटीरियर · 18 इंच पहियों",
- "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 0.8 s.": "आगे की गाड़ी की आड़ में चलने, ओवरटेक करने और बिना टकराए मोड़ लेने से बूस्ट भरता है। फ़िरोज़ी पट्टी से 35 पॉइंट मिलते हैं और 0.8 सेकंड में रफ़्तार 18 किमी/घंटा तक बढ़ती है।",
+ "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 1.2 s.": "आगे की गाड़ी की आड़ में चलने, ओवरटेक करने और बिना टकराए मोड़ लेने से बूस्ट भरता है। फ़िरोज़ी पट्टी से 35 पॉइंट मिलते हैं और 1.2 सेकंड में रफ़्तार 18 किमी/घंटा तक बढ़ती है।",
  "Brake. A tap is gentle, holding brakes harder.": "ब्रेक। एक टैप कोमल है, ब्रेक को सख्त रखता है।",
  "Switch D (drive) ↔ R (reverse) (after a full stop)": "स्विच डी (ड्राइव) σ आर (रिवर्स) (पूर्ण स्टॉप के बाद)",
  "The bottom centre of the screen shows speed, speed limit, gear (P·D·R), score and turn signals.": "स्क्रीन का निचला केंद्र गति, गति सीमा, गियर (P·D·R), स्कोर और टर्न सिग्नल दिखाता है।",

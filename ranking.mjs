@@ -8,10 +8,8 @@ const config={
   appId:'1:16916476904:web:d0eedf8765ce1a0e3d6a5d',
   databaseURL:'https://drive-e56d9-default-rtdb.asia-southeast1.firebasedatabase.app'
 };
-// The pre-extension sprints shared the practice identity. Keep that session
-// intact. A new, persistent race season lets the same browser post a longer
-// time without overwriting its old short-course personal best.
-const longCourseStart=Date.parse('2026-12-26T06:36:00Z');
+// Keep previous personal bests intact when the timed layouts change.
+const sprintStart=Date.parse('2026-12-27T05:01:00Z');
 async function connect(name){
   const [{initializeApp},auth,db]=await Promise.all([
     import('https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js'),
@@ -28,7 +26,7 @@ export function bestEntry(old,tag,value,at,timed){
   return {tag,[field]:value,at};
 }
 async function submit(path,tag,score,timed){
-  const name=timed?'keep-left-10km':'keep-left';
+  const name=timed?'keep-left-sprint-210':'keep-left';
   if(!connections.has(name))connections.set(name,connect(name).catch(error=>{connections.delete(name);throw error}));
   const {auth,db,session,store}=await connections.get(name);
   await session.authStateReady();
@@ -45,7 +43,7 @@ export function sortedEntries(data,timed){
 }
 export function currentEntries(data,timed){
   if(!timed)return sortedEntries(data,false);
-  const season=Object.entries(data||{}).filter(([,row])=>row?.at>=longCourseStart);
+  const season=Object.entries(data||{}).filter(([,row])=>row?.at>=sprintStart);
   return sortedEntries(Object.fromEntries(season),true);
 }
 async function top(path,timed){
@@ -99,7 +97,7 @@ export function openRanking(course,traffic,score,preview=false){
     const id=++request;
     status.textContent=tr('순위를 불러오는 중…','Loading scores…');
     try{
-      const rows=preview?[{tag:'KLP',score:timed?28353:150},{tag:'ABC',score:timed?29881:120},{tag:'CAR',score:timed?29881:120}]:await top(path,timed);
+      const rows=preview?[{tag:'KLP',score:timed?20353:150},{tag:'ABC',score:timed?21881:120},{tag:'CAR',score:timed?21881:120}]:await top(path,timed);
       if(request!==id)return;
       list.replaceChildren();
       let rank=0;

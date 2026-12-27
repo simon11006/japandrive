@@ -1,0 +1,104 @@
+/* The hero and guide share one scroll surface. The scene stays behind it. */
+body.on-title #splash.title-screen {
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  touch-action:pan-y pinch-zoom;
+  scrollbar-color:#788796 #091322;
+  scrollbar-width:thin;
+}
+.home-hero {position:relative;height:100%;isolation:isolate;overflow:hidden}
+body.browsing-info #mobile-fullscreen {visibility:hidden}
+body.on-title #splash .title-footer {pointer-events:none}
+body.on-title #splash .explore {
+  pointer-events:auto;
+  position:absolute;
+  inset-inline-start:50%;
+  transform:translateX(-50%);
+  bottom:max(0px,env(safe-area-inset-bottom));
+  min-height:100%;
+  display:flex;
+  gap:10px;
+  align-items:center;
+  justify-content:center;
+  color:#e8f1fa;
+  font:700 14px/1.25 system-ui,sans-serif;
+  white-space:nowrap;
+  text-decoration:none;
+  text-shadow:0 1px 6px #020812;
+}
+#splash .explore b {color:#dcff56;font-size:22px}
+#splash .explore:hover span {color:#dcff56}
+html[lang=ko] #splash .title-menu .secondary span {word-break:keep-all;text-wrap:balance}
+body.on-title #splash .title-menu .secondary {padding-inline:2px}
+#home-info {
+  position:relative;
+  isolation:isolate;
+  color:#f6f8ff;
+  background:radial-gradient(ellipse 95% 30% at 80% 0%,#1d3651,transparent),#080f1c;
+  text-align:start;
+  font:400 16px/1.65 system-ui,sans-serif;
+  letter-spacing:normal;
+  overflow-wrap:anywhere;
+  outline:none;
+  user-select:text;
+}
+#home-info .home-inner {width:min(90%,1200px);margin:auto;padding:clamp(42px,7vw,104px) 0 max(36px,env(safe-area-inset-bottom))}
+#home-info section {margin:0 0 clamp(48px,7vw,108px)}
+#home-info small {display:block;color:#dcff56;font:italic 900 14px/1.4 Arial,sans-serif;letter-spacing:.09em;margin-bottom:12px}
+#home-info h2 {color:inherit;font-size:clamp(27px,3.3vw,48px);font-weight:900;line-height:1.22;letter-spacing:-.035em;margin:0 0 24px;text-wrap:balance}
+#home-info h3 {font-size:clamp(20px,1.9vw,28px);font-weight:850;line-height:1.25;margin:0 0 8px;color:inherit}
+#home-info p {color:#bfcddb;margin:0 0 1.3em;max-width:68ch;line-height:1.7;font-size:inherit}
+#home-info a {color:inherit;text-decoration:none}
+#home-info a:hover,#home-info a:focus-visible,#home-info summary:hover {color:#dcff56}
+#home-info img {display:block;width:100%;height:auto}
+#home-info .home-feature {display:grid;grid-template-columns:4fr 6fr;gap:5%;align-items:center}
+#home-info .home-feature a {display:inline-block;color:#dcff56;font-weight:800;padding-block:8px}
+#home-info .home-feature img {box-shadow:0 20px 50px #0006;clip-path:polygon(5% 0,100% 0,100% 90%,95% 100%,0 100%,0 10%)}
+#home-info .home-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,2vw,32px)}
+#home-info .countries article {background:linear-gradient(145deg,#172940,#0e1828);padding:clamp(18px,2vw,30px);display:flex;flex-direction:column}
+#home-info .countries p {font-size:15px}
+#home-info .countries h3 {margin-bottom:16px;color:#dcff56}
+#home-info .home-links {display:flex;gap:0 20px;flex-wrap:wrap;margin-top:auto;color:#c7d6e5;font-size:14px;font-weight:600}
+#home-info .home-links a {padding-block:9px}
+#home-info .home-races small {color:#c3a6ff}
+#home-info .home-track {display:block}
+#home-info .home-shot {position:relative;aspect-ratio:1.88;overflow:hidden;margin-bottom:18px}
+#home-info .home-shot b {position:absolute;top:0;left:0;background:#c3a6ff;color:#08101f;padding:4px 13px;font:italic 900 18px/1.5 Arial,sans-serif}
+#home-info .home-shot img {height:100%;object-fit:cover;transform:scale(1.54);transform-origin:48% 39%}
+#home-info .home-track strong {display:block;margin-top:6px;color:#c3a6ff;font-variant-numeric:tabular-nums}
+#home-info .home-grid span {color:#bfcddb;font-size:15px}
+#home-info .home-cars {grid-template-columns:repeat(4,minmax(0,1fr));gap:24px 12px}
+#home-info .home-cars h3 {font:italic 1000 clamp(18px,1.75vw,26px)/1.2 Arial,sans-serif;margin:14px 0 4px}
+#home-info .home-help {display:grid;grid-template-columns:1fr 2fr;gap:20px}
+#home-info details {background:#111f34;margin:0 0 6px;padding:0 22px}
+#home-info summary {cursor:pointer;font-weight:750;display:flex;justify-content:space-between;align-items:center;padding:16px 0}
+#home-info summary::-webkit-details-marker {display:none}
+#home-info summary::after {content:"+";color:#dcff56;font-size:22px;line-height:1}
+#home-info details[open] summary::after {content:"−"}
+#home-info details p {padding-bottom:20px;margin:0}
+#home-info nav.home-links a:first-child {margin-inline-end:auto;color:#dcff56}
+html[lang=ko] #home-info {word-break:keep-all}
+html:is([lang=ar],[lang=bn],[lang=hi]) #home-info h2 {letter-spacing:normal;line-height:1.45}
+@media(max-width:900px){
+  #home-info .home-feature,#home-info .home-help {display:block}
+  #home-info .home-feature img {margin-top:20px}
+  #home-info .home-cars {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #home-info .countries {grid-template-columns:1fr}
+  #home-info .countries p {max-width:none;margin-bottom:8px}
+  #splash .title-version {display:none}
+  #splash .title-loading {max-width:30%;overflow:hidden}
+}
+@media(max-width:640px){
+  #home-info .home-races .home-grid {grid-template-columns:1fr;gap:32px}
+  #home-info .home-grid span {font-size:14px}
+  #home-info nav.home-links a:first-child {width:100%}
+  body.on-title #splash .explore {font-size:12px;min-height:34px}
+  #splash .title-loading {max-width:100%;align-self:flex-start;line-height:1.2}
+  #splash .title-loading:has(#intro-status:not(:empty))+.explore {visibility:hidden}
+  body.on-title #splash .title-footer {bottom:6px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  body.on-title #splash .explore {left:auto;right:0;transform:none;font-size:12px;min-height:36px}
+  #splash .title-version {display:none}
+}

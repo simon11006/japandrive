@@ -41,6 +41,12 @@ GitHub 프로젝트 경로의 robots.txt는 도메인 최상위 robots.txt를 �
 
 현재 공개 게임은 광고를 송출하지 않습니다. 아래 준비만으로 심사 통과가 보장되지는 않습니다.
 
+12개 언어 모두 빈 광고 자리를 `hidden`으로 숨겨 두었습니다. 광고 코드가 없어 공간을 차지하거나 광고 서버에 접속하지 않습니다.
+
+- `home-after-intro`와 `home-after-garage`는 첫 화면을 아래로 내렸을 때 운전 연습 소개 다음과 차량 소개 다음에 있습니다.
+- `region-after-courses`는 국가·도시별 코스 목록 아래에 있고 `guide-after-parking`은 가이드의 주차 설명 다음에 있습니다.
+- 신청 후에는 우선 한 곳에서만 표시를 확인하세요. 게임 메뉴나 주행 화면으로 바뀌면 광고가 남지 않도록 하고, 이용약관·개인정보처리방침·문의 페이지에는 광고 자리를 두지 않습니다.
+
 1. 한국어 [가입 요건](https://support.google.com/adsense/answer/9724?hl=ko)에서 신청자 연령(만 19세 이상), 자체 콘텐츠와 정책 준수 여부를 확인합니다. 게임의 이미지, 지도, 폰트, 소리와 기타 외부 자료의 상업적 이용 범위와 출처 표기를 점검합니다.
 2. [사이트 URL 규칙](https://support.google.com/adsense/answer/2784438?hl=ko)에 따라 /japandrive/ 같은 경로를 뺀 신청용 도메인을 정합니다. 도메인 루트에서 게임과 소개 페이지가 실제로 열리는지 먼저 확인합니다. [GitHub Pages의 상업적 사용 제한](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)을 검토하고 수익화 방식에 맞는 호스팅을 선택합니다. 도메인 주소만 바꿔도 기존 호스트 정책은 유지됩니다.
 3. 운영자 정보와 비공개 문의 수단을 정합니다. 현재 GitHub 이슈는 공개되므로 민감한 정보를 요청하지 않습니다. 공개해도 되는 전용 지원 메일 주소를 site.config.json의 contactEmail에 지정하면 12개 언어의 문의와 개인정보 처리방침에 메일 링크가 표시됩니다. 비밀번호나 비공개 주소를 저장하지 마세요. 별도 메일이 없으면 빈 값으로 둡니다.

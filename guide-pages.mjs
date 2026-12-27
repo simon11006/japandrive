@@ -72,7 +72,7 @@ function regionPage({lang,pack,courses},slug,area,root,routeSvg,e){
     ).join('');
   }
   const note=copy?.note||(ko?'실제 도로를 참고해 연습용으로 짧게 구성했습니다. 교통량과 신호 대기 시간에 따라 주행 시간이 달라집니다.':'These practice routes are shortened versions of local roads. Traffic and time spent at lights affect your driving time.');
-  contents+='<p>'+e(note)+'</p>';
+  contents+='<aside hidden data-ad-slot="region-after-courses"></aside><p>'+e(note)+'</p>';
   return {heading,description,contents,crumb};
 }
 
@@ -85,7 +85,10 @@ export function renderGuide(options,section,seoHead,routeSvg,e){
    const copy=helpCopy[lang], page=copy[slug];
    heading=page.title;
    description=page.rows[0][1];
-   contents=page.rows.map(([label,body])=>'<h2>'+e(label)+'</h2><p>'+e(body)+'</p>').join('');
+   contents=page.rows.map(([label,body],index)=>
+     '<h2>'+e(label)+'</h2><p>'+e(body)+'</p>'+
+     (slug==='guide'&&index===1?'<aside hidden data-ad-slot="guide-after-parking"></aside>':'')
+   ).join('');
    const action=(url,label)=>'<a class="cta" href="'+e(url)+'">'+e(label)+' ↗</a>';
    if(slug==='guide'){
      const game=root+'?lang='+lang;

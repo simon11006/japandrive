@@ -1,4 +1,5 @@
 {
+ "Explore courses": "রুট দেখুন",
  "Flashing signals in Japan:": "জাপানের ফ্ল্যাশিং সিগন্যাল:",
  "Indicators (Japan):": "নির্দেশক (ইংরেজি):",
  "Estimated time": "আনুমানিক অবশিষ্ট সময়",
@@ -804,8 +805,8 @@
  "4th gen · 2WD · 15-inch wheels": "৪ উদাহরণ দিন · ২ডি · ১৫ ইঞ্চি চাকা",
  "4th gen · brown interior · 18-inch wheels": "৪ উদাহরণ দিন · খয়েরি আয়াত সমূহ · ১৮-১ ইঞ্চি চালিত চাকা",
  "Race 19 rivals to the finish. After the countdown use ↑ to accelerate and ↓ to brake. Hold ← or → to steer further.": "১৯ জন প্রতিপক্ষের সঙ্গে রেস করুন। কাউন্টডাউন শেষে ↑ দিয়ে গতি বাড়ান আর ↓ দিয়ে ব্রেক করুন। বেশি ঘোরাতে ← বা → চেপে রাখুন।",
- "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 0.8 s.": "সামনের গাড়ির ঠিক পেছনে চললে, ওভারটেক করলে বা ধাক্কা না খেয়ে বাঁক নিলে বুস্ট জমে। ফিরোজা রঙের প্যাডে ৩৫ পয়েন্ট চার্জ মেলে আর ০.৮ সেকেন্ডে গতি ঘণ্টায় ১৮ কিমি পর্যন্ত বাড়ে।",
- "When the button glows at 100%, press SPACE or tap BOOST for 2.6 seconds of acceleration. Charging resumes 6 seconds later. Impacts cancel boost.": "১০০% হলে বোতাম জ্বলে উঠবে। স্পেস চাপুন বা বুস্টে ট্যাপ করুন। বুস্ট চলবে ২.৬ সেকেন্ড। এরপর ৬ সেকেন্ড চার্জ বন্ধ থাকবে। ধাক্কা লাগলে বুস্ট থেমে যাবে।",
+ "Draft, overtake, clear corners without contact or hit cyan pads to build charge. Pads add 35 charge points and up to 18 km/h over 1.2 s.": "সামনের গাড়ির ঠিক পেছনে চললে, ওভারটেক করলে বা ধাক্কা না খেয়ে বাঁক নিলে বুস্ট জমে। ফিরোজা রঙের প্যাডে ৩৫ পয়েন্ট চার্জ মেলে আর ১.২ সেকেন্ডে গতি ঘণ্টায় ১৮ কিমি পর্যন্ত বাড়ে।",
+ "At 100%, press Space or tap the glowing boost button to raise your top speed by 12% for 3.5 seconds. Charging pauses for 6 seconds afterwards. A crash cancels the boost.": "১০০% হলে বোতাম জ্বলে উঠবে। স্পেস চাপুন বা বুস্টে ট্যাপ করুন। ৩.৫ সেকেন্ডের জন্য সর্বোচ্চ গতি ১২% বাড়বে। এরপর ৬ সেকেন্ড চার্জ বন্ধ থাকবে। ধাক্কা লাগলে বুস্ট থেমে যাবে।",
  "Brake. A tap is gentle, holding brakes harder.": "ব্রেক। একটা ট্যাপ ভদ্র, শক্ত করে ধরে রাখো।",
  "Switch D (drive) ↔ R (reverse) (after a full stop)": "বাটন পরিবর্তন করুন (ovafre- unlice) R (rever)",
  "The bottom centre of the screen shows speed, speed limit, gear (P·D·R), score and turn signals.": "পর্দার নীচের অংশে দেখায় যে গতি, গতি, গিয়ার (PDR), স্কোর ও সিগন্যাল চালু হয় ।",

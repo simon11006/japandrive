@@ -1,3 +1,4 @@
+import {sprintBoost} from './vehicles.mjs';
 // Procedural cabin effects. Speed in m/s, steering angle in radians.
 // These profiles shape the sound only, independently of the vehicle physics.
 const profiles = {
@@ -28,7 +29,7 @@ export function cabinState(prev, dt, {vehicle='prius', boost=0, speed=0, gas=0, 
     target*=firing;
   }
   // Let road speed drive revs. A short pressure swell follows the boost pad.
-  const rush=unit((2.6-boost)/.26)*unit(boost/.65);
+  const rush=unit((sprintBoost.manualSeconds-boost)/.26)*unit(boost/.65);
   target=Math.min(6400,target+rush*540*load);
   const before=prev?.rpm ?? p.idle;
   const rpm=target+(before-target)*Math.exp(-dt/(target>before ? .19 : .13));
@@ -200,7 +201,7 @@ export class DriveAudio {
     mix(this.road,.47*Math.sqrt(roll)*(1+.05*Math.sin(t*5.37)),110+speed*7);
     mix(this.wind,.24*unit(speed/40)**1.6,490+speed*11);
     const rush=this.state.rush;
-    mix(this.pressure,rush*(.15+.23*unit((input.boost-1.85)/.55)),245+speed*6+rush*200);
+    mix(this.pressure,rush*(.15+.23*unit((input.boost-(sprintBoost.manualSeconds-.75))/.55)),245+speed*6+rush*200);
     mix(this.scrub,.32*scrub,1250+speed*23);
     // Blinker relay: on/off every 0.35 s, a click on each edge.
     if (on && blinker) {

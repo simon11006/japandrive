@@ -109,8 +109,7 @@ export function createRoom(root,state,actions){
    if(step===1&&sprint){
      category='APEX SPRINT';
      description=tr(...course.label);
-     const mins=Math.floor(course.seconds/60),seconds=course.seconds%60;
-     const eta=tr('약 '+mins+'분'+(seconds?' '+seconds+'초':''),'≈ '+mins+'m'+(seconds?' '+seconds+'s':''));
+     const eta=tr('약 3–4분','3–4 min');
      stats=[(course.metres/1000).toFixed(1)+' km',eta,tr('20대 출전','20 racers')];
      note=tr('청록 패드 최대 +18 km/h · 100%에서 SPACE / BOOST','Cyan pads up to +18 km/h · SPACE / BOOST at 100%');
    }else if(step===1){

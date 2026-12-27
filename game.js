@@ -10,8 +10,8 @@ const hazardMessages={
   right:'오른쪽에서 차량이 접근합니다. 교차로를 확인하세요.'
 };
 import {LEFT_HAND} from './drive-input.mjs';
-import {installLanguagePicker} from "./languages.mjs";
-import { raceStats, tr, startTranslation, t, LANG, setLanguage } from "./i18n.mjs";
+import {activateTitle} from "./title-locale.mjs";
+import { raceStats, tr, t } from "./i18n.mjs";
 import {approachFor,roadJunctions} from './junctions.mjs';
 import {
   REGIONS,
@@ -72,8 +72,6 @@ import {
 } from "./simulation.mjs";
 
 const $ = (s) => document.querySelector(s);
-startTranslation();
-installLanguagePicker(LANG,setLanguage,tr('자동','Auto'),tr('언어','Language'));
 const canvas = $("#world"),
   ctx = canvas.getContext("2d"),
   miniCanvas = $("#map"),
@@ -226,7 +224,9 @@ const distanceText = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)} km` : `${Math
 // (GitHub Pages, any static host) each browser handles them itself
 // (direct-map.mjs). No installation is needed in that case.
 let serverOk = null;
-const serverReady = fetch("api/health", { cache: "no-store" })
+const serverReady = document.querySelector('meta[name="static-game"]')
+  ? Promise.resolve(serverOk=false)
+  : fetch("api/health", { cache: "no-store" })
   .then((r) => r.json())
   .then((d) => (serverOk = d.app === "japan-drive"))
   .catch(() => (serverOk = false));
@@ -816,7 +816,7 @@ let raceCheck;
 const measuring=new URLSearchParams(location.search).get('telemetry')==='1';
 if(measuring)
   import('./race-check.mjs').then(m=>raceCheck=m.showRaceCheck);
-let race=null,chosenTrack=tracks[0],practiceCar=null;
+let race=null,chosenTrack=tracks.find(t=>t.id===new URLSearchParams(location.search).get('track'))||tracks[0],practiceCar=null;
 const raceText=tr;
 const trackName=def=>tr(...def.name);
 const bestKey=(def,stars)=>'keep-left-endurance-'+def.id+'-'+def.metres+'-'+stars;
@@ -874,6 +874,15 @@ function showRaces(model=car){
   showRoomTab(1);
 }
 $('#race-play').onclick=()=>showRaces();
+$('#home-info').addEventListener('click',event=>{
+  const link=event.target.closest('a[data-track]');
+  if(!link||!courseBundle||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+  const track=tracks.find(t=>t.id===link.dataset.track);
+  if(!track)return;
+  event.preventDefault();
+  chosenTrack=track;
+  showRaces();
+});
 function launchFromRoom(){
   if(busy||!courseBundle||!regionReady)return;
   if(!sprintMenu)return startCourse();
@@ -2249,6 +2258,10 @@ for(const [key,direction] of [['prev',-1],['next',1]]){
   button.onclick=()=>cycleTitleCar(direction);
 }
 function setTitle(on) {
+  if (!on) {
+    $('#splash').scrollTop=0;
+    document.body.classList.remove('browsing-info');
+  }
   $('#title-model').textContent='KL   /   '+car.english;
   document.body.classList.toggle("on-title", on);
   if (on) document.body.classList.remove("in-menu");
@@ -2294,6 +2307,7 @@ menuItems().forEach((item, i) => {
 });
 window.addEventListener("keydown", (e) => {
   if (document.querySelector("dialog[open]") || $("#splash").hidden || active || document.querySelector(".game-dialog:not([hidden])")) return;
+  if ($("#splash").scrollTop>20 || e.target.closest?.("#home-info,.explore,select")) return;
   if ($("#title-menu").hidden) {
     if (!["Tab", "Shift", "Control", "Alt", "Meta"].includes(e.key)) {
       e.preventDefault();
@@ -2836,6 +2850,7 @@ function frameBody(t) {
         id:i,...trafficBody([0,1,7,6][i],true),color:gridColors[i]})).concat(opposingTraffic(showcase.world,s,showcase.t,null,raceLevel.stars))});
   } else if (driver && features.length) {
     sound.update(dt, { running: false });
+    if (!$('#splash').hidden && $('#splash').scrollTop >= $('#splash').clientHeight) return;
     simulationTime += dt;
     // Frame the car inside the course, with road behind the bumper for the chase camera.
     // Keep the actual spawn untouched and leave the preview car space in the traffic.
@@ -2851,6 +2866,7 @@ function frameBody(t) {
       time:simulationTime,
       traffic:onRoad?(traffic?.cars||[]).filter(v=>distance(v,preview)>5):[],
     });
+    if(!$('#splash').hidden)$('#title-frame')?.remove();
   }
 }
 new ResizeObserver(drawIntroMap).observe($("#intro-map"));
@@ -2858,5 +2874,5 @@ renderRegions();
 loadCourses().catch(error=>{
   roomError=raceText('코스 자료를 불러오지 못했습니다. 새로고침해 주세요.','Unable to load courses. Reload the page.');
   $('#intro-status').textContent=roomError;updateRoom();
-});
+}).finally(activateTitle);
 requestAnimationFrame(frame);

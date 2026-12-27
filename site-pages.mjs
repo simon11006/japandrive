@@ -53,7 +53,7 @@ const COPY = {
       [
         "02",
         "네 차량, 다른 시야",
-        "승용차·승합차·해치백·SUV의 차폭과 눈높이 차이를 느껴 보세요. 사이드미러와 후방카메라로 주차를 마무리합니다.",
+        "승용차·승합차·해치백·픽업트럭의 차폭과 눈높이 차이를 느껴 보세요. 사이드미러와 후방카메라로 주차를 마무리합니다.",
       ],
       [
         "03",
@@ -62,7 +62,7 @@ const COPY = {
       ],
     ],
     raceTitle:"결승선을 먼저 통과하세요!",
-    raceCopy:"네온 시티의 빌딩 사이, 블루 코스트의 해안 고속도로, 파인 리지의 산길에서 약 5분간 펼쳐지는 에이펙스 스프린트. 가상 폐쇄 코스에서 AI 차량 19대와 기록을 겨루세요. 추월과 무충돌 코너 통과로 충전하고 스페이스바나 BOOST 버튼으로 가속하세요. 결승선 통과 즉시 기록이 확정됩니다.",
+    raceCopy:"네온 시티의 빌딩 사이, 블루 코스트의 해안 고속도로, 파인 리지의 산길에서 3~4분간 펼쳐지는 에이펙스 스프린트. 가상 폐쇄 코스에서 AI 차량 19대와 기록을 겨루세요. 추월과 무충돌 코너 통과로 충전하고 스페이스바나 BOOST 버튼으로 가속하세요. 결승선 통과 즉시 기록이 확정됩니다.",
     racePlay:"레이싱 게임 시작",
     devices: "키보드로도. 터치로도.",
     deviceText:
@@ -141,7 +141,7 @@ const COPY = {
       ],
     ],
     raceTitle:"First across the line!",
-    raceCopy:"Race 19 AI rivals through Neon City, along Blue Coast or around Pine Ridge. Each fictional closed track takes about five minutes. Charge by passing and cornering cleanly, then press Space or tap BOOST. Your time locks in as you cross the finish line.",
+    raceCopy:"Race 19 AI rivals through Neon City, along Blue Coast or around Pine Ridge. Each fictional closed track takes about 3–4 minutes. Charge by passing and cornering cleanly, then press Space or tap BOOST. Your time locks in as you cross the finish line.",
     racePlay:"Start racing",
     devices: "Keys or touch. Your choice.",
     deviceText:
@@ -297,7 +297,7 @@ export function renderInternational(options,pack){
     if(!name||!country)throw Error(lang+' missing '+c.id);
     return '<article class="road-card"><div class="route-art">'+routeSvg(c)+'</div><div class="road-body"><p class="place">'+e(country)+'</p><h3>'+e(name)+'</h3><p>'+c.minutes.join('–')+' '+e(pack.min)+' · '+(c.distance/1000).toFixed(1)+' km · '+'★'.repeat(c.stars)+'</p><a href="'+start+'&amp;course='+c.id+'">'+e(play)+' ↗</a></div></article>';
   }).join('');
-  return '<!doctype html><html lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(title)+'</title>'+seoHead({...options,title,description})+'<link rel="icon" href="../app-icon.svg"><link rel="stylesheet" href="../landing.css"><script type="application/ld+json">'+JSON.stringify(schema)+'</script></head><body><main><div class="guide international"><a href="'+start+'">KEEP LEFT ↗</a><h1>'+e(heading)+'</h1><p>'+e(description)+'</p><a class="cta" href="'+start+'">'+e(play)+' →</a><img src="../screenshots/drive-world-014.jpg" alt="KEEP LEFT" width="1440" height="900"><h2>'+e(pack['Driving practice'])+'</h2><p>'+e(practice)+'</p><h2>APEX SPRINT</h2><p>'+e(racing)+'</p><a class="cta" href="'+start+'&amp;mode=race">'+e(race)+' →</a></div>'+guideLinks(lang,'',pack)+'<section class="section"><h2>'+e(choose)+'</h2><div class="road-grid">'+cards+'</div></section></main>'+languageLinks(lang)+'<footer class="guide-links"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></footer></body></html>';
+  return '<!doctype html><html lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+e(title)+'</title>'+seoHead({...options,title,description})+'<link rel="icon" href="../app-icon.svg"><link rel="stylesheet" href="../landing.css"><script type="application/ld+json">'+JSON.stringify(schema)+'</script></head><body><main><div class="guide international"><a href="'+start+'">KEEP LEFT ↗</a><h1>'+e(heading)+'</h1><p>'+e(description)+'</p><a class="cta" href="'+start+'">'+e(play)+' →</a><img src="../screenshots/drive-world-014.jpg" alt="KEEP LEFT" width="1440" height="900"><h2>'+e(pack['Driving practice'])+'</h2><p>'+e(practice)+'</p><h2>APEX SPRINT · 3–4 '+e(pack.min)+'</h2><p>'+e(racing)+'</p><a class="cta" href="'+start+'&amp;mode=race">'+e(race)+' →</a></div>'+guideLinks(lang,'',pack)+'<section class="section"><h2>'+e(choose)+'</h2><div class="road-grid">'+cards+'</div></section></main>'+languageLinks(lang)+'<footer class="guide-links"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></footer></body></html>';
 }
 export function renderSection(options,section){return renderGuide(options,section,seoHead,routeSvg,escapeHtml)}
 export function renderSitemap(siteUrl) {

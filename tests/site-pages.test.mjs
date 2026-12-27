@@ -158,6 +158,7 @@ test('country and city pages keep language, course IDs and language switches in 
     const seen=[];
     for(const section of sections.filter(s=>/^(japan|australia|new-zealand)\//.test(s))){
       const html=renderSection({lang,courses,pack,siteUrl},section);
+      assert.ok(html.includes('<aside hidden data-ad-slot="region-after-courses"></aside>'));
       assert.ok(html.includes('lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"'));
       assert.ok(html.includes('rel="canonical" href="'+siteUrl+lang+'/'+section+'"'));
       assert.equal(html.match(/rel="alternate" hreflang=/g).length,13);
@@ -191,6 +192,7 @@ test('all 48 help and policy pages stay in the selected language and offer worki
     assert.doesNotMatch(intro,/\(EN\)<\/a>/);
     for(const slug of pages){
       const html=renderSection(options,slug+'/');
+      assert.equal(html.includes('data-ad-slot='),slug==='guide');
       assert.ok(intro.includes('href="'+slug+'/"'));
       assert.ok(html.includes('lang="'+lang+'" dir="'+(lang==='ar'?'rtl':'ltr')+'"'));
       assert.ok(html.includes('rel="canonical" href="'+siteUrl+lang+'/'+slug+'/"'));
@@ -209,5 +211,25 @@ test('all 48 help and policy pages stay in the selected language and offer worki
     const withEmail=renderSection({...options,contactEmail:'help@example.org'},'contact/');
     assert.ok(withEmail.includes('mailto:help@example.org'));
     assert.throws(()=>renderSection({...options,contactEmail:'x"><script>'},'privacy/'));
+  }
+});
+
+test('game home links every region and race in all locales and keeps advertising dormant',async()=>{
+  const {renderHome}=await import('../home.mjs');
+  const {variants}=await import('../site-pages.mjs');
+  const {sections}=await import('../guide-pages.mjs');
+  for (const lang of variants('')) {
+    const pack=['ko','en'].includes(lang)?null:JSON.parse(await readFile(new URL('../languages/'+lang+'.json',import.meta.url)));
+    const html=renderHome(lang,(ko,en)=>lang==='ko'?ko:!pack?en:en==='3–4 min'?'3–4 '+pack.min:pack[en]);
+    assert.ok(!pack||pack['Explore courses']);
+    assert.doesNotMatch(html,/undefined|<script|adsbygoogle|doubleclick/);
+    if(lang!=='ko')assert.doesNotMatch(html,/[가-힣]/);
+    assert.equal(html.match(/<aside hidden data-ad-slot="[\w-]+"><\/aside>/g).length,2);
+    for (const region of sections.filter(s=>/^(japan|australia|new-zealand)\//.test(s)))
+      assert.ok(html.includes('href="./'+lang+'/'+region+'"'),lang+' '+region);
+    for (const id of ['neon','blue','pine'])
+      assert.ok(html.includes('href="?lang='+lang+'&amp;mode=race&amp;track='+id+'"'));
+    assert.equal(html.match(/class="home-track"/g).length,3);
+    assert.equal(html.match(/screenshots\/garage-/g).length,4);
   }
 });
