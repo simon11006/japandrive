@@ -901,7 +901,9 @@ function prepareRace(def){
   laneAdvice='';currentLimit={value:null};signals=[];signalRecords=[];roadRules=[];features=[];buildings=null;
   steps=[{point:route.at(-1),atDistance:def.metres,name:'FINISH',maneuver:{type:'arrive'}}];
   store={roads:world.roads,near:()=>world.roads,hasCoverage:()=>true};
-  resetPosition();parkingBrake=false;gear=1;shiftHoldUntil=0;
+  resetPosition();
+  if(def.lap)pos=trackPose(route,0,race.startOffset);
+  parkingBrake=false;gear=1;shiftHoldUntil=0;
   driver.setup({base:pos,roads:world.roads,features,elevation:world.elevation,signals,bays,car,
     course:{race:world,route,theme:'expressway',id:def.id,country:'JP',nodes:[],tolls:[]}});
   driver.setRoadRules([],world.roads);
@@ -2846,7 +2848,7 @@ function frameBody(t) {
         pos:pose,heading:pose.heading,route,visibleRoads:showcase.world.roads,visibleFeatures:[],parkingGoal:null,navInfo:previewNav
       }),
       speed:19,gear:1,steer:0,dt,time:showcase.t,traffic:[18,21,41,46].map((delta,i)=>({
-        ...trackPose(route,s+delta+10*Math.sin(showcase.t*.46+(i%2?2.6:0)+Math.floor(i/2)*.55),i%2?2.2:-2.2),
+        ...trackPose(route,s+delta+10*Math.sin(showcase.t*.46+(i%2?2.6:0)+Math.floor(i/2)*.55),def.lap?def.lanes[i]:i%2?2.2:-2.2),
         id:i,...trafficBody([0,1,7,6][i],true),color:gridColors[i]})).concat(opposingTraffic(showcase.world,s,showcase.t,null,raceLevel.stars))});
   } else if (driver && features.length) {
     sound.update(dt, { running: false });

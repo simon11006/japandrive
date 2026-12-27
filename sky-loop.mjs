@@ -31,6 +31,11 @@ export function decorateSky(view,world){
       for(const [y,z,c] of [[-1,.72,navy],[.72,.93,s%20<10?mint:pink],[.93,1.05,white]])
         quad(point(s,l,y),point(s,l,z),point(s+2,r,z),point(s+2,r,y),c);
     }
+    // Four starting boxes across each row, aligned with the actual grid.
+    if(s<=48&&s%12<6)for(const x of def.lanes){
+      for(const sign of [-1,1])band(x+sign*1.41,x+sign*1.52,white,.1);
+      if(s%12===2)quad(point(s,x-1.52,.11),point(s,x+1.52,.11),point(s+.18,x+1.52,.11),point(s+.18,x-1.52,.11),white);
+    }
     if(s<2||s===3598)for(let i=0;i<16;i++)band(-4.4+i*1.1,-3.3+i*1.1,(i+!!s)%2?white:navy,.11);
     for(const pad of world.pads){
       if(s<pad.s-9||s>pad.s+1)continue;

@@ -66,7 +66,7 @@ export const tracks=stages.map(stage=>{
 // Opposite halves have equal lengths and opposite tangents, closing the lap exactly.
 const arc=[[0,0],[160,0],[440,86],[640,86],[850,23],[1020,94],[1330,94],[1600,180],[1800,180]];
 tracks.push({id:'sky',name:['스카이 루프','Sky Loop'],label:['구름 위 점프 · 2바퀴','Sky jumps · 2 laps'],
-  accent:'#ff98cb',metres:7200,seconds:210,split:3600,lap:3600,width:17.6,
+  accent:'#ff98cb',metres:7200,seconds:210,split:3600,lap:3600,width:17.6,lanes:[-2.2,2.2,6.6,11],
   line:[[0,0],...[0,1,2,3].flatMap(i=>arc.slice(1).map(([s,h])=>[1800*i+s,h+180*i]))]});
 
 function projectLoop(route,p,near){
@@ -92,7 +92,7 @@ function projectLoop(route,p,near){
 function skyWorld(def,route,bends,trafficSeed){
   const repeat=list=>[...list,...list.map(s=>s+def.lap)];
   const jumps=repeat([530,1780,2960]);
-  const pads=repeat([75,735,1110,1700,2210,2875,3400]).map((s,i)=>({s,lane:i%7%2?2.2:-2.2}));
+  const pads=repeat([75,735,1110,1700,2210,2875,3400]).map((s,i)=>({s,lane:def.lanes[[1,3,0,2,3,1,0][i%7]]}));
   function height(s){
     const d=(s%def.lap+def.lap)%def.lap;
     const base=6*Math.sin(d*Math.PI/450)+3*Math.sin(d*Math.PI/200);
@@ -277,13 +277,14 @@ export const gridColors=[
  '#7dff14','#ff2575','#1dcaff','#fff129'
 ];
 const trafficColors=['#ff7847','#18aac8','#9e9bee','#e3b947','#2975ab','#eeeae1','#cc3650','#a2d150','#8194be'];
-// Pick a physical gap across the full 8.8 m racing surface. Score the
+// The closed loop has four racing lanes. Other courses reserve two for oncoming traffic. Score the
 // swept path and exit, not just the endpoint of a nominal lane change.
 function racingLine(bot,world,curve,rivals,player,lead,wantsPass,now){
   const s=bot.progress,x=bot.lane;
   const margin=bot.width/2+.24;
   const lo=-world.def.width/4+margin+Math.max(0,1-Math.abs((world.def.lap?s%world.def.lap:s)-world.pinch)/105);
-  const hi=world.def.width/4-margin;
+  const circuit=!!world.def.lap;
+  const hi=world.def.width*(circuit?.75:.25)-margin;
   const clamp=v=>Math.max(lo,Math.min(hi,v));
   const bias=((bot.id*7)%19-9)/9;
   let preferred=bias*2.95;
@@ -292,6 +293,19 @@ function racingLine(bot,world,curve,rivals,player,lead,wantsPass,now){
     const weight=Math.min(1,Math.max(0,(s-curve.start+82)/70));
     const arc=-Math.cos(Math.PI*2*Math.max(0,apex));
     preferred=preferred*(1-weight)+weight*(curve.side*arc*(bot.style.name==='apex'?3:2.15)+bias*.91);
+  }
+  if(circuit){
+    // Spread across the deck on straights. Move toward the apex before
+    // unwinding the wheel, with room for a second line alongside.
+    const centre=world.def.width/4;
+    let line=centre+bias*(centre*1.48);
+    if(curve){
+      const t=Math.max(0,Math.min(1,(s-curve.start)/(curve.end-curve.start)));
+      const arc=-Math.cos(2*Math.PI*t);
+      const entry=Math.max(0,Math.min(1,(s-curve.start+90)/90));
+      line+=entry*(centre+curve.side*arc*3.6+bias*2.9-line);
+    }
+    preferred=line;
   }
   if(bot.defendUntil>now&&player.gap< -9&&!wantsPass)preferred=bot.cover;
   const obstacles=[];
@@ -306,6 +320,7 @@ function racingLine(bot,world,curve,rivals,player,lead,wantsPass,now){
   // A driver tucked in behind a slower car looks along either edge of
   // that car. Offset the target by the combined half-widths plus clearance.
   const candidates=[clamp(preferred),clamp(x),lo,hi,.01];
+  if(circuit)candidates.push(...world.def.lanes);
   for(const o of obstacles)if(o.gap>0&&o.gap<42){
     candidates.push(clamp(o.x-o.width-.18),clamp(o.x+o.width+.18));
   }
@@ -369,6 +384,10 @@ export class RaceClock{
     this.world=world;this.time=0;this.penalty=0;this.metres=0;this.checkpoint=0;
     // Independent straight-line, braking and corner profiles. Stagger the
     // rows so an opening can develop without waiting for the first turn.
+    // Closed circuit grid: five rows of four. The player lines up in
+    // lane two of the last row, just behind the other three noses.
+    const circuit=!!world.def.lap;
+    this.startOffset=circuit?world.def.lanes[1]:0;
     this.rivals=Array.from({length:19},(_,i)=>({
       style:styles[i%styles.length],id:i,color:gridColors[i],...trafficBody(i,true),
       tier:grid[i],profile:classes[grid[i]],ace:grid[i]<2,
@@ -376,8 +395,8 @@ export class RaceClock{
       corner:.88+.23*((i*11+4)%19)/18,
       launch:.67+.54*((i*5+2)%19)/18,
       reaction:.08+(.85-.52*this.skill)*((i*7+5)%19)/18,
-      phase:i*2.4,finish:Infinity,progress:7+(18-i)*5.3,
-      lane:(i%2?1:-1)*2.2,speed:0,lateralSpeed:0,nextPass:0,
+      phase:i*2.4,finish:Infinity,progress:circuit?(4-Math.floor(i/4))*12+.35:7+(18-i)*5.3,
+      lane:circuit?world.def.lanes[(i>=17?i+1:i)%4]:(i%2?1:-1)*2.2,speed:0,lateralSpeed:0,nextPass:0,
       padIndex:0,padBoost:0,padsHit:0
     }));
     for(const bot of this.rivals){
@@ -538,9 +557,10 @@ export class RaceClock{
         style.corner*bot.corner*(1+.085*attack)*(mistake?.81:1)*(final?1.04:1)*(hardChase?1.11:1)*
         (1+catchUp*.085+ridge*.085*attack)):Infinity;
       const approach=curve?Math.max(0,curve.start-bot.progress-3-(1-bot.grip)*40):0;
-      const safeSpeed=Math.sqrt(cornerSpeed**2+2*(3.8+skill*2.5+bot.launch)*approach);
+      const lapGrip=def.lap&&bot.tier<=2?1+Math.max(0,skill-.25)*(bot.progress>=def.lap?.11:.055):1;
+      const safeSpeed=Math.sqrt((cornerSpeed*lapGrip)**2+2*(3.8+skill*2.5+bot.launch)*approach);
       let target=Math.min(top,Math.max(push,cruise,openThrottle?top:0)*(mistake?.9:1),safeSpeed);
-      const outside=bot.lane>4.4;
+      const outside=!def.lap&&bot.lane>4.4;
       const lane=outside?6.6:bot.lane>0?2.2:-2.2;
       const otherLane=outside?2.2:-lane;
       const oncoming=def.lap?Infinity:clearance(bot.progress,now,this.spacing);
@@ -596,17 +616,17 @@ export class RaceClock{
         else if(secondsClear<3.5||now>bot.returnBy)target=Math.max(0,(bot.passTarget?.speed??bot.speed)-6);
         else target=Math.max(target,Math.min(34,(bot.passTarget?.speed??bot.speed)+6));
       }else if(!bot.swap&&bot.speed>4&&now>bot.nextPass){
-        if(!(clear&&wantsPass&&room>lead.delta+.8)&&lane===2.2&&wantsPass&&bot.id%3!==0&&passingRoom&&secondsClear>6&&
+        if(!def.lap&&!(clear&&wantsPass&&room>lead.delta+.8)&&lane===2.2&&wantsPass&&bot.id%3!==0&&passingRoom&&secondsClear>6&&
           bot.progress<def.metres-175&&lead.delta<17&&Math.abs(this.along-bot.progress)>9){
           const ahead=this.rivals.find(b=>b!==bot&&b.progress>bot.progress&&
             b.progress-bot.progress<18&&Math.abs(b.lane-2.2)<1);
           if(ahead){bot.passTarget=ahead;bot.returnBy=now+4.7;startChange(6.6);}
         }
-        if(!bot.swap&&now>=(bot.planAt||0)){
+        if(!bot.swap&&(!def.lap||now>3)&&now>=(bot.planAt||0)){
           // Cover the inside once, before the pursuing car draws alongside.
-          const threatened=gap>11&&gap<40&&speed>bot.speed&&Math.abs(this.offset)<4.4;
+          const threatened=gap>11&&gap<40&&speed>bot.speed&&(def.lap||Math.abs(this.offset)<4.4);
           if(threatened&&bot.tier<=2&&!wantsPass&&now>(bot.defendAgain||0)){
-            bot.cover=curve?curve.side*1.9:Math.max(-2.3,Math.min(2.3,this.offset));
+            bot.cover=def.lap?this.offset:curve?curve.side*1.9:Math.max(-2.3,Math.min(2.3,this.offset));
             bot.defendUntil=now+1.35;bot.defendAgain=now+7;
           }
           const choice=racingLine(bot,this.world,curve,this.rivals,{

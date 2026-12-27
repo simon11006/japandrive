@@ -65,3 +65,24 @@ test('Sky Loop cockpit eases pitch and roll through steering, takeoff and touchd
    assert.ok(peak>3&&!r.flight);
  }
 });
+
+test('Sky Loop starts four abreast and racers use every lane on both laps',()=>{
+ const def=tracks.find(t=>t.id==='sky'),w=makeRace(def),r=new RaceClock(w,null,3);
+ const grid=[...r.rivals,{progress:0,lane:r.startOffset}];
+ for(let row=0;row<5;row++){
+   const lanes=grid.filter(c=>Math.round(c.progress/12)===row).map(c=>c.lane).sort((a,b)=>a-b);
+   assert.deepEqual(lanes,def.lanes);
+ }
+ assert.equal(r.rank,20);
+ assert.equal(new Set(w.pads.map(p=>p.lane)).size,4);
+ const seen=Array.from({length:2},()=>def.lanes.map(()=>new Set()));
+ for(let d=0;d<=def.metres;d+=4){
+   r.update(.1,trackPose(w.route,d,r.startOffset),40);
+   for(const b of r.rivals){
+     if(b.progress%def.lap<300||b.finish<Infinity)continue;
+     const i=def.lanes.findIndex(x=>Math.abs(b.lane-x)<1.6);
+     if(i!==-1)seen[Number(b.progress>=def.lap)][i].add(b.id);
+   }
+ }
+ for(const lap of seen)for(const lane of lap)assert.ok(lane.size>=4);
+});
