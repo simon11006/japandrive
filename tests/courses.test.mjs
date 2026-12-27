@@ -142,3 +142,15 @@ test('E58 traffic enters at motorway speeds and follows a moving lead car',async
  assert.ok(speeds[Math.floor(speeds.length/2)]>55,speeds.join(','));
  assert.ok(Math.max(...speeds)<=80);
 });
+
+test('E58 carriageways have no zero-length sections or reverse kinks',async()=>{
+ const b=await read('../data/courses/e58-express.json'),p=projection(b.origin);
+ for(const r of courseRoadStore(b,p).roads.filter(r=>r.tags.highway==='motorway')){
+   const angles=r.points.slice(1).map((q,i)=>{
+     const a=r.points[i];
+     assert.ok(distance(a,q)>.01);
+     return Math.atan2(q.y-a.y,q.x-a.x);
+   });
+   for(let i=1;i<angles.length;i++)assert.ok(Math.cos(angles[i]-angles[i-1])>Math.cos(Math.PI/36));
+ }
+});

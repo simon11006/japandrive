@@ -55,7 +55,7 @@ for(const def of defs){
   // for practice. This is explicitly a reconstructed course, not a real IC.
   const source=training.routes.find(r=>r.name==='canphou-aqua').data.routes[0];
   const motorway=source.legs.flatMap(l=>l.steps).filter(s=>s.name==='沖縄自動車道').flatMap(s=>s.geometry.coordinates);
-  let cs=[],d=0;for(let i=1;i<motorway.length;i++){d+=dist(proj.toLocal(motorway[i-1]),proj.toLocal(motorway[i]));if(d>700&&d<2800)cs.push(motorway[i]);}
+  let cs=[],d=0;for(let i=1;i<motorway.length;i++){d+=dist(proj.toLocal(motorway[i-1]),proj.toLocal(motorway[i]));if(d>700&&d<2800&&(!cs.length||dist(proj.toLocal(cs.at(-1)),proj.toLocal(motorway[i]))>.01))cs.push(motorway[i]);}
   if(cs.length<10)throw Error('Missing saved E58 geometry');
   const a=proj.toLocal(cs[0]),b=proj.toLocal(cs[1]),z=proj.toLocal(cs.at(-1)),y=proj.toLocal(cs.at(-2));
   const heading=(a,b)=>Math.atan2(b.x-a.x,-(b.y-a.y)),h=heading(a,b),he=heading(y,z);
