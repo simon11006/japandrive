@@ -22,7 +22,7 @@ export function eventSites(sim,route){
     const heading=Math.atan2(b.x-a.x,a.y-b.y);
     const edges=sim.graph.edges.filter(e=>Math.abs(wrapAngle(e.heading-heading))<.18 &&
       nearestOnSegment(a,e.from,e.to).distance<.6 && nearestOnSegment(b,e.from,e.to).distance<.6);
-    const e=edges[0];if(!e)continue;
+    const e=edges[0];if(!e||e.highway==='motorway_link')continue;
     const start=nearestOnSegment(a,e.from,e.to).t*e.length;
     if(start<.5 && !sim.signals.some(s=>distance(s,a)<36) && !e.highway.startsWith('motorway')){
       for(const side of e.from.incoming){

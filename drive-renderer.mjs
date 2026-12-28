@@ -457,7 +457,8 @@ export class DriveRenderer {
     this.scene.fog.color.set(regional?.haze||HAZE);this.scene.fog.density=regional?.fog||.00085;
     this.camera.far=regional?22000:5000;this.camera.updateProjectionMatrix();
     this.introCamera.far=regional?22000:6000;this.introCamera.updateProjectionMatrix();
-    this.surface = (course&&!course.race?practiceSurface:groundSurface)(p=>this.waterAt?.(p)?(landscape.waterLevel-1.5):(elevation?.(p)||0));
+    const groundHeight=p=>this.waterAt?.(p)?(landscape.waterLevel-1.5):(elevation?.(p)||0);
+    this.surface=course&&!course.race?practiceSurface(groundHeight,roads):groundSurface(groundHeight);
     this.elevation = course?.race?.def.lap?elevation:this.surface.height;
     this.bays = bays || [];
     this.signals = signals || [];
@@ -1453,7 +1454,7 @@ export class DriveRenderer {
       const poses=group.map(car=>{
         const pose=this.course?.race?.deckPose&&Number.isFinite(car.progress)?this.course.race.deckPose(car.progress,car.lane,car.heading):surfacePose(this.surface?.profile||this.elevation,car,car.heading,car.length*.65,car.width*.85);
         const position=new THREE.Vector3(car.x-this.base.x,pose.height+(car.lift||0)+(car.parked?.14:.12),car.y-this.base.y);
-        rotation.setFromEuler(new THREE.Euler(car.airPitch??pose.pitch,-car.heading,pose.roll,"YXZ"));
+        rotation.setFromEuler(new THREE.Euler(car.airPitch??pose.pitch,-car.heading,this.course?.race?pose.roll:0,"YXZ"));
         return new THREE.Matrix4().compose(position,rotation,scale);
       });
       if(trails)group.forEach((car,i)=>{
@@ -1631,7 +1632,7 @@ export class DriveRenderer {
       this.interior.visible=false;this.externalCar.visible=true;
       const road=surfacePose(this.elevation,state.position,state.heading,this.car.wheelbase,this.car.width);
       this.externalCar.position.copy(this.local(state.position,.13));
-      this.externalCar.rotation.set(road.pitch,-state.heading,road.roll,'YXZ');
+      this.externalCar.rotation.set(road.pitch,-state.heading,this.course?.race?road.roll:0,'YXZ');
       for(const m of this.overlayMirrors||[])m.label.hidden=true;
       const ahead=new THREE.Vector3(Math.sin(state.heading),0,-Math.cos(state.heading));
       const side=new THREE.Vector3(Math.cos(state.heading),0,Math.sin(state.heading));
@@ -1710,6 +1711,12 @@ export class DriveRenderer {
       this.car.wheelbase,
       this.car.width * 0.85,
     );
+    if(!sprint&&this.course){
+      // Ease pitch over grade transitions without shifting wheel contact.
+      const fx=Math.sin(state.heading),fy=-Math.cos(state.heading);
+      const at=d=>this.elevation({x:state.position.x+d*fx,y:state.position.y+d*fy});
+      pose.pitch=.35*pose.pitch+.65*Math.atan2(at(5)-at(-5),10);
+    }
     this.rig.position.set(
       state.position.x - this.base.x,
       pose.height + 0.125+(state.raceStatus?.lift||0),
@@ -1721,7 +1728,7 @@ export class DriveRenderer {
       pose.pitch=next.pitch;pose.roll=next.roll;
     }
     const pitch=sprint&&state.speed>1?sprint.gas*.009-sprint.brake*.024:0;
-    this.rig.rotation.set(pose.pitch+pitch, -state.heading, pose.roll+(sprint?.slip||0)*.28+(state.roll||0)+(state.shake||0), "YXZ");
+    this.rig.rotation.set(pose.pitch+pitch, -state.heading, (sprint?pose.roll:0)+(sprint?.slip||0)*.28+(state.roll||0)+(state.shake||0), "YXZ");
     this.sun.target.position.copy(this.rig.position);
     this.sun.position.copy(this.rig.position).addScaledVector(SUN_DIRECTION, 220);
     this.sky.position.copy(this.rig.position);

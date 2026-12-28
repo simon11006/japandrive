@@ -223,7 +223,10 @@ export function buildRoadGraph(roads) {
         from.out.push(edge);
         to.incoming.push(edge);
       };
-      if (road.tags.oneway !== "-1") add(a, b);
+      // The final E58 block terminates in the player's bay, with no through
+      // connection or space for traffic to turn around. Keep the outbound lane.
+      const parkingAccess=road.id==='town-1-c'&&i===road.points.length-1;
+      if (road.tags.oneway !== "-1"&&!parkingAccess) add(a, b);
       if (!["yes", "1", "true"].includes(road.tags.oneway)) add(b, a);
     }
   }
@@ -270,7 +273,7 @@ export class TrafficSimulation {
       }
     }
     const candidates = this.graph.edges.filter(
-      (e) => distance(e.from, start) < 420 && distance(e.from, start) > minimumRange && e.length > 5,
+      (e) => e.roadId!=='practice-acceleration'&&e.roadId!=='practice-entry'&&distance(e.from, start) < 420 && distance(e.from, start) > minimumRange && e.length > 5,
     );
     // Keep some traffic near the player, spread dense fleets across the
     // surrounding blocks instead of saturating the first intersection.
@@ -291,6 +294,8 @@ export class TrafficSimulation {
     for (let j = 0; j < slots.length && this.cars.length < count; j++) {
       const { edge, along } = slots[j],
         i = this.cars.length;
+      if(edge.roadId==='town-0-c'&&edge.to.out.some(r=>r.roadId==='practice-entry')&&
+         this.cars.some(c=>c.edge===edge&&Math.abs(c.along-along)<90))continue;
       const body=trafficBody(i);
       const car = {
         id: i,
@@ -325,7 +330,7 @@ export class TrafficSimulation {
   recenter(roads, start) {
     if (distance(this.origin, start) < 180) return;
     const fresh = new TrafficSimulation(roads, this.signals, start, this.targetCount,105),
-      kept = this.cars.filter((c) => distance(c, start) < 160 || (c.event&&distance(c,start)<270));
+      kept = this.cars.filter((c) => distance(c, start) < 160 || (c.edge.highway==='motorway_link'&&distance(c,start)<520) || (c.event&&distance(c,start)<270));
     this.cars = kept;
     this.spawnPool=null;
     this.spawnIndex=0;
@@ -473,6 +478,7 @@ export class TrafficSimulation {
     // Fixed array order starved later cars on short repeating city loops.
     const order=[...this.cars].sort((a,b)=>(b.queueAge||0)-(a.queueAge||0));
     for (const car of order) {
+      if(car.finished){car.speed=0;car.braking=true;continue;}
       if(this.debug)car.waitReasons=[];
       let target = car.edge.highway==='motorway'?Math.min(22.2,Math.max(car.desired,19)):car.desired,stopTravel=Infinity;
       car.next ??= this.chooseNext(car, car.edge);
