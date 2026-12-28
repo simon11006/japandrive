@@ -4,8 +4,8 @@ import {decorateRace} from './race-scene.mjs';
 import { WindshieldGuide, laneOffsetFor } from "./ar-guidance.mjs";
 import { t } from "./i18n.mjs";
 import {countryProfile,signalLensPositions,signalAppearance} from './country-profiles.mjs';
-import {prepareSignalLayouts,roadsideSpace,roadJunctions,pedestrianSignalMounts} from "./junctions.mjs";
-import {stripPolygon,approachMarkings,maneuverGuides,laneLayout,dashSpans} from './road-markings.mjs';
+import {prepareSignalLayouts,roadsideSpace,curbCorners,roadJunctions,pedestrianSignalMounts} from "./junctions.mjs";
+import {leftLanePaint,stripPolygon,approachMarkings,maneuverGuides,laneLayout,dashSpans} from './road-markings.mjs';
 import { pointInRing } from './map-data.mjs';
 import { buildCourseBuildings, buildCourseEnvironment, updateTollObjects } from './course-environment.mjs';
 import * as THREE from "./vendor/three.module.js";
@@ -16,7 +16,7 @@ import {
   signalTurnPhase,
   forward,
   reverseGuides,
-  nearestOnSegment,
+  distance,nearestOnSegment,
   headingBetween,
 } from "./simulation.mjs";
 import { practiceSurface, groundSurface, ribbonSections, surfacePose } from "./road-surface.mjs";
@@ -504,7 +504,7 @@ export class DriveRenderer {
       ...(regional?{bumpMap:this.textures.grass,bumpScale:.06}:{map:this.textures.grass})
     });
     this.setTerrain(base);
-    this.lastRoads = "";
+    this.lastRoads = null;
     this.setRoads(roads);
     this.setBuildings(features || []);
     const neighbours=course&&!course.race&&bays?.[0]?.target?parkingNeighbours(bays[0],roads,features||[],course.route,this.waterAt):[];
@@ -681,6 +681,8 @@ export class DriveRenderer {
     this.lastRoads = signature;
     this.guidance.offsetFor=laneOffsetFor(roads);
     disposeGroup(this.roadsGroup,this.shared);
+    this.curbArcs=[];
+    if(!roads.length)return;
     const junctions=roadJunctions(roads).map(j=>({...j,radius:Math.max(...j.arms.map(a=>a.width/2))+1}));
     const p = [],
       mark = [], centerWhite=[], centerYellow=[], contrast=[], studs=[],
@@ -689,6 +691,15 @@ export class DriveRenderer {
       for (const q of this.surface.drape(polygon, lift))
         array.push(q.x - this.base.x, q.height, q.y - this.base.y);
     };
+    this.curbArcs=curbCorners(junctions,roadsideSpace(roads));
+    for(const {j,at,a,b} of this.curbArcs){
+      j.edgeRadius=Math.max(j.edgeRadius||0,distance(j,at(0)),distance(j,at(12)));
+      for(let k=0;k<12;k++){
+        addPolygon(p,[j,at(k),at(k+1)],.121);
+        if([a,b].every(r=>r.width>=5&&r.tags.lane_markings!=='no'&&r.tags.highway!=='service'))
+          addPolygon(mark,[at(k,-.22),at(k,-.12),at(k+1,-.12),at(k+1,-.22)],.165);
+      }
+    }
     const addQuad = (array, a, b, width, offset = 0, lift = 0.04) => {
       const dx = b.x - a.x,
         dz = b.y - a.y,
@@ -700,7 +711,7 @@ export class DriveRenderer {
         if(nearby.length){
           for(let d=0;d<len;d+=1.5){
             const end=Math.min(d+1.5,len),middle=(d+end)/2/len;
-            if(nearby.some(j=>Math.hypot(a.x+dx*middle-j.x,a.y+dz*middle-j.y)<j.radius))continue;
+            if(nearby.some(j=>Math.hypot(a.x+dx*middle-j.x,a.y+dz*middle-j.y)<(array===mark&&width===.10&&j.edgeRadius?j.edgeRadius-1:j.radius)))continue;
             const aa={x:a.x+dx*d/len,y:a.y+dz*d/len},bb={x:a.x+dx*end/len,y:a.y+dz*end/len};
             const polygon=stripPolygon(aa,bb,width).map(q=>({x:q.x+dz/len*offset,y:q.y-dx/len*offset}));
             addPolygon(array,polygon,lift+.1);
@@ -886,9 +897,10 @@ export class DriveRenderer {
     group.add(new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:opacity<1,opacity,depthWrite:opacity===1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})));
   }
   setManeuvers(route, steps, roads) {
-    const arrows=[];
+    const paint=leftLanePaint(roads),arrows=paint.lines;
     this.turnGuides=maneuverGuides(route,steps,roads);
-    for(const guide of this.turnGuides){
+    const guideArrows=this.turnGuides.filter(g=>g.turn!==-1);
+    for(const guide of [...paint.arrows,...guideArrows]){
       const {position:p,turn}=guide,f=forward(p.heading),r={x:Math.cos(p.heading),y:Math.sin(p.heading)};
       const at=([side,ahead])=>({x:p.x+r.x*side+f.x*ahead,y:p.y+r.y*side+f.y*ahead});
       const uturn=guide.modifier==='uturn';
@@ -1617,16 +1629,26 @@ export class DriveRenderer {
     if(state.finishCamera!=null){
       const t=state.finishCamera;
       this.interior.visible=false;this.externalCar.visible=true;
+      const road=surfacePose(this.elevation,state.position,state.heading,this.car.wheelbase,this.car.width);
       this.externalCar.position.copy(this.local(state.position,.13));
-      this.externalCar.rotation.set(0,-state.heading,0,'YXZ');
+      this.externalCar.rotation.set(road.pitch,-state.heading,road.roll,'YXZ');
+      for(const m of this.overlayMirrors||[])m.label.hidden=true;
       const ahead=new THREE.Vector3(Math.sin(state.heading),0,-Math.cos(state.heading));
       const side=new THREE.Vector3(Math.cos(state.heading),0,Math.sin(state.heading));
-      const target=this.local(state.position,1);
-      this.introCamera.clearViewOffset();
-      this.introCamera.position.copy(target).addScaledVector(side,-7+1.4*t)
-        .addScaledVector(ahead,5-t*4);
-      this.introCamera.position.y+=12+2.1*t;
-      this.introCamera.lookAt(target);
+      // Track the finish from just above roof height. Move toward the
+      // centre of the road so the shot stays inside the gantry posts.
+      const cam=this.introCamera;
+      const u=t/4.2,ease=u*u*(3-2*u);
+      const portrait=Math.min(1,cam.aspect);
+      const back=7.6+this.car.length*.19-1.4*ease+(1/portrait-1)*2.9;
+      const offset=state.finishOffset??0;
+      const across=(offset<4.4?1:-1)*portrait*(1.7+3.7*ease);
+      const eye=this.local(state.position,0).addScaledVector(side,across).addScaledVector(ahead,-back);
+      eye.y=this.elevation({x:eye.x+this.base.x,y:eye.z+this.base.y})+3.65-.95*ease;
+      const target=this.local(state.position,1.42-.42*ease).addScaledVector(ahead,1.8-1.4*ease);
+      cam.clearViewOffset();
+      cam.position.copy(eye);
+      cam.lookAt(target);
       this.renderer.setRenderTarget(null);this.renderer.render(this.scene,this.introCamera);return;
     }
     if(state.flip){

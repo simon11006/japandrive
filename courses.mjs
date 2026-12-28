@@ -80,9 +80,16 @@ export function nearestRouteDistance(point,route){let best=Infinity,along=0,trav
 // while the general lane needs an explicit stopped ticket/payment action.
 export class TollSession{
  constructor(gates,mode='etc'){this.mode=mode;this.gates=gates.map(g=>({...g}));this.reset();}
- reset(){this.ticket=false;for(const gate of this.gates){gate.state='closed';gate.opening=0;}}
- update(dt,car,action=false){let message='',blocked=false,violation=false;for(const g of this.gates){
+ reset(){this.ticket=false;for(const gate of this.gates){gate.state='closed';gate.opening=gate.npcOpening=0;}}
+ update(dt,car,action=false,cars=[]){let message='',blocked=false,violation=false;for(const g of this.gates){
   const f=forward(g.heading),dx=g.x-car.x,dy=g.y-car.y,ahead=dx*f.x+dy*f.y,lateral=Math.abs(dx*f.y-dy*f.x);
+  // An NPC's transponder controls only the visible arm, never the player's ticket.
+  const request=g.kind==='entry'&&cars.some(v=>{
+    if(v.edge?.roadId!=='practice-entry')return false;
+    const x=g.x-v.x,y=g.y-v.y,d=x*f.x+y*f.y;
+    return Math.abs(x*f.y-y*f.x)<2.5&&d>-7&&d<17&&v.speed<5.6;
+  });
+  g.npcOpening=Math.max(0,Math.min(1,g.npcOpening+(request?1:-1)*dt*1.5));
   if(g.state==='passed')continue;
   if(ahead>-10&&ahead<90&&lateral<12){
    if(this.mode==='etc'){

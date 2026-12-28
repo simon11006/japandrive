@@ -1,4 +1,4 @@
-import {distance,forward,headingBetween,nearestOnSegment,roadWidth} from './simulation.mjs';
+import {turnPose,distance,forward,headingBetween,nearestOnSegment,roadWidth} from './simulation.mjs';
 
 export function stripPolygon(a,b,width) {
   const length=distance(a,b);if(length<1e-6)return [];
@@ -27,21 +27,23 @@ export function sampleRoute(route,along) {
 }
 export function maneuverGuides(route,steps,roads) {
   if(route.length<2)return [];
-  const inLane=p=>{
+  const inLane=(p,left=false)=>{
     let near={distance:Infinity};for(const road of roads)for(let i=1;i<road.points.length;i++){
       const hit=nearestOnSegment(p,road.points[i-1],road.points[i]);if(hit.distance<near.distance)near={...hit,road};
     }
     const oneway=['yes','1','-1'].includes(near.road?.tags.oneway);
-    const offset=oneway||Number(near.road?.tags.lanes)===1||roadWidth(near.road?.tags)<5.3?0:Math.min(1.65,roadWidth(near.road?.tags)*.23);
+    const offset=left&&near.road&&leftLanes(near.road.tags,Math.cos(p.heading-headingBetween(near.road.points[0],near.road.points.at(-1)))<0).length?roadWidth(near.road.tags)*(.5-.5/Number(near.road.tags.lanes)):oneway||Number(near.road?.tags.lanes)===1||roadWidth(near.road?.tags)<5.3?0:Math.min(1.65,roadWidth(near.road?.tags)*.23);
     return {...p,x:p.x-Math.cos(p.heading)*offset,y:p.y-Math.sin(p.heading)*offset};
   };
   return steps.filter(s=>s.maneuver.type!=='depart'&&s.maneuver.modifier&&s.maneuver.modifier!=='straight'&&s.atDistance>10).map(s=>{
     const modifier=s.maneuver.modifier,turn=modifier.includes('left')?-1:1;
-    const position=inLane(sampleRoute(route,s.atDistance-14));
-    const entry=inLane(sampleRoute(route,s.atDistance-8)),exit=inLane(sampleRoute(route,s.atDistance+9));
+    const position=inLane(sampleRoute(route,s.atDistance-14),turn<0);
+    const entry=inLane(sampleRoute(route,s.atDistance-8),turn<0),exit=inLane(sampleRoute(route,s.atDistance+9));
     const center=sampleRoute(route,s.atDistance),path=[];
     for(let i=0;i<=24;i++){
-      const t=i/24,u=1-t;path.push({x:u*u*entry.x+2*u*t*center.x+t*t*exit.x,y:u*u*entry.y+2*u*t*center.y+t*t*exit.y});
+      const t=i/24,u=1-t;
+      if(!modifier.includes("uturn")){path.push(turnPose(entry,exit,t));continue;}
+      path.push({x:u*u*entry.x+2*u*t*center.x+t*t*exit.x,y:u*u*entry.y+2*u*t*center.y+t*t*exit.y});
     }
     return {position,modifier,turn,path,point:s.point??center};
   });
@@ -78,4 +80,41 @@ export function dashSpans(start,length,period,paint){
     if(i+paint>0)spans.push([Math.max(0,i),Math.min(i+paint,length)]);
   }
   return spans;
+}
+
+// Read lane indications in travel order. A shared left/through lane isn't exclusive.
+export function leftLanes(tags,reverse=false){
+ const n=Number(tags.lanes);
+ if(!(n>=2)||tags.lane_markings==='no'||tags.highway==='service')return [];
+ const one=['yes','1','true','-1'].includes(tags.oneway);
+ if(one&&reverse!==(tags.oneway==='-1'))return [];
+ const raw=tags[reverse?'turn:lanes:backward':'turn:lanes:forward']??(one?tags['turn:lanes']:null);
+ if(!raw)return [];
+ const fields=raw.split('|');
+ if(fields.length<2||fields.length>n||fields.every(f=>f==='left'))return [];
+ return fields.flatMap((f,i)=>f==='left'?[i]:[]);
+}
+export function leftLanePaint(roads){
+ const arrows=[],lines=[];
+ for(const {points,tags} of roads)for(const reverse of [false,true]){
+   const lanes=leftLanes(tags,reverse);
+   if(!lanes.length||points.length<2)continue;
+   const path=reverse?points:[...points].reverse();
+   const length=path.slice(1).reduce((d,p,i)=>d+distance(path[i],p),0);
+   const width=roadWidth(tags),lane=width/Number(tags.lanes);
+   if(length<11||lane<2.3)continue;
+   const point=(s,index)=>{
+     const p=sampleRoute(path,s),heading=p.heading+Math.PI,offset=lane*index-width/2;
+     return {x:p.x+Math.cos(heading)*offset,y:p.y+Math.sin(heading)*offset,heading};
+   };
+   for(const i of lanes){
+     for(const s of [Math.min(16,length-3),33])if(s<length-2)
+       arrows.push({position:point(s,i+.5),turn:-1,modifier:'left'});
+     if(lanes.includes(i+1))continue;
+     for(let s=8;s<Math.min(28,length)-.1;s++){
+       lines.push(stripPolygon(point(s,i+1),point(Math.min(length,s+1),i+1),.14));
+     }
+   }
+ }
+ return {arrows,lines};
 }

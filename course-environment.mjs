@@ -177,6 +177,27 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
  const add=(kind,polygon,lift)=>{for(const p of renderer.surface.drape(polygon,lift))polygons[kind].push(p.x-base.x,p.height,p.y-base.y);};
  const nearRoute=p=>{for(let i=1;i<route.length;i++)if(nearestOnSegment(p,route[i-1],route[i]).distance<180)return true;return false;};
  // Sidewalks, guardrails, drains, streetlights and utility lines frame the road.
+ const clips=[];
+ for(const {j,at,a,b,radius,v,tangent} of renderer.curbArcs||[]){
+   if(!nearRoute(j)||!(urban||REGIONAL_SCENERY[style]||a.tags.sidewalk||b.tags.sidewalk))continue;
+   const widths=[a,b].map(r=>sidewalkWidth(r.tags,1,0,urban,!!REGIONAL_SCENERY[style]));
+   if(!widths.some(Boolean))continue;
+   const widthAt=k=>Math.min(radius-.015,((widths[0]||1.2)*(12-k)+(widths[1]||1.2)*k)/12);
+   if(renderer.waterAt?.(at(6,.5)))continue;
+   for(const end of [0,12]){
+     const p=at(end);
+     clips.push({p,dx:(p.x-v.x)/tangent,dy:(p.y-v.y)/tangent,tangent});
+   }
+   for(let k=0;k<12;k++){
+     const band=(d,e)=>[at(k,d),at(k+1,d),at(k+1,e),at(k,e)];
+     add('walk',[at(k,.16),at(k+1,.16),at(k+1,widthAt(k+1)),at(k,widthAt(k))],.259);
+     add('curb',band(.008,.194),.272);
+     add('joint',band(.196,.232),.263);
+     const vertex=(n,h)=>local(at(n,.008),h).toArray();
+     polygons.riser.push(...vertex(k,.09),...vertex(k+1,.09),...vertex(k,.272),
+       ...vertex(k+1,.09),...vertex(k+1,.272),...vertex(k,.272));
+   }
+ }
  const cables=[];
  for(const road of roads){
   if(!road.points.some(nearRoute))continue;
@@ -191,12 +212,26 @@ export function buildCourseEnvironment(renderer,{theme,style='okinawa',roads,fea
       details.add('disc','#525756',{...p,h:.142},[.305,.009,.305]);
       for(let k=-3;k<=3;k++)details.add('box','#30383a',{x:p.x+k*.066,y:p.y,h:.15},[.016,.007,.43-Math.abs(k)*.035]);
     }
+    const cuts=clips.filter(c=>nearestOnSegment(c.p,a,b).distance<w/2+7);
     for(let j=0;j<steps;j++)for(const side of [-1,1]){
-      const aa={x:a.x+(b.x-a.x)*j/steps,y:a.y+(b.y-a.y)*j/steps},bb={x:a.x+(b.x-a.x)*(j+1)/steps,y:a.y+(b.y-a.y)*(j+1)/steps};
+      let aa={x:a.x+(b.x-a.x)*j/steps,y:a.y+(b.y-a.y)*j/steps},bb={x:a.x+(b.x-a.x)*(j+1)/steps,y:a.y+(b.y-a.y)*(j+1)/steps};
       const nx=side*(b.y-a.y)/len,ny=-side*(b.x-a.x)/len;
       const at=(t,d)=>({x:aa.x+(bb.x-aa.x)*t+nx*(w/2+d),y:aa.y+(bb.y-aa.y)*t+ny*(w/2+d)});
       const width=sidewalkWidth(road.tags,side,mappedWalk(at(.5,0),nx,ny),urban,!!REGIONAL_SCENERY[style]);
       if(!width)continue;
+      let skip=false;
+      for(const {p,dx,dy,tangent} of cuts){
+        const start=at(0,0),end=at(1,0);
+        const across=q=>Math.abs((q.x-p.x)*dy-(q.y-p.y)*dx);
+        if(across(start)>.15||across(end)>.15)continue;
+        const project=q=>(q.x-p.x)*dx+(q.y-p.y)*dy;
+        const s=project(start),e=project(end);
+        if(Math.min(s,e)>=0||Math.max(s,e)<-tangent-.2)continue;
+        if(Math.max(s,e)<.01){skip=true;break;}
+        const cut=at(s/(s-e),-w/2);
+        if(s<0)aa=cut;else bb=cut;
+      }
+      if(skip)continue;
       const mid=at(.5,1);
       // Check both ends as well as the middle so a curb cannot span a side road.
       if([.04,.5,.96].every(t=>offRoad(at(t,.14),.035)&&offRoad(at(t,width*.85),.035))
@@ -356,4 +391,4 @@ function buildTolls(renderer,tolls){
   renderer.environmentGroup.add(root);renderer.tollObjects.push({gate:g,pivot,light});
  }
 }
-export function updateTollObjects(renderer,gates){for(const o of renderer.tollObjects||[]){const g=gates.find(g=>g.id===o.gate.id);if(!g)continue;o.pivot.rotation.z=-(g.opening||0)*Math.PI/2;o.light.material.color.set(g.state==='closed'?'#ed624e':'#67ffae');}}
+export function updateTollObjects(renderer,gates){for(const o of renderer.tollObjects||[]){const g=gates.find(g=>g.id===o.gate.id);if(!g)continue;o.pivot.rotation.z=-Math.max(g.opening||0,g.npcOpening||0)*Math.PI/2;o.light.material.color.set(g.state==='closed'&&g.npcOpening<.86?'#ed624e':'#67ffae');}}

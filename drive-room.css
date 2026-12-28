@@ -256,3 +256,10 @@ body.driving #touch-controls .touch-tools button[data-action^=blink]{color:#8cff
 #race-call span{line-height:1.2}
 #race-call[data-step="0"]{font-size:min(17vh,14vw,145px)}
 html[lang=ar] #drive-room .room-hero :is(.room-note,.room-name){text-align:left}
+
+#drive-room .room-dock #room-go[aria-busy=true]{position:relative;overflow:hidden;cursor:progress;background:#172439;color:var(--acid);opacity:1}
+.load-wheel{width:1em;height:1em;border-radius:50%;background:conic-gradient(transparent,currentColor);mask:radial-gradient(circle,transparent 44%,black 46%);animation:room-turn .72s linear infinite}
+.load-strip{position:absolute;bottom:0;left:0;height:4px;width:50%;background:linear-gradient(90deg,transparent,currentColor,transparent);animation:room-run 1.25s linear infinite}
+@keyframes room-turn{to{transform:rotate(360deg)}}
+@keyframes room-run{from{transform:translateX(-100%)}to{transform:translateX(200%)}}
+@media(prefers-reduced-motion:reduce){.load-wheel,.load-strip{animation:none}}

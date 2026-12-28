@@ -344,7 +344,12 @@ export class StreetEncounters {
         const t=from/(from-to);if(t<0||t>1)continue;
         const x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;
         if(Math.abs((x-c.x)*r.x+(y-c.y)*r.y)>c.width/2+.4)continue;
-        const ahead=travelled+length*t,front=ahead-(vehicle.length||4.6)/2;
+        // On the exit arc, reserve clearance perpendicular to the crossing as well.
+        const normalGap=Math.abs((path[0].x-c.x)*f.x+(path[0].y-c.y)*f.y);
+        const ahead=travelled+length*t;
+        const sideGap=Math.abs((path[0].x-c.x)*r.x+(path[0].y-c.y)*r.y)-c.width/2;
+        const gap=Math.hypot(normalGap,Math.max(0,sideGap));
+        const front=Math.min(ahead,gap)-(vehicle.length||4.6)/2;
         // A vehicle already occupying the crossing must be allowed to clear;
         // waiting people will not step into it. New approaches stop upstream.
         if(front<1.45&&!this.people.some(p=>p.crossing===c&&p.state==='walking'))continue;

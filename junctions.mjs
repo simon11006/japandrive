@@ -27,7 +27,7 @@ export function roadJunctions(roads){
     const v=vertices.get(key);
     for(const j of [i-1,i+1])if(road.points[j]&&distance(p,road.points[j])>.3){
       const h=headingBetween(road.points[j],p);
-      if(!v.arms.some(a=>Math.abs(wrapAngle(a.heading-h))<.15))v.arms.push({heading:h,width:roadWidth(road.tags),oneway:['yes','1','true','-1'].includes(road.tags.oneway),incoming:road.tags.oneway==='-1'?j>i:!['yes','1','true'].includes(road.tags.oneway)||j<i});
+      if(!v.arms.some(a=>Math.abs(wrapAngle(a.heading-h))<.15))v.arms.push({tags:road.tags,heading:h,width:roadWidth(road.tags),oneway:['yes','1','true','-1'].includes(road.tags.oneway),incoming:road.tags.oneway==='-1'?j>i:!['yes','1','true'].includes(road.tags.oneway)||j<i});
     }
   });
   return [...vertices.values()].filter(v=>v.arms.length>=3);
@@ -100,4 +100,43 @@ export function pedestrianSignalMounts(approach,clear){
     if(mount)mounts.push(mount);
   }
   return mounts;
+}
+
+// Fillet the two offset pavement edges, preserving the surveyed road axes.
+export function curbCorners(junctions,clear=()=>true){
+  const result=[],nearby=new Map();
+  for(const j of junctions){
+    const arms=[...j.arms].sort((a,b)=>a.heading-b.heading);
+    arms.forEach((a,i)=>{
+      const b=arms[(i+1)%arms.length],theta=(b.heading-a.heading+2*Math.PI)%(2*Math.PI);
+      if(theta<1.05||theta>2.36||[a,b].some(r=>r.tags?.highway?.startsWith('motorway')))return;
+      const ax=-Math.sin(a.heading),ay=Math.cos(a.heading),half=a.width/2;
+      const run=(b.width/2+half*Math.cos(theta))/Math.sin(theta);
+      const v={x:j.x+ax*run-ay*half,y:j.y+ay*run+ax*half};
+      // Reserve half the intervening straight curb for each corner of a
+      // median island. Adjacent junctions may be closer than two full radii.
+      if(!nearby.has(j))nearby.set(j,junctions.filter(q=>q!==j&&distance(q,j)<36));
+      let tangent=Math.min(6,Math.max(3.3,Math.min(a.width,b.width)*.68)/Math.tan(theta/2));
+      for(const arm of [a,b]){
+        const dx=-Math.sin(arm.heading),dy=Math.cos(arm.heading);
+        for(const q of nearby.get(j)){
+          if(Math.abs((q.x-j.x)*dy-(q.y-j.y)*dx)>.8)continue;
+          const along=(q.x-v.x)*dx+(q.y-v.y)*dy;
+          if(along<=0)continue;
+          const crossing=Math.max(0,...q.arms.map(r=>r.width/2*Math.abs(Math.sin(r.heading-arm.heading))));
+          tangent=Math.min(tangent,(along-crossing)*.49);
+        }
+      }
+      if(tangent<.6)return;
+      const radius=tangent*Math.tan(theta/2);
+      const cx=v.x+ax*tangent-ay*radius,cy=v.y+ay*tangent+ax*radius;
+      const at=(k,inset=0)=>{
+        const h=a.heading-(Math.PI-theta)*k/12;
+        return {x:cx+Math.cos(h)*(radius-inset),y:cy+Math.sin(h)*(radius-inset)};
+      };
+      if(![0,3,6,9,12].every(k=>clear(at(k,.18),.02)))return;
+      result.push({j,v,at,tangent,radius,a,b});
+    });
+  }
+  return result;
 }

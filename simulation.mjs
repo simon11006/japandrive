@@ -7,6 +7,18 @@ export const DIFFICULTIES = [
   { id: "hard", name: "혼잡", description: "도심처럼 밀집된 차량", cars: 80 },
 ];
 export const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Match both lane tangents, including the shorter inside turn in left-hand traffic.
+export function turnPose(a,b,t){
+  const u=1-t,h=distance(a,b)*.39;
+  function axis(k,v,w){
+    const c=a[k]+v*h,d=b[k]-w*h;
+    return [u*u*u*a[k]+3*u*u*t*c+3*u*t*t*d+t*t*t*b[k],
+      u*u*(c-a[k])+2*u*t*(d-c)+t*t*(b[k]-d)];
+  }
+  const [x,dx]=axis('x',Math.sin(a.heading),Math.sin(b.heading));
+  const [y,dy]=axis('y',-Math.cos(a.heading),-Math.cos(b.heading));
+  return {x,y,heading:Math.atan2(dx,-dy)};
+}
 export const headingBetween = (a, b) => Math.atan2(b.x - a.x, -(b.y - a.y));
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const forward = (angle) => ({ x: Math.sin(angle), y: -Math.cos(angle) });
@@ -182,11 +194,12 @@ export function buildRoadGraph(roads) {
     if (!nodes.has(k)) nodes.set(k, { ...p, key: k, out: [], incoming: [] });
     return nodes.get(k);
   }
+  const merge=roads.find(r=>r.id==='e58-main')?.points[2];
   for (const road of roads) {
     if (road.tags.highway === "service") continue;
     for (let i = 1; i < road.points.length; i++) {
       const a = node(road.points[i - 1]),
-        b = node(road.points[i]),
+        b = node(merge&&road.id==='practice-acceleration'&&i===road.points.length-1?merge:road.points[i]),
         length = distance(a, b);
       if (length < 0.3) continue;
       const add = (from, to) => {
@@ -198,6 +211,8 @@ export function buildRoadGraph(roads) {
           heading: headingBetween(from, to),
           width: roadWidth(road.tags),
           roadId: road.id,
+          segment:i,
+          taper:road.id==='practice-acceleration'&&i>=road.points.length-2,
           highway: road.tags.highway,
           limit:Number(road.tags.maxspeed||road.tags.trainingLimit)||0,
           oneway: ['yes','1','true','-1'].includes(road.tags.oneway),
@@ -330,17 +345,29 @@ export class TrafficSimulation {
     this.roads=roads;
     this.origin = { ...start };
   }
-  lanePosition(car,e,along) {
+  lanePosition(car,e,along,previous=car.previous,next=car.next) {
     if(car.event?.kind==='side'){
       const pose=cornerPose(this,car,e,along);
       if(pose)return pose;
+    }
+    if(car.event?.kind!=='side' && Math.min(along,e.length-along)<9){
+      const entering=along>e.length/2;
+      const a=entering?e:previous,b=entering?next:e;
+      if(a&&b&&a.to===b.from){
+        const angle=Math.abs(wrapAngle(b.heading-a.heading));
+        const span=Math.min(9,a.length*.49,b.length*.49),d=entering?along-e.length:along;
+        if(angle>.42&&angle<2.32&&span>2.5&&Math.abs(d)<span)
+          return turnPose(this.straightPose(car,a,a.length-span),this.straightPose(car,b,span),(d+span)/(2*span));
+      }
     }
     return this.straightPose(car,e,along);
   }
   straightPose(car,e,along) {
     const t = along / e.length,
       offset = e.oneway ? (e.lanes>1 ? e.width/2-e.width/e.lanes*((hash(car.id)%e.lanes)+.5) : .15) : Math.min(1.65, e.width * 0.23);
-    const lateral=car.lane!=null&&e.lanes===car.laneCount&&e.oneway===car.divided?car.lane:-offset;
+    let lateral=car.lane!=null&&e.lanes===car.laneCount&&e.oneway===car.divided?car.lane:-offset;
+    if(e.roadId==='practice-entry')lateral=e.segment===1?-1.38*Math.max(0,1-along/24):0;
+    if(e.roadId==='practice-acceleration')lateral=e.to.out.some(r=>r.roadId==='e58-main')?-1.5*t:0;
     return {x:e.from.x+(e.to.x-e.from.x)*t+Math.cos(e.heading)*lateral,
       y:e.from.y+(e.to.y-e.from.y)*t+Math.sin(e.heading)*lateral,heading:e.heading+(car.yaw||0)};
   }
@@ -350,13 +377,18 @@ export class TrafficSimulation {
       .sort((a,b)=>Math.abs(wrapAngle(a.heading-heading))-Math.abs(wrapAngle(b.heading-heading)))[0];
   }
   previewPath(car,range=45){
-    const path=[{x:car.x,y:car.y}];let edge=car.edge,along=car.along,next=car.next,left=range;
+    const path=[{x:car.x,y:car.y}];let edge=car.edge,along=car.along,next=car.next,previous=car.previous,left=range;
     const add=p=>{left-=distance(path.at(-1),p);path.push(p);};
     for(let i=0;i<64&&left>0;i++){
       const remaining=Math.max(0,edge.length-along),travel=Math.min(left,remaining);
-      add(this.lanePosition(car,edge,along+travel));
+      // The pedestrian probe must follow the same curve, including the exit.
+      const bends=e=>e&&Math.abs(wrapAngle(e.heading-edge.heading))>.42;
+      const stop=along+travel;
+      if(bends(previous))for(let s=along+1;s<Math.min(stop,10,edge.length/2);s++)add(this.lanePosition(car,edge,s,previous,next));
+      if(bends(next))for(let s=Math.max(along+1,edge.length-9,edge.length/2);s<stop;s++)add(this.lanePosition(car,edge,s,previous,next));
+      add(this.lanePosition(car,edge,stop,previous,next));
       if(travel<remaining||!next)break;
-      edge=next;along=0;add(this.lanePosition(car,edge,0));next=this.chooseNext(car,edge);
+      previous=edge;edge=next;along=0;next=this.chooseNext(car,edge);add(this.lanePosition(car,edge,0,previous,next));
     }
     return path;
   }  // Pick the edge after `edge`: mostly straight on, sometimes a turn, never an
@@ -365,6 +397,7 @@ export class TrafficSimulation {
     const planned=car.plan?.get(edge.id);
     if(planned&&edge.to.out.includes(planned))return planned;
     const options = edge.to.out.filter((e) => e.to.key !== edge.from.key);
+    if(!options.length&&(edge.highway?.startsWith('motorway')||String(edge.roadId).startsWith('town-')))return null;
     if (!options.length) return edge.to.out.find((e) => e.to.key === edge.from.key) || null;
     if (options.length === 1) return options[0];
     const weighted = options.map((e) => {
@@ -443,6 +476,30 @@ export class TrafficSimulation {
       if(this.debug)car.waitReasons=[];
       let target = car.edge.highway==='motorway'?Math.min(22.2,Math.max(car.desired,19)):car.desired,stopTravel=Infinity;
       car.next ??= this.chooseNext(car, car.edge);
+      if(car.edge.roadId==='practice-entry'){
+        // The first entry segment terminates at the toll arm.
+        target=10;
+        if(car.edge.segment===1)target=Math.min(10,Math.sqrt(25+6*Math.max(0,car.edge.length-car.along-23)));
+        if(car.edge.segment===2&&car.along<9)target=5;
+      }
+      if(car.edge.roadId==='practice-acceleration'){
+        target=20.5;
+        car.indicator=car.edge.taper||car.next?.taper?1:0;
+        if(car.next?.taper&&!car.edge.taper){
+          const f=forward(car.heading),left=car.edge.length-car.along;
+          // Wait before the taper when a mainline vehicle occupies the gap.
+          const gapBlocked=bodies.some(v=>{
+            if(v===car||!(v===player||v.edge?.roadId==='e58-main'))return false;
+            const dx=v.x-car.x,dy=v.y-car.y,side=dy*f.x-dx*f.y;
+            const gap=dx*f.x+dy*f.y+((v.speed||0)-car.speed)*Math.min(3,left/Math.max(5,car.speed)+1);
+            return side>1.5&&side<4.6&&gap>-13&&gap<11;
+          });
+          if(gapBlocked){
+            stopTravel=Math.max(0,left-3);
+            target=Math.min(target,Math.sqrt(8*stopTravel));
+          }
+        }
+      }
       this.rerouteQueueHead(car,time,bodies);
       const pedestrianStop=this.pedestrianStop?.(car,this.previewPath(car))??Infinity;
       if(Number.isFinite(pedestrianStop))target=Math.min(target,Math.sqrt(4*Math.max(0,pedestrianStop)));
@@ -458,7 +515,7 @@ export class TrafficSimulation {
         // and body collision checks below handle it without a permanent queue.
         const aligned=other===player||other.barrier||Math.cos((other.heading??car.heading)-car.heading)>.7;
         const laneGap=(car.width+(other.width||1.8))/2+.15;
-        if(car.edge.highway==='motorway'&&aligned&&ahead>0&&ahead<85&&lateral<laneGap){
+        if((car.edge.highway==='motorway'||car.edge.roadId==='practice-acceleration')&&aligned&&ahead>0&&ahead<85&&lateral<laneGap){
           const lead=other.speed||0,space=Math.max(0,ahead-6.5);
           const follow=lead+(space-1.55*car.speed)*.56;
           target=Math.min(target,Math.max(0,follow),Math.sqrt(lead*lead+7*space));
@@ -575,6 +632,9 @@ export class TrafficSimulation {
           break;
         }
         passed.push(car.edge.id);
+        if(car.edge.roadId==='practice-acceleration'&&next.roadId==='e58-main'){
+          car.lane=-next.width/4;car.laneCount=next.lanes;car.divided=true;car.indicator=0;
+        }
         car.previous=car.edge;car.edge = next;car.next=this.chooseNext(car,car.edge);
       }
       this.place(car);

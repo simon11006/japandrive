@@ -33,8 +33,10 @@ test('left and right turning traffic waits before the exit crosswalk until the l
   e.people[1].delay=2;
   for(let i=0;i<600;i++){
    const now=time+i*.05;e.tick(.05,now,player,sim.cars);sim.tick(.05,now,player);
-   if(e.priority(c)&&car.edge===exit){
-    const front=(c.x-car.x)*side-car.length/2;
+   // The inside turn reaches the yield point before its graph edge changes.
+   if(e.priority(c)&&(car.edge===exit||car.edge.length-car.along<10)){
+    const front=car.edge===exit?(c.x-car.x)*side-car.length/2:
+      Math.hypot(c.x-car.x,Math.max(0,Math.abs(c.y-car.y)-c.width/2))-car.length/2;
     assert.ok(front>=2.6,`${side<0?'left':'right'} turn entered crossing with people present: ${front}`);
     if(car.speed<.1){waited=true;assert.ok(car.braking);}
    }

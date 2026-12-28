@@ -860,9 +860,9 @@ export class RaceClock{
       const ahead=Number.isFinite(bot.finish)?(this.elapsed-bot.finish)*bot.speed:bot.progress-def.metres;
       const s=def.metres+ahead+travel*bot.speed;
       if(s<d-55||s>d+90)continue;
-      traffic.push({...bot,...trackPose(route,s,bot.lane),speed:bot.speed*Math.max(.1,1-.23*(t-.65))});
+      traffic.push({...bot,progress:s,...trackPose(route,s,bot.lane),speed:bot.speed*Math.max(.1,1-.23*(t-.65))});
     }
-    return {position:pose,heading:pose.heading,speed:speed*Math.max(.1,1-.23*(t-.65)),traffic,finishCamera:t};
+    return {position:pose,heading:pose.heading,speed:speed*Math.max(.1,1-.23*(t-.65)),traffic,finishCamera:t,finishOffset:this.offset};
   }
   get rank(){
     return 1+this.rivals.filter(b=>Number.isFinite(b.finish)||b.progress>(this.along??this.metres)).length;

@@ -77,7 +77,7 @@ export function createRoom(root,state,actions){
    const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-pressed',String(pressed));b.onclick=fn;return b;
  };
  function render(){
-   const {step,items,current,course,car,level,bundle,ready,view,filter,busy,error,sprint,best}=state();
+   const {step,items,current,course,car,level,bundle,ready,view,filter,loadPhase,busy,error,sprint,best}=state();
    const mode=sprint?'sprint':'practice';
    if(root.dataset.mode!==mode){
      root.dataset.mode=mode;
@@ -146,7 +146,12 @@ export function createRoom(root,state,actions){
    });
    const go=$('#room-go');
    go.disabled=!ready||busy;
-   go.innerHTML=(!ready||busy?tr('준비 중','Loading'):sprint?tr('레이스 시작','Start race'):tr('출발','Drive now'))+icon('go');
+   const loading=go.disabled&&!error;
+   go.setAttribute('aria-busy',String(loading));
+   const label=loading?tr('준비 중','Loading'):(sprint?tr('레이스 시작','Start race'):tr('출발','Drive now'));
+   const stage=loading&&!sprint&&!busy?' '+(loadPhase||1)+' / 3':'';
+   go.setAttribute('aria-label',label+stage);
+   go.innerHTML=loading?'<i class="load-wheel"></i>'+label+stage+'<i class="load-strip"></i>':label+icon('go');
    $('#room-rank').disabled=!ready;
    const id=step+':'+filter;
    if(cache!==id){

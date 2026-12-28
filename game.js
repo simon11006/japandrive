@@ -741,6 +741,8 @@ window.addEventListener("pointerup", () => {
   setTimeout(() => (carouselDrag = false), 0);
 });
 
+let loadPhase=0,loadTurn=0,pendingPreview=null;
+const paintStep=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
 async function loadCourses(){
   const [catalog,terrain]=await Promise.all([json('./data/driving-courses.json'),json('./data/course-terrain.json').catch(()=>({courses:{}}))]);
   courses=catalog.courses;courseTerrain=terrain;
@@ -757,14 +759,20 @@ async function loadCourses(){
 }
 function visibleCourses(){return courses.filter(c=>courseFilter==='all'||(courseFilter==='city'&&['city','urban'].includes(c.theme))||(courseFilter==='nature'&&['coast','mountain'].includes(c.theme))||(courseFilter==='beginner'&&c.stars===1)||courseFilter===c.theme);}
 async function chooseCourse(c){
+  const turn=++loadTurn;loadPhase=1;
   roomError='';
   if(busy)cancelDrivePreparation();selectedCourse=c;courseBundle=null;updateStart();
   $('#intro-status').textContent='선택한 코스의 도로와 주차장을 불러오는 중…';
   try{
     const bundle=courseCache.get(c.id)||await json(c.bundle);courseCache.set(c.id,bundle);
+    if(turn!==loadTurn)return;
+    loadPhase=2;updateRoom();
     const nextProjection=projection(bundle.origin);
     const [terrain,boundary,landscape]=await Promise.all([c.country==='JP'?loadTerrain(nextProjection):loadWorldTerrain(c.id),c.region==='오키나와'?json('./data/okinawa-main-island.geojson'):Promise.resolve(null),c.country==='JP'?null:loadLandscape(c.id,nextProjection)]);
-    if(selectedCourse.id!==c.id)return;
+    if(turn!==loadTurn)return;
+    loadPhase=3;updateRoom();
+    if(!$('#drive-room').hidden)await paintStep();
+    if(turn!==loadTurn)return;
     courseWorld={projection:nextProjection,elevation:terrain,landscape,coast:boundary?.geometry.coordinates[0].map(nextProjection.toLocal)||null};
     regionReady=true;
     courseBundle=bundle;
@@ -772,10 +780,11 @@ async function chooseCourse(c){
     departure={id:c.id+'-start',name:c.startLabel,lon:start[0],lat:start[1],resolved:true};
     selected={id:c.id+'-finish',name:c.finishLabel,lon:end[0],lat:end[1],resolved:true};
     $('#chosen').textContent=selected.name;$('#trip-status').className='muted';$('#trip-status').textContent='코스 준비 완료 · 신호를 지키며 목적지에 도착해 주차하세요.';$('#quick-test').hidden=true;
-    if(!active)prepareCourseWorld();
+    if(!active&&!sprintMenu)prepareCourseWorld();
+    loadPhase=0;
     $('#intro-status').textContent='';updateStart();drawOverview();drawIntroMap();
-  }catch(error){if(selectedCourse.id===c.id){
-    courseBundle=null;roomError=raceText('불러오기 실패 · 코스를 다시 선택하세요','Could not load. Select the course to retry.');
+  }catch(error){if(turn===loadTurn){
+    loadPhase=0;courseBundle=null;roomError=raceText('불러오기 실패 · 코스를 다시 선택하세요','Could not load. Select the course to retry.');
     $('#intro-status').textContent=roomError;updateStart();
   }}
 }
@@ -784,6 +793,9 @@ for(const b of document.querySelectorAll('#course-filters button'))b.onclick=()=
   if(!visibleCourses().some(c=>c.id===selectedCourse?.id)&&visibleCourses().length)chooseCourse(visibleCourses()[0]);
 };
 let garageView='exterior',garageYaw,roomError='';
+function trafficRoads(roads){
+  return roads.filter(r=>!String(r.id).startsWith('practice-')||['practice-entry','practice-acceleration'].includes(r.id));
+}
 function prepareCourseWorld(){
   // Courses already contain their scenery; keep long-drive streaming separate.
   buildings=null;
@@ -808,7 +820,7 @@ function prepareCourseWorld(){
   driver?.setup({base:pos,roads:store.roads,features,coast,elevation:graded,signals,bays,car,projection:proj,
     course:{id:selectedCourse.id,region:selectedCourse.region,country:selectedCourse.country,landscape:courseWorld.landscape,theme:selectedCourse.theme,style:selectedCourse.style||'okinawa',nodes,route,maneuvers:steps,tolls:tollSession.gates,aerial:courseTerrain.courses[selectedCourse.id]||[]}});
   driver?.setRoadRules(roadRules,store.roads);
-  traffic=new TrafficSimulation(store.roads.filter(r=>!r.id.startsWith('practice-')),signals,pos,difficulty.cars);
+  traffic=new TrafficSimulation(trafficRoads(store.roads),signals,pos,difficulty.cars);
   traffic.pedestrianStop=(vehicle,path)=>driver?.encounters?.stopDistance(vehicle,path)??Infinity;
   traffic.pedestrianBlocked=(before,after)=>driver?.encounters?.blocksMovement(before,after)??false;
 }
@@ -884,7 +896,7 @@ $('#home-info').addEventListener('click',event=>{
   showRaces();
 });
 function launchFromRoom(){
-  if(busy||!courseBundle||!regionReady)return;
+  if(busy||!courseBundle||!regionReady||(sprintMenu&&showcase?.world.def!==chosenTrack))return;
   if(!sprintMenu)return startCourse();
   practiceCar=car;
   car=racingSpec(sprintCar);
@@ -1048,7 +1060,7 @@ const room=createRoom($('#drive-room'),()=>({
   best:showcase?.best?clock(showcase.best.time):null,
   current:sprintMenu?[chosenTrack,sprintCar,raceLevel][roomTab-1]:[selectedCourse,car,difficulty][roomTab-1],
   items:roomTab===1?(sprintMenu?tracks:visibleCourses()):roomTab===2?VEHICLES:sprintMenu?raceLevels:DIFFICULTIES,
-  ready:!!(courseBundle&&regionReady),busy,view:garageView,error:roomError
+  ready:!!(courseBundle&&regionReady&&(!sprintMenu||showcase?.world.def===chosenTrack)),loadPhase:busy||pendingPreview?3:loadPhase,busy,view:garageView,error:roomError
 }),{
   step:showRoomTab,
   back:()=>{if(!busy)returnToTitle()},help:openManual,
@@ -1063,7 +1075,7 @@ const room=createRoom($('#drive-room'),()=>({
     if(busy)return;
     uiBlip();
     if(sprintMenu){
-      if(roomTab===1)chosenTrack=item;
+      if(roomTab===1){chosenTrack=item;roomError='';}
       else if(roomTab===3){raceLevel=item;if(showcase)showcase.best=loadBest(chosenTrack,item.stars)}
       else {sprintCar=item;if(showcase)driver.setCar(racingSpec(item))}
       updateRoom();
@@ -1091,7 +1103,19 @@ function showRoomTab(step,focus=true){
 }
 function updateRoom() {
   if($('#drive-room').hidden)return;
-  if(sprintMenu)previewSprint();
+  if(sprintMenu&&driver&&regionReady&&courseBundle&&!busy&&!active&&showcase?.world.def!==chosenTrack&&!roomError){
+    const track=chosenTrack;
+    if(pendingPreview!==track){
+      pendingPreview=track;
+      paintStep().then(()=>{
+        if(pendingPreview!==track)return;
+        pendingPreview=null;
+        if(!sprintMenu||chosenTrack!==track||$('#drive-room').hidden)return;
+        try{previewSprint()}catch(e){console.error(e);roomError=raceText('레이스를 준비하지 못했습니다. 다시 시도하세요.','Race failed to load. Please retry.');}
+        room.render();
+      });
+    }
+  }
   room.render();
 }
 function cancelDrivePreparation() {
@@ -1707,7 +1731,7 @@ async function updateBuildings(current) {
 }
 async function updateRoads() {
   if(race)return;
-  if(selectedCourse){traffic?.recenter(store.roads.filter(r=>!r.id.startsWith('practice-')),pos);return;}
+  if(selectedCourse){traffic?.recenter(trafficRoads(store.roads),pos);return;}
   if (roadBusy || !active) return;
   roadBusy = true;
   const current = session;
@@ -2652,10 +2676,10 @@ function frameBody(t) {
         pos={x:hit.x,y:hit.y};heading=hit.heading;steer=hit.steer;speed=hit.speed;
       }
       if(!race&&tollSession){
-        const toll=tollSession.update(dt,{...pos,heading,speed,length:car.length},tollAction);tollAction=false;
+        const toll=tollSession.update(dt,{...pos,heading,speed,length:car.length},tollAction,traffic?.cars);tollAction=false;
         $('#toll-prompt').hidden=!toll.message;$('#toll-prompt span').textContent=toll.message;$('#toll-action').hidden=tollSession.mode==='etc';
         if(toll.blocked){pos={x:previous.x,y:previous.y};speed=0;if(toll.violation)coach('차단기 앞에서 정차하세요. 통과 절차를 완료하면 열립니다.');}
-        if(traffic)traffic.barriers=tollSession.gates.filter(g=>g.opening<.86&&g.state!=='passed').map(g=>({...g,heading:g.heading,length:1,width:6,speed:0,barrier:true}));
+        if(traffic)traffic.barriers=tollSession.gates.filter(g=>Math.max(g.opening,g.npcOpening||0)<.86&&g.state!=='passed').map(g=>({...g,heading:g.heading,length:1,width:6,speed:0,barrier:true}));
       }
       // Self-cancelling blinker: once the wheel has turned the signalled way
       // and comes back near centre, the stalk returns.
